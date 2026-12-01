@@ -61,7 +61,8 @@ def main():
     sent = st.get("sent", {})
     if not st.get("hello"):
         try:
-            p = candles(int(time.time()) - 300)[-1][4]
+            cs = candles(int(time.time()) - 3600)
+            p = cs[-1][4] if cs else float(get("https://api.exchange.coinbase.com/products/BTC-USD/ticker")["price"])
             req = urllib.request.Request(f"https://ntfy.sh/{TOPIC}", data=(
                 f"BTC is ${p:,.0f}. You'll get a notification each time it touches a primary, secondary or tertiary cube line "
                 f"(each line at most once every {COOLDOWN_MIN} minutes).").encode(),
