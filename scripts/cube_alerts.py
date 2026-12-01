@@ -59,6 +59,19 @@ def main():
     st = json.load(open(STATE)) if os.path.exists(STATE) else {}
     last = st.get("last_ts", 0)
     sent = st.get("sent", {})
+    if not st.get("hello"):
+        try:
+            p = candles(int(time.time()) - 300)[-1][4]
+            req = urllib.request.Request(f"https://ntfy.sh/{TOPIC}", data=(
+                f"BTC is ${p:,.0f}. You'll get a notification each time it touches a primary, secondary or tertiary cube line "
+                f"(each line at most once every {COOLDOWN_MIN} minutes).").encode(),
+                headers={"Title": "Crypto Gann cube alerts are on", "Tags": "white_check_mark",
+                         "Click": "https://unboxingbitcoin.github.io/crypto-gann/"})
+            urllib.request.urlopen(req, timeout=20).read()
+            st["hello"] = 1
+            print("hello sent", flush=True)
+        except Exception as e:
+            print("hello failed", e, flush=True)
     end = time.time() + RUN_MIN * 60
     while True:
         try:
@@ -74,7 +87,7 @@ def main():
             print("poll error", e, flush=True)
         cut = time.time() - 24 * 3600
         sent = {k: v for k, v in sent.items() if v > cut}
-        json.dump({"last_ts": last, "sent": sent}, open(STATE, "w"))
+        json.dump({"last_ts": last, "sent": sent, "hello": st.get("hello", 0)}, open(STATE, "w"))
         if time.time() + POLL_S > end:
             break
         time.sleep(POLL_S)
