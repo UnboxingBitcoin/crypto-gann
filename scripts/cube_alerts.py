@@ -1,7 +1,8 @@
 """Watch BTC and push an ntfy alert whenever the price touches a Gann cube line.
-Runs for RUN_MIN minutes per job, polling Coinbase 1-minute candles, so touches between polls are caught.
+Runs for RUN_MIN minutes per job on Coinbase's live trade stream (alerts within seconds); on start and after any
+disconnect it back-fills from 1-minute candles so a touch during the gap still alerts.
 Each line alerts at most once every COOLDOWN_MIN minutes. State is kept on the 'alerts' branch."""
-import datetime as dt, json, math, os, time, urllib.request
+import asyncio, datetime as dt, json, math, os, time, urllib.request
 
 TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 RUN_MIN = int(os.environ.get("RUN_MIN", "18"))
@@ -52,6 +53,65 @@ def notify(name, label, level, price, t):
     print("alert", name, label, round(level, 2), "price", price, flush=True)
 
 
+def check_range(lo, hi, price, t, sent):
+    now = int(time.time())
+    for key, name, label, lvl in lines_between(lo, hi, price):
+        if now - sent.get(key, 0) >= COOLDOWN_MIN * 60:
+            try:
+                notify(name, label, lvl, price, t)
+                sent[key] = now
+            except Exception as e:
+                print("notify error", e, flush=True)
+
+
+def save(last, sent, st):
+    cut = time.time() - 24 * 3600
+    sent = {k: v for k, v in sent.items() if v > cut}
+    json.dump({"last_ts": last, "sent": sent, "hello": st.get("hello", 0)}, open(STATE, "w"))
+    return sent
+
+
+def backfill(st, sent):
+    """Cover the gap since the last watcher stopped (up to 15 min) from 1-minute candles."""
+    last = st.get("last_ts", 0)
+    try:
+        for t, lo, hi, op, cl, _ in candles(max(last, int(time.time()) - 15 * 60)):
+            check_range(lo, hi, cl, t, sent)
+    except Exception as e:
+        print("backfill error", e, flush=True)
+
+
+async def stream(st, sent, end):
+    """Live trades from Coinbase's public feed; a line counts as touched when a trade lands on or crosses it."""
+    import websockets
+    prev = None
+    last_save = 0
+    while time.time() < end:
+        try:
+            async with websockets.connect("wss://ws-feed.exchange.coinbase.com", ping_interval=20, max_size=2**20) as ws:
+                await ws.send(json.dumps({"type": "subscribe", "product_ids": ["BTC-USD"], "channels": ["ticker"]}))
+                print("stream connected", flush=True)
+                while time.time() < end:
+                    m = json.loads(await asyncio.wait_for(ws.recv(), timeout=60))
+                    if m.get("type") != "ticker" or "price" not in m:
+                        continue
+                    p = float(m["price"])
+                    if prev is not None:
+                        check_range(min(prev, p), max(prev, p), p, int(time.time()), sent)
+                    prev = p
+                    if time.time() - last_save > 60:
+                        sent = save(int(time.time()) - 60, sent, st)
+                        last_save = time.time()
+        except Exception as e:
+            print("stream error, reconnecting:", e, flush=True)
+            # cover the disconnect with candles, then reconnect
+            st["last_ts"] = int(time.time()) - 120
+            backfill(st, sent)
+            prev = None
+            await asyncio.sleep(3)
+    save(int(time.time()) - 60, sent, st)
+
+
 def main():
     if not TOPIC:
         print("NTFY_TOPIC secret not set yet; nothing to do")
@@ -74,25 +134,9 @@ def main():
         except Exception as e:
             print("hello failed", e, flush=True)
     end = time.time() + RUN_MIN * 60
-    while True:
-        try:
-            now = int(time.time())
-            since = max(last, now - 15 * 60)  # never look back more than 15 minutes
-            for t, lo, hi, op, cl, _ in candles(since):
-                for key, name, label, lvl in lines_between(lo, hi, cl):
-                    if now - sent.get(key, 0) >= COOLDOWN_MIN * 60:
-                        notify(name, label, lvl, cl, t)
-                        sent[key] = now
-                last = max(last, t)  # the current minute is re-read next poll (it is still forming)
-        except Exception as e:
-            print("poll error", e, flush=True)
-        cut = time.time() - 24 * 3600
-        sent = {k: v for k, v in sent.items() if v > cut}
-        json.dump({"last_ts": last, "sent": sent, "hello": st.get("hello", 0)}, open(STATE, "w"))
-        if time.time() + POLL_S > end:
-            break
-        time.sleep(POLL_S)
-
+    sent = st.get("sent", {})
+    backfill(st, sent)
+    asyncio.run(stream(st, sent, end))
 
 if __name__ == "__main__":
     main()
