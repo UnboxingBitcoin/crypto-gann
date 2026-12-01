@@ -1,17 +1,18 @@
 name: BTC cube alerts
 on:
   schedule:
-    - cron: "*/10 * * * *"   # each run watches for ~18 min, so runs overlap and GitHub's schedule delays don't leave gaps
+    - cron: "*/30 * * * *"   # backup only: each run restarts the next one itself (see last step)
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: alerts
   cancel-in-progress: false
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 350
     steps:
       - name: Load state
         run: |
@@ -22,6 +23,7 @@ jobs:
       - name: Watch BTC
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          RUN_MIN: "330"
         working-directory: st
         run: python ../code/scripts/cube_alerts.py
       - name: Save state
@@ -30,3 +32,8 @@ jobs:
           git config user.name "gann-bot"; git config user.email "gann-bot@users.noreply.github.com"
           git checkout -q --orphan tmp && git add state.json && git commit -qm "state $(date -u +%FT%TZ)"
           git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" tmp:alerts
+      - name: Start the next watcher
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/alerts.yml/dispatches -f ref=main
