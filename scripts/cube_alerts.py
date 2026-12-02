@@ -55,8 +55,7 @@ def notify(zone, price, t):
     req = urllib.request.Request(f"https://ntfy.sh/{TOPIC}", data=f"Price ${price:,.0f} at {when}\n{lines}".encode(), headers={
         "Title": title,
         "Tags": "rotating_light" if top.startswith("Primary") else "large_blue_diamond" if top.startswith("Secondary") else "cube",
-        # tertiary-only zones arrive quietly (no sound), primary ones loud
-        "Priority": "high" if top.startswith("Primary") else "default" if top.startswith("Secondary") else "low",
+        "Priority": "high" if top.startswith("Primary") else "default",
         "Click": "https://unboxingbitcoin.github.io/crypto-gann/",
     })
     urllib.request.urlopen(req, timeout=20).read()
