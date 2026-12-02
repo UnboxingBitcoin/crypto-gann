@@ -11,7 +11,7 @@ POLL_S = 20
 STATE = "state.json"
 UA = {"User-Agent": "crypto-gann-alerts"}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-NEAR = 0.002  # alert when price comes within 0.2% of a cube line
+NEAR = 0.007  # alert when price comes within 0.7% of a cube line
 TIERS = [("Primary cube", 1), ("Secondary cube", 10), ("Tertiary cube", 100)]
 
 
@@ -43,7 +43,7 @@ def lines_between(lo, hi, price):
 
 def notify(name, label, level, price, t):
     when = dt.datetime.fromtimestamp(t, IST).strftime("%d %b %H:%M IST")
-    body = f"Price ${price:,.0f} is within 0.2% of {label} = ${level:,.2f} ({price / level - 1:+.2%}) at {when}."
+    body = f"Price ${price:,.0f} is within 0.7% of {label} = ${level:,.2f} ({price / level - 1:+.2%}) at {when}."
     req = urllib.request.Request(f"https://ntfy.sh/{TOPIC}", data=body.encode(), headers={
         "Title": f"BTC near {name.lower()} ${level:,.0f}",
         "Tags": "cube" if name.startswith("Tertiary") else "rotating_light" if name.startswith("Primary") else "large_blue_diamond",
