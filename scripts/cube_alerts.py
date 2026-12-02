@@ -11,6 +11,7 @@ POLL_S = 20
 STATE = "state.json"
 UA = {"User-Agent": "crypto-gann-alerts"}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+NEAR = 0.002  # alert when price comes within 0.2% of a cube line
 TIERS = [("Primary cube", 1), ("Secondary cube", 10), ("Tertiary cube", 100)]
 
 
@@ -42,9 +43,9 @@ def lines_between(lo, hi, price):
 
 def notify(name, label, level, price, t):
     when = dt.datetime.fromtimestamp(t, IST).strftime("%d %b %H:%M IST")
-    body = f"Price ${price:,.0f} touched {label} = ${level:,.2f} at {when}."
+    body = f"Price ${price:,.0f} is within 0.2% of {label} = ${level:,.2f} ({price / level - 1:+.2%}) at {when}."
     req = urllib.request.Request(f"https://ntfy.sh/{TOPIC}", data=body.encode(), headers={
-        "Title": f"BTC at {name.lower()} ${level:,.0f}",
+        "Title": f"BTC near {name.lower()} ${level:,.0f}",
         "Tags": "cube" if name.startswith("Tertiary") else "rotating_light" if name.startswith("Primary") else "large_blue_diamond",
         "Priority": "high" if name.startswith("Primary") else "default",
         "Click": "https://unboxingbitcoin.github.io/crypto-gann/",
@@ -55,7 +56,7 @@ def notify(name, label, level, price, t):
 
 def check_range(lo, hi, price, t, sent):
     now = int(time.time())
-    for key, name, label, lvl in lines_between(lo, hi, price):
+    for key, name, label, lvl in lines_between(lo / (1 + NEAR), hi / (1 - NEAR), price):
         if now - sent.get(key, 0) >= COOLDOWN_MIN * 60:
             try:
                 notify(name, label, lvl, price, t)
