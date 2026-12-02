@@ -1,7 +1,7 @@
 """Watch BTC and push an ntfy alert whenever the price touches a Gann cube line.
 Runs for RUN_MIN minutes per job on Coinbase's live trade stream (alerts within seconds); on start and after any
 disconnect it back-fills from 1-minute candles so a touch during the gap still alerts.
-Each line alerts at most once every COOLDOWN_MIN minutes. State is kept on the 'alerts' branch."""
+After alerting, a line stays quiet until price moves 1% away and returns; nearby lines (0.3%) alert together. State is kept on the 'alerts' branch."""
 import asyncio, datetime as dt, json, math, os, time, urllib.request
 
 TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
@@ -41,37 +41,58 @@ def lines_between(lo, hi, price):
     return out
 
 
-def notify(name, label, level, price, t):
+REARM = 0.01   # a line alerts again only after price has moved 1% away from it and come back
+ZONE = 0.003   # lines within 0.3% of each other are one zone: one alert lists them all
+RANK = {"Primary cube": 0, "Secondary cube": 1, "Tertiary cube": 2}
+
+
+def notify(zone, price, t):
+    """zone: list of (name, label, level), strongest tier first."""
     when = dt.datetime.fromtimestamp(t, IST).strftime("%d %b %H:%M IST")
-    body = f"Price ${price:,.0f} is within {NEAR[name]:.2%} of {label} = ${level:,.2f} ({price / level - 1:+.2%}) at {when}."
-    req = urllib.request.Request(f"https://ntfy.sh/{TOPIC}", data=body.encode(), headers={
-        "Title": f"BTC near {name.lower()} ${level:,.0f}",
-        "Tags": "cube" if name.startswith("Tertiary") else "rotating_light" if name.startswith("Primary") else "large_blue_diamond",
-        "Priority": "high" if name.startswith("Primary") else "default",
+    top = zone[0][0]
+    lines = "\n".join(f"{n.split()[0]} {l} = ${v:,.2f} ({price / v - 1:+.2%})" for n, l, v in zone)
+    title = f"BTC near {top.lower()} ${zone[0][2]:,.0f}" + (f" + {len(zone) - 1} more" if len(zone) > 1 else "")
+    req = urllib.request.Request(f"https://ntfy.sh/{TOPIC}", data=f"Price ${price:,.0f} at {when}\n{lines}".encode(), headers={
+        "Title": title,
+        "Tags": "rotating_light" if top.startswith("Primary") else "large_blue_diamond" if top.startswith("Secondary") else "cube",
+        # tertiary-only zones arrive quietly (no sound), primary ones loud
+        "Priority": "high" if top.startswith("Primary") else "default" if top.startswith("Secondary") else "low",
         "Click": "https://unboxingbitcoin.github.io/crypto-gann/",
     })
     urllib.request.urlopen(req, timeout=20).read()
-    print("alert", name, label, round(level, 2), "price", price, flush=True)
+    print("alert", " | ".join(f"{n} {l} {v:.2f}" for n, l, v in zone), "price", price, flush=True)
 
 
 def check_range(lo, hi, price, t, sent):
+    """sent: {line key: [last alert time, level]}. A line stays quiet after alerting until price moves REARM away."""
     now = int(time.time())
     w = max(NEAR.values())
+    hit = []
     for key, name, label, lvl in lines_between(lo / (1 + w), hi / (1 - w), price):
         b = NEAR[name]
-        if not (lvl * (1 - b) <= hi and lvl * (1 + b) >= lo):
-            continue
-        if now - sent.get(key, 0) >= COOLDOWN_MIN * 60:
-            try:
-                notify(name, label, lvl, price, t)
-                sent[key] = now
-            except Exception as e:
-                print("notify error", e, flush=True)
+        if lvl * (1 - b) <= hi and lvl * (1 + b) >= lo and key not in sent:
+            hit.append((key, name, label, lvl))
+    # re-arm lines price has moved well away from (checked after this move's hits, so a fast swing
+    # through a zone doesn't alert twice)
+    for key in [k for k, (ts, lv) in sent.items() if abs(price / lv - 1) > REARM and k not in {h[0] for h in hit}]:
+        del sent[key]
+    if not hit:
+        return
+    # add every other line in the same zone so one alert covers the cluster
+    zone = {k: (n, l, v) for k, n, l, v in hit}
+    for k, n, l, v in lines_between(min(x[3] for x in hit) * (1 - ZONE), max(x[3] for x in hit) * (1 + ZONE), price):
+        zone.setdefault(k, (n, l, v))
+    items = sorted(zone.items(), key=lambda kv: (RANK[kv[1][0]], abs(kv[1][2] - price)))
+    try:
+        notify([v for _, v in items], price, t)
+        for k, (n, l, v) in items:
+            sent[k] = [now, v]
+    except Exception as e:
+        print("notify error", e, flush=True)
 
 
 def save(last, sent, st):
-    cut = time.time() - 24 * 3600
-    sent = {k: v for k, v in sent.items() if v > cut}
+    sent = {k: v for k, v in sent.items() if isinstance(v, list)}
     json.dump({"last_ts": last, "sent": sent, "hello": st.get("hello", 0)}, open(STATE, "w"))
     return sent
 

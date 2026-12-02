@@ -28,6 +28,7 @@ jobs:
         working-directory: st
         run: python ../code/scripts/cube_alerts.py
       - name: Save state
+        if: always()
         working-directory: st
         run: |
           git config user.name "gann-bot"; git config user.email "gann-bot@users.noreply.github.com"
