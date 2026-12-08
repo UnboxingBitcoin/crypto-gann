@@ -26,8 +26,17 @@
   </div>
   <div id="msg"></div>
   <section class="view on" id="v-coins">
-    <div class="section"><div class="row between"><h2>Coins</h2><span class="sub">USD · live</span></div><div id="coins"><div class="empty">Loading…</div></div></div>
+    <div class="section"><div class="row between"><h2>Bitcoin</h2><span class="sub">USD · live</span></div><div id="coins"><div class="empty">Loading…</div></div></div>
     <div class="section"><h2>Pivot windows ahead</h2><div class="sub" style="margin-bottom:6px">Next Gann time windows for every coin, soonest first.</div><div id="c-wins"><div class="empty">Loading…</div></div></div>
+  </section>
+  <section class="view" id="v-crypto">
+    <div class="section"><div class="row between"><h2>Blockchains</h2><span class="sub" id="ch-asof"></span></div>
+      <div class="chips" id="ch-metric" style="margin-bottom:10px"></div>
+      <div id="ch-table"><div class="empty">Loading…</div></div>
+      <div class="sub" style="margin-top:8px">Tap a chain for all its numbers.</div></div>
+    <div class="section"><div class="row between"><h2>Lending</h2><span class="sub" id="ln-asof"></span></div>
+      <div class="chips" id="ln-chain" style="margin-bottom:10px"></div>
+      <div id="ln-table"><div class="empty">Loading…</div></div></div>
   </section>
   <section class="view" id="v-time">
     <div class="section"><h2>Astro events ahead</h2><div id="time-astro"><div class="empty">Loading…</div></div>
@@ -42,13 +51,15 @@
       <li><b>Square of 9</b> (√P ± 0.5, 1, 2)² and <b>Square of 12</b> (√P ± 1/6, 1/3, 2/3)².</li>
       <li><b>Pivot windows</b>: Gann counts from 30 to 1440 days and weeks from weekly, daily, all-time and 52-week highs and lows, grouped where 3 or more land within 4 days.</li>
       <li><b>Astro history</b>: Swiss Ephemeris, Lahiri sidereal; a hit is a ±10-day turn within 2 days of the event.</li>
-      <li>Gann data refreshes daily at about 6:10 pm IST.</li></ul></div>
+      <li>Gann data refreshes daily at about 6:10 pm IST.</li>
+      <li><b>Crypto tab</b>: blockchain and lending numbers from <a href="https://blockworks.com" style="color:inherit">Blockworks</a>, refreshed with the daily run. Levels (TVL, stablecoins, lending, borrowed) are the latest complete day; volumes, REV and net flow are 7-day totals; changes compare with 7 days earlier. Hyperliquid adds HyperCore and HyperEVM together.</li></ul></div>
     <div class="section"><h2>Cube alerts</h2><div style="font-size:14px">A background job watches BTC around the clock and sends a phone notification through the ntfy app whenever the price touches a primary, secondary or tertiary cube line. Each line alerts at most once every 10 minutes. Primary cube alerts come with high priority.</div></div>
   </section>
-  <div class="foot">Not investment advice. Levels are mechanical Gann calculations.</div>
+  <div class="foot">Not investment advice. Levels are mechanical Gann calculations. Chain and lending data: Blockworks.</div>
 </div>
 <nav><div class="in">
-  <button data-v="coins" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM11 6v2m0 8v2"/></svg>Coins</button>
+  <button data-v="coins" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM11 6v2m0 8v2"/></svg>Bitcoin</button>
+  <button data-v="crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M12 12 20 7.4M12 12v9.2M12 12 4 7.4"/></svg>Crypto</button>
   <button data-v="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Time</button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
 </div></nav>
@@ -164,6 +175,39 @@ function openCoin(code){
   $("#sheet").innerHTML=h;$("#sheet-bg").classList.add("on");$("#sheet").scrollTop=0;$("#sh-x").onclick=closeSheet;
   stockTime("C_"+c.code,c.price,false)}
 function closeSheet(){$("#sheet-bg").classList.remove("on")}
+/* ---------- Crypto tab (Blockworks) ---------- */
+const CM=[["tvl","TVL"],["stable","Stablecoins"],["lend","Lending TVL"],["borrow","Borrowed"],["dex","DEX vol 7d"],["perp","Perp vol 7d"],["rev","REV 7d"],["flow","Net flow 7d"],["addr","Active addr"]];
+const CM_NOTE={tvl:"Total value locked",stable:"Stablecoins on the chain",lend:"Lending deposits minus borrows",borrow:"Borrowed across lending apps",dex:"Spot DEX volume, last 7 days",perp:"Perp DEX volume, last 7 days",rev:"Fees plus MEV tips, last 7 days",flow:"Money bridged and minted in, minus out, last 7 days",addr:"Daily active addresses, 7-day average"};
+const LN_CH=[["ethereum","Ethereum"],["solana","Solana"],["hyperliquid","Hyperliquid"]];
+st.ch=null;st.chM="tvl";st.lnC="ethereum";
+function big(v,usd=true){if(v==null)return"–";const a=Math.abs(v),s=v<0?"−":"",p=usd?"$":"";
+  if(a>=1e9)return s+p+(a/1e9).toFixed(a>=1e11?0:a>=1e10?1:2)+"B";if(a>=1e6)return s+p+(a/1e6).toFixed(a>=1e8?0:1)+"M";if(a>=1e3)return s+p+(a/1e3).toFixed(0)+"K";return s+p+a.toFixed(0)}
+function pct(v){return v==null?"–":(v*100).toFixed(0)+"%"}
+async function loadChains(){
+  try{const r=await fetch(DATA+"chains.json?d="+new Date().toISOString().slice(0,10));st.ch=r.ok?await r.json():null}catch(e){st.ch=null}
+  renderCrypto()}
+function renderCrypto(){
+  const d=st.ch;
+  $("#ch-metric").innerHTML=CM.map(([k,n])=>`<button class="chip ${k===st.chM?"on":""}" data-k="${k}">${n}</button>`).join("");
+  $("#ch-metric").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{st.chM=b.dataset.k;renderCrypto()});
+  $("#ln-chain").innerHTML=LN_CH.map(([k,n])=>`<button class="chip ${k===st.lnC?"on":""}" data-k="${k}">${n}</button>`).join("");
+  $("#ln-chain").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{st.lnC=b.dataset.k;renderCrypto()});
+  if(!d){$("#ch-table").innerHTML=$("#ln-table").innerHTML=`<div class="empty">Appears after the next daily run.</div>`;$("#ch-asof").textContent=$("#ln-asof").textContent="";return}
+  $("#ch-asof").textContent="as of "+dshort(d.asof);$("#ln-asof").textContent="as of "+dshort(d.lendAsof||d.asof);
+  const k=st.chM,usd=k!=="addr",rows=d.chains.filter(c=>c.m[k]&&c.m[k][0]!=null).sort((a,b)=>Math.abs(b.m[k][0])-Math.abs(a.m[k][0]));
+  const mx=Math.max(...rows.map(c=>Math.abs(c.m[k][0])),1);
+  $("#ch-table").innerHTML=`<div class="sub" style="margin-bottom:4px">${esc(CM_NOTE[k])}${k==="flow"?"":" · change vs 7 days earlier"}</div>`+(rows.map((c,i)=>{const [v,ch]=c.m[k];
+    return`<button class="stock bw" data-c="${c.id}"><div class="rk">${i+1}</div><div class="grow"><div class="sy">${esc(c.name)}</div><div class="bar"><i style="width:${Math.max(2,Math.abs(v)/mx*100)}%;${v<0?"background:var(--bad)":""}"></i></div></div><div class="px">${big(v,usd)}<br>${k==="flow"?`<span class="chg ${v>0?"up":v<0?"dn":""}">${v>0?"▲ in":v<0?"▼ out":"•"}</span>`:chg(ch)}</div></button>`}).join("")||'<div class="empty">No data for this metric.</div>');
+  $("#ch-table").querySelectorAll(".stock").forEach(b=>b.onclick=()=>openChain(b.dataset.c));
+  const L=(d.lending||{})[st.lnC]||[];
+  $("#ln-table").innerHTML=L.length?`<div class="lt"><div class="lh"><span>Protocol</span><span>Deposits</span><span>Borrowed</span><span>Used</span></div>${L.map(x=>`<div class="lrw"><span><b>${esc(x.name)}</b><br><span class="sub">rev 7d ${big(x.rev[0])}</span></span><span>${big(x.dep[0])}<br>${chg(x.dep[1])}</span><span>${big(x.bor[0])}<br>${chg(x.bor[1])}</span><span>${pct(x.util)}<div class="bar"><i style="width:${Math.min(100,(x.util||0)*100)}%"></i></div></span></div>`).join("")}</div><div class="sub" style="margin-top:8px">Used = borrowed ÷ deposits. Changes vs 7 days earlier.</div>`:'<div class="empty">No lending data for this chain.</div>'}
+function openChain(id){
+  const c=st.ch.chains.find(x=>x.id===id);if(!c)return;
+  let h=`<div class="grip"></div><div class="row between"><div class="grow"><h1 style="font-size:20px">${esc(c.name)}</h1><div class="sub">Blockworks · as of ${dfmt(st.ch.asof)}</div></div><button class="icon-btn" id="sh-x" aria-label="Close">✕</button></div>
+  <div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Chain</h2>${CM.map(([k,n])=>{const [v,ch]=c.m[k]||[];return`<div class="ar"><span class="k"><b>${n}</b><br><span class="sub">${esc(CM_NOTE[k])}</span></span><span class="v">${big(v,k!=="addr")}<br>${k==="flow"?"":chg(ch)}</span></div>`}).join("")}</div>`;
+  const L=(st.ch.lending||{})[id];
+  if(L&&L.length)h+=`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Lending apps</h2>${L.map(x=>`<div class="ar"><span class="k"><b>${esc(x.name)}</b><br><span class="sub">borrowed ${big(x.bor[0])} · used ${pct(x.util)} · rev 7d ${big(x.rev[0])}</span></span><span class="v">${big(x.dep[0])}<br>${chg(x.dep[1])}</span></div>`).join("")}</div>`;
+  $("#sheet").innerHTML=h;$("#sheet-bg").classList.add("on");$("#sheet").scrollTop=0;$("#sh-x").onclick=closeSheet}
 /* swipe down to close (only when the sheet is scrolled to the top) */
 (()=>{const sh=document.getElementById("sheet");let y0=null,dy=0,drag=false;
   sh.addEventListener("touchstart",e=>{y0=sh.scrollTop<=0?e.touches[0].clientY:null;dy=0;drag=false},{passive:true});
@@ -192,10 +236,10 @@ function applyTheme(t){
 let cur;try{cur=localStorage.getItem("cg-theme")}catch(e){}
 applyTheme(cur||"pista");
 $("#quick-theme").onclick=()=>{const t=document.documentElement.getAttribute("data-theme")||"pista";const i=THEMES.findIndex(x=>x[0]===t);applyTheme(THEMES[(i+1)%THEMES.length][0])};
-$("#refresh").onclick=()=>{load();loadNightly()};
+$("#refresh").onclick=()=>{load();loadNightly();loadChains()};
 document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
-render();load();loadNightly();setInterval(()=>{if(!document.hidden)load()},60*1000);
+render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
 </body>
 </html>

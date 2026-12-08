@@ -136,3 +136,19 @@ ul.plain{padding-left:18px;margin:8px 0;font-size:14px}
 .hdr h1{white-space:nowrap}
 .hdr .sub{white-space:nowrap}
 .sheet{overscroll-behavior:contain;touch-action:pan-y}
+
+/* crypto tab */
+.stock.bw .rk{font:700 12px/1 "Space Mono",monospace;width:22px;height:22px;border:2px solid var(--line);border-radius:7px;display:flex;align-items:center;justify-content:center;flex:none}
+.bar{height:8px;border:2px solid var(--line);border-radius:99px;background:var(--soft);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.lt{font-size:13px}
+.lh,.lrw{display:grid;grid-template-columns:1.5fr 1fr 1fr .8fr;gap:8px;align-items:start}
+.lh{font:700 11px/1.4 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-bottom:6px}
+.lh span:not(:first-child),.lrw span:not(:first-child){text-align:right}
+.lrw{padding:9px 0;border-top:2px dashed var(--hair)}
+.lrw>span:not(:first-child){font-family:"Space Mono",monospace;font-size:12px;font-weight:700;white-space:nowrap}
+.lrw .chg{font-size:11px}
+.lrw .bar{height:6px;margin-top:4px}
+#ch-metric,#ln-chain{flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+#ch-metric::-webkit-scrollbar,#ln-chain::-webkit-scrollbar{display:none}
+#ch-metric .chip,#ln-chain .chip{flex:none}
