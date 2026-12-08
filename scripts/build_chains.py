@@ -63,7 +63,8 @@ def fetch(model, series, fields, name):
     else:
         q = urllib.parse.urlencode({"series": ",".join(series), "timeframe": "21d", "selections": ",".join(fields)})
         req = urllib.request.Request(f"{API}/{model}/1d?{q}", headers={
-            "X-Blockworks-API-Key": os.environ["BLOCKWORKS_API_KEY"], "Accept": "application/json"})
+            "X-Blockworks-API-Key": os.environ["BLOCKWORKS_API_KEY"].strip(), "Accept": "application/json",
+            "User-Agent": "crypto-gann/1.0 (+https://github.com/UnboxingBitcoin/crypto-gann)"})
         for attempt in range(3):
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
@@ -73,7 +74,7 @@ def fetch(model, series, fields, name):
                 if e.code == 429 and attempt < 2:
                     time.sleep(int(e.headers.get("Retry-After", "10")) + 1)
                     continue
-                raise
+                raise RuntimeError(f"{model}: HTTP {e.code}: {e.read()[:400].decode('utf-8', 'replace')}")
         time.sleep(1)
     d = body.get("data", body) if isinstance(body, dict) else body
     if isinstance(body, dict) and body.get("error"):
