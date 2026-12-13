@@ -87,14 +87,14 @@ window.chartTheme=chartTheme;
 const PX={type:"custom",minMove:.01,formatter:v=>fp(v)};
 function mainSeries(){
   const L=LightweightCharts,pf=PX;
-  if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
+  if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.dp){try{CH.main.detachPrimitive(CH.dp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
   if(t==="line")s=CH.chart.addSeries(L.LineSeries,{color:BLUE,lineWidth:2,priceFormat:pf});
   else if(t==="area")s=CH.chart.addSeries(L.AreaSeries,{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)",lineWidth:2,priceFormat:pf});
   else if(t==="bars")s=CH.chart.addSeries(L.BarSeries,{upColor:UP,downColor:DN,thinBars:false,priceFormat:pf});
   else if(t==="hollow")s=CH.chart.addSeries(L.CandlestickSeries,{upColor:"rgba(0,0,0,0)",downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN,priceFormat:pf});
   else s=CH.chart.addSeries(L.CandlestickSeries,{upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:pf});
-  CH.main=s;CH.gpOn=null}
+  CH.main=s;CH.gpOn=null;CH.dpOn=null}
 function mainData(){const b=CH.bars;
   if(S.type==="line"||S.type==="area")return b.map(x=>({time:x.time,value:x.close}));
   if(S.type==="ha")return heikin(b);
@@ -122,8 +122,8 @@ function clearInds(){
   for(const inst of S.inds){(inst._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});inst._s=null;inst._pane=null}
   if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
-function buildInds(){// (re)create every indicator's series and panels
-  if(!CH.chart||!CH.main||!window.IND)return;const L=LightweightCharts,c=colors();
+function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
+  if(!CH.chart||!CH.main||!window.IND)return;const v=keep?snapView():null;const L=LightweightCharts,c=colors();
   clearInds();let pane=0;const B=CH.bars.length?bArr():null;
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
@@ -142,12 +142,12 @@ function buildInds(){// (re)create every indicator's series and panels
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:false}));
     inst._s=ser}
   CH.panes=pane;CH.chart.priceScale("right",0).applyOptions(scaleOpts());
-  sizePanes();fillInds(false)}
-function sizePanes(){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
+  attachDraw();sizePanes(v&&(()=>restoreView(v,true)));fillInds(false)}
+function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
   const each=innerWidth<700?112:120;el.style.setProperty("--cgx",full?"0px":Math.min(n,3)*each+"px");
-  requestAnimationFrame(()=>{if(!CH.chart)return;const ps=CH.chart.panes(),H=el.clientHeight;if(ps.length<2)return legend();
+  requestAnimationFrame(()=>{if(!CH.chart)return;const ps=CH.chart.panes(),H=el.clientHeight;if(ps.length<2){cb&&cb();return legend()}
     const h=Math.max(70,Math.min(each,Math.floor(H*.55/(ps.length-1))));
-    for(let i=1;i<ps.length;i++)ps[i].setHeight(h);
+    for(let i=1;i<ps.length;i++)ps[i].setHeight(h);cb&&cb();
     requestAnimationFrame(()=>legend())})}
 function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=bArr();
   for(const inst of S.inds){if(!inst._s)continue;
@@ -209,7 +209,7 @@ class GannPrim{
 
 function drawAll(){if(!CH.chart)return;
   CH.byTime=new Map(CH.bars.map((b,i)=>[b.time,i]));
-  CH.main.setData(mainData());fillInds();legend()}
+  CH.main.setData(mainData());fillInds();legend();redraw()}
 function pushLive(b){// b: one bar from the live feed
   const a=CH.bars,l=a[a.length-1];if(!l||b.time<l.time)return;
   const isNew=b.time>l.time;if(isNew){a.push(b);CH.byTime.set(b.time,a.length-1)}else a[a.length-1]=b;
@@ -335,9 +335,9 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
 function syncAuto(){if(!CH.chart)return;const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
 function toolbar(){
   q("#cg-tf").innerHTML=TFS.map(t=>`<button data-k="${t.k}" class="${t.k===S.tf?"on":""}">${t.l}</button>`).join("");
-  q("#cg-tf").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(S.tf===b.dataset.k)return;S.tf=b.dataset.k;save();toolbar();reload()});
+  q("#cg-tf").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(S.tf===b.dataset.k)return;CH.keep=snapView();S.tf=b.dataset.k;save();toolbar();reload()});
   const ty=q("#cg-type");ty.innerHTML=TYPES.map(([k,n])=>`<option value="${k}" ${k===S.type?"selected":""}>${n}</option>`).join("");
-  ty.onchange=()=>{S.type=ty.value;save();mainSeries();buildInds();drawAll()};
+  ty.onchange=()=>{const v=snapView();S.type=ty.value;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))};
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
   q("#cg-fx").onclick=openPicker;
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);
@@ -346,6 +346,7 @@ function toolbar(){
   q("#cg-log").classList.toggle("on",!!S.log);q("#cg-log").onclick=()=>{S.log=!S.log;save();toolbar();sc()};
   q("#cg-inv").classList.toggle("on",!!S.inv);q("#cg-inv").onclick=()=>{S.inv=!S.inv;save();toolbar();sc()};
   q("#cg-auto").onclick=()=>{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()};
+  q("#cg-reset").onclick=resetView;
   syncAuto()}
 
 /* ---------- full screen ---------- */
@@ -356,8 +357,161 @@ function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=
   if(CH.chart){CH.chart.applyOptions({handleScroll:{vertTouchDrag:on}});sizePanes()}
   if(on)history.pushState({cgFull:1},"");else if(!fromPop&&history.state&&history.state.cgFull)history.back()}
 window.addEventListener("popstate",()=>setFull(false,true));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(q(".cg-sheet"))closeSheet();else setFull(false)}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(q(".cg-sheet"))closeSheet();else if(D.tool||D.sel||D.pend)return;else setFull(false)}});
 
+/* ---------- drawing tools ----------
+   Drawings are kept in absolute time (UTC seconds) and price, so they stay put
+   across timeframes. Saved per browser in localStorage "cg-draw". */
+const DTOOLS=[
+  ["trend","Trend line",2,'<path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="5" r="1.6"/>'],
+  ["ray","Ray",2,'<path d="M4 18L21 6"/><circle cx="4" cy="18" r="1.6"/><circle cx="11" cy="13" r="1.6"/>'],
+  ["hline","Horizontal line",1,'<path d="M3 12h18"/><circle cx="12" cy="12" r="1.6"/>'],
+  ["vline","Vertical line",1,'<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'],
+  ["rect","Rectangle",2,'<rect x="4" y="6" width="16" height="12" rx="1"/>'],
+  ["fib","Fib retracement",2,'<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18" /><path d="M5 19L19 5" stroke-dasharray="2 2"/>'],
+  ["measure","Measure",2,'<path d="M5 19V5M5 5h4M5 19h4M15 9l3-3 3 3M18 6v12M15 15l3 3 3-3"/>'],
+  ["text","Text",1,'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>']];
+const DCOL=["#2962ff","#f23645","#089981","#ff9800","#9c27b0","#111111","#ffffff"];
+const FIB=[0,.236,.382,.5,.618,.786,1];
+const D={list:[],tool:null,pend:null,sel:null,hide:false,magnet:false,drag:null};CH.draw=D;
+try{D.list=JSON.parse(localStorage.getItem("cg-draw")||"[]")}catch(e){}
+try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
+const dsave=()=>{try{localStorage.setItem("cg-draw",JSON.stringify(D.list))}catch(e){}};
+const shift=()=>tf().sec<86400?tzOff():0;
+function tToL(at){// absolute time -> fractional bar index on the current chart
+  const b=CH.bars,n=b.length;if(!n)return null;const t=at+shift(),s=tf().sec;
+  if(t<=b[0].time)return(t-b[0].time)/s;if(t>=b[n-1].time)return n-1+(t-b[n-1].time)/s;
+  let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(b[m].time<=t)lo=m;else hi=m}
+  return lo+(t-b[lo].time)/(b[hi].time-b[lo].time)}
+function lToT(l){const b=CH.bars,n=b.length,s=tf().sec;let t;
+  if(l<=0)t=b[0].time+l*s;else if(l>=n-1)t=b[n-1].time+(l-n+1)*s;else{const i=Math.floor(l);t=b[i].time+(l-i)*(b[i+1].time-b[i].time)}
+  return Math.round(t-shift())}
+const xOf=pt=>{const l=tToL(pt.t);return l==null?null:CH.chart.timeScale().logicalToCoordinate(l)};
+const yOf=pt=>CH.main.priceToCoordinate(pt.p);
+function ptAt(x,y,snap){const l=CH.chart.timeScale().coordinateToLogical(x);let p=CH.main.coordinateToPrice(y);if(l==null||p==null)return null;
+  if(snap&&D.magnet){const i=Math.round(l),b=CH.bars[i];if(b){let best=null;for(const v of[b.open,b.high,b.low,b.close]){const yy=CH.main.priceToCoordinate(v);if(yy!=null&&Math.abs(yy-y)<16&&(best==null||Math.abs(yy-y)<Math.abs(CH.main.priceToCoordinate(best)-y)))best=v}
+    if(best!=null)return{t:lToT(i),p:best}}}
+  return{t:lToT(l),p}}
+function segDist(px,py,x1,y1,x2,y2,ray){const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;let u=L?((px-x1)*dx+(py-y1)*dy)/L:0;u=ray?Math.max(0,u):Math.max(0,Math.min(1,u));
+  return Math.hypot(px-(x1+u*dx),py-(y1+u*dy))}
+function hit(d,x,y){const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))return Infinity;const[a,b]=P;
+  switch(d.type){case"hline":return Math.abs(y-a[1]);case"vline":return Math.abs(x-a[0]);
+    case"trend":return segDist(x,y,a[0],a[1],b[0],b[1]);case"ray":return segDist(x,y,a[0],a[1],b[0],b[1],true);
+    case"text":{const w=(d.text||"").length*7.5+12;return x>=a[0]-4&&x<=a[0]+w&&y>=a[1]-20&&y<=a[1]+6?0:Infinity}
+    default:{const l=Math.min(a[0],b[0]),r=Math.max(a[0],b[0]),t=Math.min(a[1],b[1]),bt=Math.max(a[1],b[1]);
+      if(d.type==="fib"&&x>=l-6&&x<=r+6){let m=Infinity;for(const f of FIB)m=Math.min(m,Math.abs(y-(b[1]+(a[1]-b[1])*f)));if(m<10)return m}
+      return x>=l-6&&x<=r+6&&y>=t-6&&y<=bt+6?(d.type==="rect"?Math.min(Math.abs(x-l),Math.abs(x-r),Math.abs(y-t),Math.abs(y-bt),9):9):Infinity}}}
+function alpha(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+class DrawPrim{
+  constructor(){const self=this;this.pv={zOrder:()=>"top",renderer:()=>({draw:t=>self.draw(t)})}}
+  attached(x){this.req=x.requestUpdate}detached(){this.req=null}
+  updateAllViews(){}paneViews(){return[this.pv]}
+  draw(target){if(!CH.main||!CH.bars.length)return;const items=D.hide?[]:D.list.slice();
+    if(D.pend)items.push({...D.pend,pts:[D.pend.pts[0],D.hover||D.pend.pts[0]],_pre:1});
+    const fg=colors().ink,bg=colors().bg;
+    target.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{x.lineCap="round";x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";
+      for(const d of items){const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))continue;
+        const c=d.c==="#111111"?fg:d.c,w=d.w||2,sel=D.sel===d.id;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=w;x.setLineDash(d._pre?[5,4]:[]);const[a,b]=P;
+        x.beginPath();
+        if(d.type==="hline"){x.moveTo(0,a[1]);x.lineTo(m.width,a[1]);x.stroke();tag(x,fp(d.pts[0].p),m.width-6,a[1]-4,c,"right")}
+        else if(d.type==="vline"){x.moveTo(a[0],0);x.lineTo(a[0],m.height);x.stroke()}
+        else if(d.type==="trend"){x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()}
+        else if(d.type==="ray"){const dx=b[0]-a[0],dy=b[1]-a[1],k=dx||dy?(m.width+m.height)*4/Math.hypot(dx,dy):0;x.moveTo(a[0],a[1]);x.lineTo(a[0]+dx*k,a[1]+dy*k);x.stroke()}
+        else if(d.type==="rect"){x.fillStyle=alpha(c,.14);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
+        else if(d.type==="fib"){const l=Math.min(a[0],b[0]),r=Math.max(a[0],b[0]),p0=d.pts[0].p,p1=d.pts[1].p;x.lineWidth=1;
+          const ys=FIB.map(f=>b[1]+(a[1]-b[1])*f);for(let i=0;i<FIB.length-1;i++){x.fillStyle=alpha(c,i%2?.06:.12);x.fillRect(l,ys[i],r-l,ys[i+1]-ys[i])}
+          FIB.forEach((f,i)=>{x.beginPath();x.moveTo(l,ys[i]);x.lineTo(r,ys[i]);x.stroke();x.fillStyle=c;x.textAlign="left";x.textBaseline="bottom";x.fillText(`${f} (${fp(p1+(p0-p1)*f)})`,l+4,ys[i]-2)});
+          x.setLineDash([3,3]);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();x.textAlign="left"}
+        else if(d.type==="measure"){const p0=d.pts[0].p,p1=d.pts[1].p,ch=p1-p0,up=ch>=0,col=up?"#089981":"#f23645",bars=Math.round(tToL(d.pts[1].t)-tToL(d.pts[0].t));
+          x.fillStyle=alpha(col,.16);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo((a[0]+b[0])/2,a[1]);x.lineTo((a[0]+b[0])/2,b[1]);x.moveTo(a[0],(a[1]+b[1])/2);x.lineTo(b[0],(a[1]+b[1])/2);x.stroke();
+          const t=`${up?"+":""}${fp(ch)} (${up?"+":""}${(ch/p0*100).toFixed(2)}%) · ${bars} bars`;tag(x,t,(a[0]+b[0])/2,up?Math.min(a[1],b[1])-6:Math.max(a[1],b[1])+20,col,"center",true)}
+        else if(d.type==="text"){x.textBaseline="bottom";x.font="600 13px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";const tw=x.measureText(d.text||"").width;
+          x.fillStyle=alpha(bg.startsWith("#")?bg:"#ffffff",.8);x.fillRect(a[0]-3,a[1]-18,tw+6,20);x.fillStyle=c;x.fillText(d.text||"",a[0],a[1]);x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif"}
+        if(sel||d._pre){x.setLineDash([]);for(const q of(d.type==="text"?[]:P)){x.beginPath();x.arc(q[0]==null?0:q[0],d.type==="vline"?m.height/2:q[1],5.5,0,7);x.fillStyle=bg;x.fill();x.lineWidth=2;x.strokeStyle=c;x.stroke()}}}
+      x.setLineDash([])})}}
+function tag(x,t,px,py,col,al,box){x.textAlign=al;x.textBaseline="bottom";if(box){const w=x.measureText(t).width+10,l=al==="center"?px-w/2:al==="right"?px-w:px;x.fillStyle=col;x.fillRect(l,py-16,w,18);x.fillStyle="#fff";x.fillText(t,px,py-2)}
+  else{x.fillStyle=col;x.fillText(t,px,py)}x.textAlign="left"}
+function attachDraw(){if(!CH.main)return;if(!CH.dp)CH.dp=new DrawPrim();if(CH.dpOn===CH.main)return;
+  try{CH.dpOn&&CH.dpOn.detachPrimitive(CH.dp)}catch(e){}CH.main.attachPrimitive(CH.dp);CH.dpOn=CH.main}
+const redraw=()=>CH.dp&&CH.dp.req&&CH.dp.req();
+function hint(t){const h=q("#cg-hint");h.textContent=t||"";h.classList.toggle("on",!!t)}
+function setTool(t){D.tool=t;D.pend=null;D.hover=null;if(t)D.sel=null;drawUI();
+  const n=t&&DTOOLS.find(x=>x[0]===t);hint(n?(n[2]===1?`Tap the chart to place the ${n[1].toLowerCase()}`:"Tap the first point"):"");redraw()}
+function drawUI(){const open=q("#cg-card").classList.contains("drawing");
+  q("#cg-dtools").innerHTML=`<button class="dt" data-dt="close" aria-label="Close drawing tools">✕</button>`+DTOOLS.map(([k,n,,ic])=>`<button class="dt${D.tool===k?" on":""}" data-dt="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></button>`).join("")
+    +`<span class="dt-sep"></span><button class="dt${D.magnet?" on":""}" data-dt="magnet" title="Magnet: snap to open, high, low or close" aria-label="Magnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></svg></button>`
+    +`<button class="dt${D.hide?" on":""}" data-dt="hide" title="${D.hide?"Show":"Hide"} drawings" aria-label="Hide drawings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${D.hide?'<path d="M4 4l16 16"/>':""}</svg></button>`
+    +`<button class="dt${D.clr?" warn":""}" data-dt="clear" title="Delete all drawings" aria-label="Delete all drawings">${D.clr?"Delete all?":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}</button>`;
+  const s=D.list.find(d=>d.id===D.sel),e=q("#cg-dsel");e.classList.toggle("on",!!s);
+  if(s)e.innerHTML=DCOL.map(c=>`<button class="sw${s.c===c?" on":""}" data-col="${c}" style="background:${c}" aria-label="Colour"></button>`).join("")
+    +(s.type==="text"?`<button class="dt" data-de="edit">Edit</button>`:["1","2","3"].map(w=>`<button class="dt wd${(s.w||2)==+w?" on":""}" data-w="${w}" aria-label="Line width ${w}"><i style="height:${w}px"></i></button>`).join(""))
+    +`<button class="dt" data-de="del" aria-label="Delete drawing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button class="dt" data-de="done" aria-label="Done">✓</button>`;
+  q("#cg-draw").classList.toggle("on",open)}
+function askText(cur,done){const body=h2el(`<div class="cg-set"><label class="st-r"><input class="pk-q" type="text" maxlength="80" placeholder="Your note" value="${esc(cur||"")}"></label><div class="st-btns"><button class="pk-b pri" data-ok>Add</button></div></div>`);
+  sheet("Text",body);const i=body.querySelector("input");setTimeout(()=>i.focus(),50);
+  const ok=()=>{const v=i.value.trim();closeSheet();done(v)};body.querySelector("[data-ok]").onclick=ok;i.onkeydown=e=>{if(e.key==="Enter")ok()}}
+function onChartClick(p){if(!p||!p.point||(p.paneIndex||0)!==0||!CH.main)return;if(D.dragged){D.dragged=false;return}
+  const{x,y}=p.point;
+  if(D.tool){const pt=ptAt(x,y,true);if(!pt)return;const def=DTOOLS.find(z=>z[0]===D.tool);
+    if(def[2]===2&&!D.pend){D.pend={id:Date.now().toString(36),type:D.tool,pts:[pt],c:D.tool==="fib"?"#ff9800":DCOL[0],w:2};hint("Tap the second point");redraw();return}
+    const d=D.pend?{...D.pend,pts:[D.pend.pts[0],pt]}:{id:Date.now().toString(36),type:D.tool,pts:[pt],c:D.tool==="hline"?"#ff9800":DCOL[0],w:2};
+    const fin=()=>{D.list.push(d);dsave();D.sel=d.id;setTool(null);D.sel=d.id;drawUI();redraw()};
+    if(d.type==="text"){askText("",v=>{if(!v){setTool(null);return}d.text=v;d.c="#111111";fin()});return}
+    fin();return}
+  if(D.hide)return;let best=null,bd=10;for(const d of D.list){const h=hit(d,x,y);if(h<bd){bd=h;best=d}}
+  D.sel=best?best.id:null;if(best)q("#cg-card").classList.add("drawing");drawUI();redraw()}
+function initDraw(){
+  const tapAt=e=>{const pe=CH.chart.panes()[0].getHTMLElement(),r=pe.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    if(x<0||y<0||y>r.height||x>CH.chart.paneSize(0).width)return;onChartClick({point:{x,y},paneIndex:0})};
+  CH.chart.subscribeCrosshairMove(p=>{if(!D.pend)return;if(p&&p.point&&(p.paneIndex||0)===0){D.hover=ptAt(p.point.x,p.point.y,true);redraw()}});
+  q("#cg-draw").onclick=()=>{const c=q("#cg-card"),on=!c.classList.contains("drawing");c.classList.toggle("drawing",on);if(!on){setTool(null);D.sel=null}drawUI();redraw()};
+  q("#cg-dtools").onclick=e=>{const b=e.target.closest("[data-dt]");if(!b)return;const k=b.dataset.dt;if(k!=="clear")D.clr=false;
+    if(k==="close"){q("#cg-card").classList.remove("drawing");D.sel=null;setTool(null)}
+    else if(k==="magnet"){D.magnet=S.dMag=!D.magnet;save();drawUI()}
+    else if(k==="hide"){D.hide=S.dHide=!D.hide;save();D.sel=null;drawUI();redraw()}
+    else if(k==="clear"){if(!D.list.length)return;if(D.clr){D.list=[];D.sel=null;D.clr=false;dsave();toast("Drawings deleted")}else{D.clr=true;setTimeout(()=>{if(D.clr){D.clr=false;drawUI()}},3000)}drawUI();redraw()}
+    else setTool(D.tool===k?null:k)};
+  q("#cg-dsel").onclick=e=>{const s=D.list.find(d=>d.id===D.sel);if(!s)return;const c=e.target.closest("[data-col]"),w=e.target.closest("[data-w]"),a=e.target.closest("[data-de]");
+    if(c)s.c=c.dataset.col;else if(w)s.w=+w.dataset.w;
+    else if(a&&a.dataset.de==="del"){D.list=D.list.filter(d=>d!==s);D.sel=null}
+    else if(a&&a.dataset.de==="edit"){askText(s.text,v=>{if(v){s.text=v;dsave();redraw()}});return}
+    else if(a)D.sel=null;dsave();drawUI();redraw()};
+  // drag a selected drawing (or one of its points) to move it
+  const el=q("#cg-chart");
+  el.addEventListener("pointerdown",e=>{D.tap={x:e.clientX,y:e.clientY,t:Date.now(),id:e.pointerId};const s=D.list.find(d=>d.id===D.sel);if(!s||D.tool||D.hide)return;
+    const pe=CH.chart.panes()[0].getHTMLElement(),r=pe.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(y>r.height||x>CH.chart.paneSize(0).width)return;
+    let k=-1;s.pts.forEach((p,i)=>{const px=xOf(p),py=s.type==="vline"?y:yOf(p);if(px!=null&&py!=null&&Math.hypot(px-x,py-y)<16)k=i});
+    if(k<0&&hit(s,x,y)>12)return;
+    D.drag={s,k,x0:x,y0:y,orig:s.pts.map(p=>({...p})),l0:s.pts.map(p=>tToL(p.t)),moved:false,r};
+    CH.chart.applyOptions({handleScroll:false,handleScale:false});el.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation()},{capture:true});
+  el.addEventListener("pointermove",e=>{const g=D.drag;if(!g)return;const x=e.clientX-g.r.left,y=e.clientY-g.r.top;if(Math.hypot(x-g.x0,y-g.y0)>3)g.moved=true;if(!g.moved)return;
+    if(g.k>=0){const pt=ptAt(x,y,true);if(pt)g.s.pts[g.k]=pt}
+    else{const ts=CH.chart.timeScale(),dl=ts.coordinateToLogical(x)-ts.coordinateToLogical(g.x0);
+      g.s.pts=g.orig.map((p,i)=>{const y0=yOf(p),pp=CH.main.coordinateToPrice((y0??0)+(y-g.y0));return{t:lToT(g.l0[i]+dl),p:pp??p.p}})}
+    redraw()},{capture:true});
+  el.addEventListener("pointerup",e=>{const t=D.tap;D.tap=null;if(!t||t.id!==e.pointerId||Date.now()-t.t>700||Math.hypot(e.clientX-t.x,e.clientY-t.y)>8)return;
+    if(D.tool||D.list.length)setTimeout(()=>tapAt(e),0)});
+  const end=e=>{const g=D.drag;if(!g)return;D.drag=null;try{el.releasePointerCapture(e.pointerId)}catch(x){}
+    CH.chart.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:q("#cg-card").classList.contains("full")},handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true},mouseWheel:true,pinch:true}});
+    if(g.moved){D.dragged=true;setTimeout(()=>D.dragged=false,350);dsave()}};
+  el.addEventListener("pointerup",end,{capture:true});el.addEventListener("pointercancel",end,{capture:true});
+  document.addEventListener("keydown",e=>{if((e.key==="Delete"||e.key==="Backspace")&&D.sel&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)){D.list=D.list.filter(d=>d.id!==D.sel);D.sel=null;dsave();drawUI();redraw()}
+    if(e.key==="Escape"&&(D.tool||D.sel)){setTool(null);D.sel=null;drawUI()}});
+  drawUI()}
+
+
+/* ---------- keep the view steady ---------- */
+function snapView(){if(!CH.chart||!CH.main||!CH.bars.length)return null;const ts=CH.chart.timeScale(),ps=CH.chart.priceScale("right",0),lr=ts.getVisibleLogicalRange();if(!lr)return null;
+  let pr=null;try{pr=ps.getVisibleRange()}catch(e){}
+  return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:ts.scrollPosition()>=-1,rt:lToT(lr.to)}}
+function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScale("right",0);
+  if(time)try{CH.chart.timeScale().setVisibleLogicalRange(v.lr)}catch(e){}
+  if(!v.auto&&v.pr){ps.applyOptions({autoScale:false});try{ps.setVisibleRange(v.pr)}catch(e){}}
+  syncAuto()}
+function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
+  CH.chart.priceScale("right",0).applyOptions({autoScale:true});
+  CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
+  ts.applyOptions({barSpacing:7,rightOffset:6});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
 /* ---------- lifecycle ---------- */
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
 function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolve();
@@ -382,13 +536,14 @@ function create(){
   new ResizeObserver(()=>requestAnimationFrame(()=>legend())).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
-  toolbar()}
+  toolbar();initDraw()}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
 async function reload(){
   const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;status("Loading BTC candles…");
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
-  try{const b=await loadBars();if(g!==CH.gen)return;CH.bars=b;status("");drawAll();buildInds();
-    CH.chart.timeScale().scrollToRealTime();header();startLive();day()}
+  try{const b=await loadBars();if(g!==CH.gen)return;CH.bars=b;status("");const k=CH.keep;CH.keep=null;drawAll();buildInds(false);
+    if(k&&!k.end){const to=tToL(k.rt),w=k.lr.to-k.lr.from;if(to!=null)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to})}else CH.chart.timeScale().scrollToRealTime();
+    if(k&&!k.auto){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}header();startLive();day()}
   catch(e){if(g!==CH.gen)return;status("Prices didn't load. Tap refresh to try again.")}}
 async function open(){
   CH.on=true;document.body.classList.add("wide");
@@ -402,7 +557,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   const g=CH.gen;try{const b=await bnKlines(t,"limit=1000");if(g!==CH.gen)return;
     const f=b[0].time;CH.bars=CH.bars.filter(x=>x.time<f).concat(b);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}
-function close(){CH.on=false;document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
+function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 window.chartView=v=>v==="chart"?open():CH.on&&close();
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
