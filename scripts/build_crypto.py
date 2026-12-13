@@ -27,6 +27,11 @@ def main():
     if not rows:
         sys.exit("no coin data; not publishing")
     json.dump({"asof": today.isoformat(), "rows": rows}, open(os.path.join(OUT, "crypto.json"), "w"), separators=(",", ":"))
+    try:  # full-history chart files (h/btc.json, h/ibit.json); never blocks the rest of the data
+        import build_history
+        build_history.build(OUT)
+    except Exception as e:
+        print("history skipped:", e, flush=True)
 
 
 if __name__ == "__main__":
