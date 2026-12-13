@@ -297,3 +297,8 @@ body.cg-sheet-on{overflow:hidden}
 .cg-iv .iv-err{font-size:13px;color:var(--muted);margin-top:6px;min-height:0}.cg-iv .iv-err:empty{display:none}
 .cg-iv .iv-r.new{background:var(--tv-bg);border-radius:6px}
 .cg-iv .iv-x{width:36px;height:40px;font-size:15px;color:var(--muted)}
+
+.st-r .st-w{width:78px}
+.ma-r input[type=number]{width:72px}
+.ma-r span{flex:0 0 auto;min-width:0}
+.ma-r input[type=number]{flex:1}
