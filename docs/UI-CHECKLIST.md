@@ -49,6 +49,13 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 16. **Both wheels show a big rolling list over the chart while you swipe**, which follows your finger and fades out when you let go. Timeframes (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px. Coins: selected 27 px, others 20 px, band 220 px wide.
 17. **Haptic tick on each wheel step.** Android: vibration. iPhone: works on iOS 18 or later in Safari, mainly when the finger lands or lifts, because iPhone only allows it on a real tap. iPad: no web haptics at all, because iPads have no vibration motor.
 
+### Added Dec 13 (evening), matched with India Gann
+18. **Price-column labels never sit on top of each other** (raised Dec 13, from a TradingView screenshot). Gann level labels stack 19 px apart in price order, pushed away from the current-price label, which stays on its price. Label colours are made solid so the scale's own numbers don't show through.
+19. **Settings, indicators and drawings survive every update.** Saved in the browser (cg-chart, cg-draw…); a safety copy is kept in IndexedDB and put back with one reload if the main copy is ever empty; the browser is asked to keep the site's storage for good. Never rename or drop a saved key, and keep unknown indicators in the list. Note: each browser and app (Safari, Chrome, a home-screen icon, the APK, an in-app browser) keeps its own copy.
+20. **Fold arrow under the indicator list.** ⌃ under the main-chart indicator rows folds them into a "⌄ n" chip; the choice is remembered.
+21. **Indicator panel price columns stay where they are stretched** (raised Dec 13: RSI snapped back on release). Saved per indicator: RSI and other 0-100 indicators keep it everywhere; open-ended ones keep it for that coin and timeframe. Double tap on the column or Reset fits it again. The drag's release is caught anywhere on the page, because it can end over a legend or a button.
+22. **Funding: Binance's 1-year funding on the ticker; tap for every exchange** (raised Dec 13 with a CoinGlass screenshot). 1 Year adds up all funding of the last 365 days, like CoinGlass. The list (Current, 1 Day, 7 Day, 30 Day, 1 Year) shows the biggest futures exchanges in volume order, DEXes marked; an exchange that doesn't answer is left out and counted in a note. CoinGlass colours: red when longs pay, green when shorts pay. Results are kept for an hour.
+
 ## Check before every publish
 - [ ] Phone, iPad portrait, iPad landscape and desktop screenshots of: chart, indicator list, indicator list with keyboard, indicator settings, intervals, watchlists, watchlist search, the ••• sheet, drawing tools, full screen.
 - [ ] No sideways scrolling of the page or inside any sheet.
@@ -62,7 +69,10 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - [ ] Undo and redo: add an indicator, draw a line, undo both, redo both, with a drawing selected too.
 - [ ] Add a custom interval from the timeframe wheel: it shows on the wheel.
 - [ ] Auto, Log and Invert on the chart switch and light up; ☆ adds and removes the coin.
-- [ ] Funding rate shows for BTC, ETH and a small coin, and fits at 360 px.
+- [ ] Funding 1Y shows for BTC, ETH and a small coin, and fits at 360 px; tapping it lists the exchanges and the tabs switch.
+- [ ] With Cubes on, no two price-column labels overlap.
+- [ ] Stretch the RSI column, let go, change timeframe and reload: it stays. Double tap fits it again.
+- [ ] Fold and unfold the indicator list; it stays folded after a reload.
 - [ ] Watchlist tab: prices load, tapping a coin opens its chart; the header is hidden on Chart only.
 - [ ] Pinch, mouse wheel and price-column drag feel faster than the library's default.
 - [ ] Full screen on an iPhone: the pills sit just above the home bar with no empty strip; the list button opens the watchlists.

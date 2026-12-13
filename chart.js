@@ -34,7 +34,22 @@ if(!Array.isArray(S.inds)){// first visit, or settings from the first version of
   if(o.e50)a.push({u:u++,id:"ema",p:{n:50},c:["#2962ff"]});
   if(o.s200)a.push({u:u++,id:"sma",p:{n:200},c:["#e040fb"]});
   S.inds=a;delete S.ind}
-const save=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}rec()};
+/* ---------- your settings, indicators and drawings stay on this device through every site update ----------
+   They live in this browser's storage (cg-chart, cg-draw…). Updates never touch them. As a safety copy they are also mirrored
+   into IndexedDB, and the browser is asked to keep this site's storage for good; if the main copy ever goes missing, it comes back. */
+const KEEP={db:null,t:0};
+function keepDB(){return KEEP.db||(KEEP.db=new Promise((ok,no)=>{try{const r=indexedDB.open("cg-keep",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}))}
+function keepAll(){clearTimeout(KEEP.t);KEEP.t=setTimeout(async()=>{try{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^cg-/.test(k))o[k]=localStorage.getItem(k)}
+  const db=await keepDB();db.transaction("kv","readwrite").objectStore("kv").put({at:Date.now(),o},"all")}catch(e){}
+  try{if(!KEEP.asked&&navigator.storage&&navigator.storage.persist){KEEP.asked=1;navigator.storage.persist()}}catch(e){}},800)}
+(function keepBack(){// main copy missing (storage cleared by the browser)? put the safety copy back, then start again once
+  try{if(localStorage.getItem("cg-chart")||sessionStorage.getItem("cg-kept"))return}catch(e){return}
+  keepDB().then(db=>new Promise(ok=>{const r=db.transaction("kv").objectStore("kv").get("all");r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})).then(v=>{
+    if(!v||!v.o||!v.o["cg-chart"]||localStorage.getItem("cg-chart"))return;
+    for(const k in v.o)if(localStorage.getItem(k)==null)localStorage.setItem(k,v.o[k]);sessionStorage.setItem("cg-kept","1");location.reload()}).catch(()=>{})})();
+const quiet=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}keepAll()};// save without an undo step
+const save=()=>{quiet();rec()};
+try{if(localStorage.getItem("cg-chart"))keepAll()}catch(e){}
 
 const CH={chart:null,main:null,lock:[],bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
 window.CH=CH;
@@ -163,7 +178,7 @@ function clearInds(){
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
   if(!CH.chart||!CH.main||!window.IND)return;const v=keep?snapView():null;const L=LightweightCharts,c=colors();
-  clearInds();CH.lock=[];let pane=0;const B=CH.bars.length?bArr():null;
+  clearInds();let pane=0;const B=CH.bars.length?bArr():null;
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
       CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.84,bottom:0}});inst._s=[s];inst._pane=0;continue}
@@ -181,10 +196,21 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
     if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:false,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
-    if(pi&&d.range)CH.lock.push(pi);
     inst._s=ser}
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
-  attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false)}
+  attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneScales()}
+function paneScales(){// a lower panel's price column stays where the user stretched it (saved per indicator); double-tap or Reset fits it again
+  const go=()=>{if(!CH.chart||!CH.bars.length)return;for(const inst of S.inds){if(!inst._pane||!Array.isArray(inst.sc))continue;
+    if(inst.sc[2]&&inst.sc[2]!==scKey()){delete inst.sc;quiet();continue}// an open-ended indicator's stretch belongs to one coin and timeframe
+    try{const ps=CH.chart.priceScale("right",inst._pane);ps.applyOptions({autoScale:false});ps.setVisibleRange({from:inst.sc[0],to:inst.sc[1]})}catch(e){}}};
+  go();requestAnimationFrame(go)}
+const scKey=()=>S.sym+"|"+S.tf;
+function keepPaneScales(){// remember (or forget) each lower panel's stretched price column
+  if(!CH.chart||!CH.bars.length)return;let ch=false;
+  for(const inst of S.inds){if(!inst._pane||!inst._s)continue;try{const ps=CH.chart.priceScale("right",inst._pane);
+    if(ps.options().autoScale){if(inst.sc){delete inst.sc;ch=true}}
+    else{const r=ps.getVisibleRange();if(r&&isFinite(r.from)&&isFinite(r.to)&&(!inst.sc||inst.sc[0]!==r.from||inst.sc[1]!==r.to)){inst.sc=[r.from,r.to,DEF(inst.id)?.range?"":scKey()];ch=true}}}catch(e){}}
+  if(ch)quiet()}
 function fitPanes(){// main chart on top, each lower panel the same height
   if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const each=innerWidth<700?180:200,H=el.clientHeight;
   const h=Math.max(70,Math.min(each,Math.floor(H*.55/(ps.length-1)))),h0=Math.max(120,H-(ps.length-1)*(h+1));
@@ -229,6 +255,9 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
 const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||25)/100))};// primary 40%, secondary 30%, tertiary 20% by default
+function solidA(c,a,bg){// the soft label colour, made solid so the scale's own numbers don't show through
+  const p=x=>{const m=/^#([0-9a-f]{6})$/i.exec(x);if(m){const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255]}const r=/rgba?\(([^)]+)\)/.exec(x);return r?r[1].split(",").slice(0,3).map(Number):null};
+  const f=p(c),b=p(bg)||[255,255,255];if(!f)return c;const k=Math.min(1,Math.max(.18,a*1.6));return`rgb(${f.map((v,i)=>Math.round(v*k+b[i]*(1-k))).join(",")})`}
 function hexA(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
 class BandPrim{// shaded zone between two levels of an oscillator (RSI 30 to 70 and the like)
   constructor(b,col){this.b=b;this.col=col;const self=this;this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
@@ -237,6 +266,15 @@ class BandPrim{// shaded zone between two levels of an oscillator (RSI 30 to 70 
   draw(t){const s=this.series;if(!s)return;const a=s.priceToCoordinate(this.b[0]),b=s.priceToCoordinate(this.b[1]);if(a==null||b==null)return;
     t.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr})=>{const y0=Math.round(Math.min(a,b)*vr),y1=Math.round(Math.max(a,b)*vr);
       x.fillStyle=hexA(this.col,colors().dark?.13:.09);x.fillRect(0,y0,m.width,y1-y0)})}}
+function stackY(ys,s){// price-column labels side by side in a column like TradingView: none covers another or the current price
+  const H=CH.chart?CH.chart.paneSize(0).height:0,h=19,out=ys.map(()=>null),last=CH.bars[CH.bars.length-1];
+  let c=last&&s?s.priceToCoordinate(last.close):null;if(c==null||c<0||c>H)c=null;
+  const idx=ys.map((y,i)=>[y,i]).filter(a=>a[0]!=null&&isFinite(a[0]));
+  if(c==null){idx.sort((a,b)=>a[0]-b[0]);let lim=-1e9;for(const[y,i]of idx){const p=Math.max(y,lim);out[i]=p;lim=p+h}}
+  else{const dn=idx.filter(a=>a[0]>=c).sort((a,b)=>a[0]-b[0]),up=idx.filter(a=>a[0]<c).sort((a,b)=>b[0]-a[0]);
+    let lim=c+h;for(const[y,i]of dn){const p=Math.max(y,lim);out[i]=p;lim=p+h}
+    lim=c-h;for(const[y,i]of up){const p=Math.min(y,lim);out[i]=p;lim=p-h}}
+  return out.map(p=>p==null||p<-h||p>H+h?null:p)}
 class GannPrim{
   constructor(){this.lv=[];const self=this;
     this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})};}
@@ -246,7 +284,8 @@ class GannPrim{
     if(a==null||b==null)return[null,null];return[Math.max(1e-9,Math.min(a,b)),Math.max(a,b)]}
   updateAllViews(){if(!this.inst)return;const[lo,hi]=this.range();this.lv=gannLevels(this.inst,lo,hi);
     const p=instP(this.inst),s=this.series,show=p.lab&&!p.whole;
-    const ink=colors().ink;this.av=show?this.lv.map(l=>{const col=instC(this.inst,l.ci),op=gOp(p,l.ci);return{coordinate:()=>s.priceToCoordinate(l.p)??-100,text:()=>fp(l.p),textColor:()=>ink,backColor:()=>hexA(col,op),visible:()=>true,tickVisible:()=>false}}):[]}
+    const{ink,bg}=colors(),ys=show?stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s):[];
+    this.av=show?this.lv.map((l,i)=>{const col=instC(this.inst,l.ci),op=gOp(p,l.ci),y=ys[i];return{coordinate:()=>y??-100,text:()=>fp(l.p),textColor:()=>ink,backColor:()=>solidA(col,op,bg),visible:()=>y!=null,tickVisible:()=>false}}):[]}
   paneViews(){return[this.pv]}
   priceAxisViews(){return this.av||[]}
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst);
@@ -297,17 +336,102 @@ function feed(b,t){// one live bar of the fetched interval
   const k=gKey(b.ot,t.g);let i=r.length;while(i>0&&gKey(r[i-1].ot,t.g)===k)i--;
   const a=aggregate(r.slice(i),t);if(a.length)pushLive(a[0])}
 function setLive(ok){const d=q("#cg-live");if(d)d.classList.toggle("on",!!ok)}
-// funding rate of the coin's perpetual future, small under the price (Binance futures, Bybit as backup)
-const FUND_HOSTS=[s=>`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${s}`,s=>`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${s}`];
-async function fund(){const s=sym();let f=null;
-  for(const u of FUND_HOSTS){try{const j=await getJSON(u(s));const r=j.result?.list?.[0]||j;const v=parseFloat(r.lastFundingRate??r.fundingRate),t=+r.nextFundingTime;
-    if(isFinite(v)){f={r:v,t:isFinite(t)&&t>0?t:null};break}}catch(e){}}
-  if(s!==sym())return;CH.fund=f;fundUI()}
+/* ---------- funding: Binance's 1-year funding on the chart, every big futures exchange on a tap ----------
+   "1 Year" adds up every funding payment of the last 365 days, the way CoinGlass shows it (Current is the latest rate).
+   Each exchange's public API is read straight from the browser; an exchange that doesn't answer is left out of the list.
+   Colours follow CoinGlass: red when longs pay (positive), green when shorts pay (negative). */
+const DAY=864e5,FP=[["cur","Current"],["d1","1 Day"],["d7","7 Day"],["d30","30 Day"],["y1","1 Year"]];
+const FCUT={d1:DAY,d7:7*DAY,d30:30*DAY,y1:365*DAY};
+const ms=t=>{t=+t;return t<1e12?t*1000:t},num=v=>{v=parseFloat(v);return isFinite(v)?v:null};
+const XB=b=>b==="BTC"?"XBT":b;
+async function pages(fn,max=30){let out=[];for(let i=0;i<max;i++){const r=await fn(i,out);if(!r||!r.length)break;out=out.concat(r);if(r.done)break}return out}
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+// each exchange: hist(base, from) → [[time ms, rate]], cur(base) → latest rate (optional); rows come in volume order
+const FX=[
+ {n:"Binance",hist:async(b,f)=>{let s=f,o=[];for(let i=0;i<4;i++){const j=await getJSON(`https://fapi.binance.com/fapi/v1/fundingRate?symbol=${b}USDT&startTime=${s}&limit=1000`);
+   if(!j.length)break;o=o.concat(j.map(x=>[+x.fundingTime,+x.fundingRate]));if(j.length<1000)break;s=+j[j.length-1].fundingTime+1}return o},
+  cur:async b=>num((await getJSON(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${b}USDT`)).lastFundingRate)},
+ {n:"OKX",hist:async(b,f)=>{let a="",o=[];for(let i=0;i<12;i++){const j=(await getJSON(`https://www.okx.com/api/v5/public/funding-rate-history?instId=${b}-USDT-SWAP&limit=400${a}`)).data||[];
+   if(!j.length)break;o=o.concat(j.map(x=>[+x.fundingTime,+(x.realizedRate||x.fundingRate)]));const t=+j[j.length-1].fundingTime;if(t<=f)break;a=`&after=${t}`}return o},
+  cur:async b=>num((await getJSON(`https://www.okx.com/api/v5/public/funding-rate?instId=${b}-USDT-SWAP`)).data?.[0]?.fundingRate)},
+ {n:"Bybit",hist:async(b,f)=>{let e=Date.now(),o=[];for(let i=0;i<10;i++){const l=(await getJSON(`https://api.bybit.com/v5/market/funding/history?category=linear&symbol=${b}USDT&startTime=${f}&endTime=${e}&limit=200`)).result?.list||[];
+   if(!l.length)break;o=o.concat(l.map(x=>[+x.fundingRateTimestamp,+x.fundingRate]));if(l.length<200)break;e=Math.min(...l.map(x=>+x.fundingRateTimestamp))-1}return o},
+  cur:async b=>num((await getJSON(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${b}USDT`)).result?.list?.[0]?.fundingRate)},
+ {n:"Bitget",hist:async(b,f)=>{let o=[];for(let p=1;p<=13;p++){const l=(await getJSON(`https://api.bitget.com/api/v2/mix/market/history-fund-rate?symbol=${b}USDT&productType=usdt-futures&pageSize=100&pageNo=${p}`)).data||[];
+   if(!l.length)break;o=o.concat(l.map(x=>[+x.fundingTime,+x.fundingRate]));if(l.length<100||+l[l.length-1].fundingTime<=f)break}return o},
+  cur:async b=>num((await getJSON(`https://api.bitget.com/api/v2/mix/market/current-fund-rate?symbol=${b}USDT&productType=usdt-futures`)).data?.[0]?.fundingRate)},
+ {n:"Gate",hist:async(b,f)=>{let t=Math.floor(Date.now()/1000),o=[];for(let i=0;i<10;i++){const l=await getJSON(`https://api.gateio.ws/api/v4/futures/usdt/funding_rate?contract=${b}_USDT&limit=1000&from=${Math.floor(f/1000)}&to=${t}`);
+   if(!l.length)break;o=o.concat(l.map(x=>[ms(x.t),+x.r]));if(l.length<1000)break;t=Math.min(...l.map(x=>+x.t))-1}return o},
+  cur:async b=>num((await getJSON(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${b}_USDT`)).funding_rate)},
+ {n:"MEXC",hist:async(b,f)=>{let o=[];for(let p=1;p<=13;p++){const l=(await getJSON(`https://contract.mexc.com/api/v1/contract/funding_rate/history?symbol=${b}_USDT&page_num=${p}&page_size=100`)).data?.resultList||[];
+   if(!l.length)break;o=o.concat(l.map(x=>[+x.settleTime,+x.fundingRate]));if(l.length<100||+l[l.length-1].settleTime<=f)break}return o},
+  cur:async b=>num((await getJSON(`https://contract.mexc.com/api/v1/contract/funding_rate/${b}_USDT`)).data?.fundingRate)},
+ {n:"Hyperliquid",dex:1,hist:async(b,f)=>{let s=f,o=[];for(let i=0;i<20;i++){const l=await post("https://api.hyperliquid.xyz/info",{type:"fundingHistory",coin:b,startTime:s});
+   if(!Array.isArray(l)||!l.length)break;o=o.concat(l.map(x=>[+x.time,+x.fundingRate]));if(l.length<500)break;s=+l[l.length-1].time+1}return o},
+  cur:async b=>{const[m,c]=await post("https://api.hyperliquid.xyz/info",{type:"metaAndAssetCtxs"});const i=m.universe.findIndex(u=>u.name===b);return i<0?null:num(c[i].funding)}},
+ {n:"HTX",hist:async(b,f)=>{let o=[];for(let p=1;p<=24;p++){const d=(await getJSON(`https://api.hbdm.com/linear-swap-api/v1/swap_historical_funding_rate?contract_code=${b}-USDT&page_index=${p}&page_size=50`)).data||{};const l=d.data||[];
+   if(!l.length)break;o=o.concat(l.map(x=>[+x.funding_time,+(x.realized_rate??x.funding_rate)]));if(p>=(d.total_page||1)||+l[l.length-1].funding_time<=f)break}return o},
+  cur:async b=>num((await getJSON(`https://api.hbdm.com/linear-swap-api/v1/swap_funding_rate?contract_code=${b}-USDT`)).data?.funding_rate)},
+ {n:"BingX",hist:async(b,f)=>{let e=Date.now(),o=[];for(let i=0;i<4;i++){const l=(await getJSON(`https://open-api.bingx.com/openApi/swap/v2/quote/fundingRate?symbol=${b}-USDT&startTime=${f}&endTime=${e}&limit=1000`)).data||[];
+   if(!l.length)break;o=o.concat(l.map(x=>[+x.fundingTime,+x.fundingRate]));if(l.length<1000)break;e=Math.min(...l.map(x=>+x.fundingTime))-1}return o},
+  cur:async b=>num((await getJSON(`https://open-api.bingx.com/openApi/swap/v2/quote/premiumIndex?symbol=${b}-USDT`)).data?.lastFundingRate)},
+ {n:"Aster",dex:1,hist:async(b,f)=>{let s=f,o=[];for(let i=0;i<4;i++){const j=await getJSON(`https://fapi.asterdex.com/fapi/v1/fundingRate?symbol=${b}USDT&startTime=${s}&limit=1000`);
+   if(!j.length)break;o=o.concat(j.map(x=>[+x.fundingTime,+x.fundingRate]));if(j.length<1000)break;s=+j[j.length-1].fundingTime+1}return o},
+  cur:async b=>num((await getJSON(`https://fapi.asterdex.com/fapi/v1/premiumIndex?symbol=${b}USDT`)).lastFundingRate)},
+ {n:"KuCoin",hist:async(b,f)=>{let o=[],t=Date.now();for(let i=0;i<8;i++){const l=(await getJSON(`https://api-futures.kucoin.com/api/v1/contract/funding-rates?symbol=${XB(b)}USDTM&from=${Math.max(f,t-60*DAY)}&to=${t}`)).data||[];
+   o=o.concat(l.map(x=>[+x.timepoint,+x.fundingRate]));t-=60*DAY;if(t<=f)break}return o},
+  cur:async b=>num((await getJSON(`https://api-futures.kucoin.com/api/v1/funding-rate/${XB(b)}USDTM/current`)).data?.value)},
+ {n:"dYdX",dex:1,hist:async(b,f)=>{let e="",o=[];for(let i=0;i<10;i++){const l=(await getJSON(`https://indexer.dydx.trade/v4/historicalFunding/${b}-USD?limit=1000${e}`)).historicalFunding||[];
+   if(!l.length)break;o=o.concat(l.map(x=>[Date.parse(x.effectiveAt),+x.rate]));const t=Date.parse(l[l.length-1].effectiveAt);if(l.length<1000||t<=f)break;e=`&effectiveBeforeOrAt=${new Date(t-1).toISOString()}`}return o},
+  cur:async b=>num((await getJSON(`https://indexer.dydx.trade/v4/perpetualMarkets?ticker=${b}-USD`)).markets?.[`${b}-USD`]?.nextFundingRate)},
+ {n:"Deribit",sum:async(b,from)=>{const i=b==="BTC"||b==="ETH"?`${b}-PERPETUAL`:`${b}_USDC-PERPETUAL`;
+   return num((await getJSON(`https://www.deribit.com/api/v2/public/get_funding_rate_value?instrument_name=${i}&start_timestamp=${from}&end_timestamp=${Date.now()}`)).result)},
+  cur:async b=>{const i=b==="BTC"||b==="ETH"?`${b}-PERPETUAL`:`${b}_USDC-PERPETUAL`;return num((await getJSON(`https://www.deribit.com/api/v2/public/ticker?instrument_name=${i}`)).result?.funding_8h)}},
+ {n:"BitMEX",hist:async(b,f)=>{let o=[];for(let p=0;p<4;p++){const l=await getJSON(`https://www.bitmex.com/api/v1/funding?symbol=${XB(b)}USD&count=500&start=${p*500}&startTime=${new Date(f).toISOString()}`);
+   if(!l.length)break;o=o.concat(l.map(x=>[Date.parse(x.timestamp),+x.fundingRate]));if(l.length<500)break}return o},
+  cur:async b=>num((await getJSON(`https://www.bitmex.com/api/v1/instrument?symbol=${XB(b)}USD`))?.[0]?.fundingRate)},
+ {n:"Kraken",hist:async(b,f)=>{const l=(await getJSON(`https://futures.kraken.com/derivatives/api/v4/historicalfundingrates?symbol=PF_${XB(b)}USD`)).rates||[];
+   return l.map(x=>[Date.parse(x.timestamp),+x.relativeFundingRate]).filter(x=>x[0]>=f)}},
+];
+const fbase=()=>base().replace(/^1000+/,"").toUpperCase();
+function fsum(rows,now){const o={};for(const[k,w]of Object.entries(FCUT)){let s=0,n=0;for(const[t,r]of rows)if(t>now-w&&t<=now&&isFinite(r)){s+=r;n++}o[k]=n?s:null}return o}
+async function fxRow(x,b){const now=Date.now(),from=now-365*DAY,row={n:x.n,dex:!!x.dex};
+  const to=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error("slow")),20000))]);
+  const [h,c]=await Promise.allSettled([to(x.sum?Promise.all(Object.values(FCUT).map(w=>x.sum(b,now-w))):x.hist(b,from)),x.cur?to(x.cur(b)):Promise.resolve(null)]);
+  if(h.status==="fulfilled"){if(x.sum){Object.keys(FCUT).forEach((k,i)=>row[k]=h.value[i])}
+    else{const l=h.value.filter(a=>isFinite(a[0])&&isFinite(a[1])).sort((a,b)=>a[0]-b[0]),u=new Map(l.map(a=>[a[0],a[1]])),rows=[...u];Object.assign(row,fsum(rows,now));
+      if(rows.length){row.since=rows[0][0];row.last=rows[rows.length-1][1]}}}
+  row.cur=c.status==="fulfilled"&&c.value!=null?c.value:row.last??null;
+  return Object.values(FCUT).some((_,i)=>row[Object.keys(FCUT)[i]]!=null)||row.cur!=null?row:null}
+const FC={};// coin → {at, rows}
+const fkey=b=>"cgf-"+b;
+function fload(b){if(FC[b])return FC[b];try{const v=JSON.parse(localStorage.getItem(fkey(b))||"null");if(v)FC[b]=v}catch(e){}return FC[b]}
+function fstore(b,v){FC[b]=v;try{localStorage.setItem(fkey(b),JSON.stringify(v))}catch(e){}}
+// the chart's label: Binance's 1-year funding for this coin (Bybit if Binance doesn't answer), checked again every hour
+async function fund(force){const b=fbase(),s=sym();const c=fload(b);
+  if(!force&&c&&c.main&&Date.now()-c.main.at<36e5){CH.fund=c.main;fundUI();return}
+  let f=null;for(const x of FX.slice(0,3).filter(x=>x.n==="Binance"||x.n==="Bybit")){try{const r=await fxRow(x,b);if(r&&r.y1!=null){f={at:Date.now(),y1:r.y1,cur:r.cur,src:x.n};break}}catch(e){}}
+  if(s!==sym())return;if(f)fstore(b,{...(fload(b)||{}),main:f});CH.fund=f||c?.main||null;fundUI()}
+const fpc=(v,d=4)=>v==null?"–":`${v>=0?"":"−"}${Math.abs(v*100).toFixed(d)}%`,fcls=v=>v==null?"":v>0?"fp":v<0?"fn":"";
 function fundUI(){const el=q("#cg-fr");if(!el)return;const f=CH.fund;if(!f){el.hidden=true;return}el.hidden=false;
-  const p=f.r*100,m=f.t?Math.max(0,Math.round((f.t-Date.now())/60000)):null;
-  el.innerHTML=`Funding <b class="${p>=0?"u":"d"}">${p>=0?"+":""}${p.toFixed(4)}%</b>${m!=null?`<span class="n"> · next in ${m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m"}</span>`:""}`;
-  el.title=m!=null?`Next funding in ${m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m"}`:""}
-setInterval(()=>{if(document.hidden||!CH.chart)return;if(CH.fund&&CH.fund.t&&Date.now()<CH.fund.t&&(CH._fc=(CH._fc||0)+1)%5)fundUI();else fund()},60000);
+  el.innerHTML=`Funding 1Y <b class="${fcls(f.y1)}">${fpc(f.y1)}</b><span class="n"> · ${esc(f.src)}</span>`;
+  el.setAttribute("role","button");el.title="Funding rates on every exchange"}
+setInterval(()=>{if(!document.hidden&&CH.chart)fund()},10*60000);
+// the list: every exchange that answers, the biggest first, with Current / 1 Day / 7 Day / 30 Day / 1 Year like CoinGlass
+async function openFunding(){const b=fbase(),body=document.createElement("div");body.className="fr-s";let per=S.frP||"y1";
+  const c=fload(b),fresh=c&&c.list&&Date.now()-c.list.at<36e5;let rows=fresh?c.list.rows:[],busy=!fresh,left=FX.length;
+  const draw=()=>{const sh=FX.map(x=>rows.find(r=>r&&r.n===x.n)).filter(Boolean);
+    body.innerHTML=`<div class="fr-tabs" role="tablist">${FP.map(([k,l])=>`<button role="tab" data-fp="${k}" class="${k===per?"on":""}" aria-selected="${k===per}">${l}</button>`).join("")}</div>
+    <div class="fr-h"><span>Exchange</span><span>${FP.find(p=>p[0]===per)[1]}</span></div>
+    ${sh.map(r=>{const v=r[per],part=per!=="cur"&&r.since&&r.since>Date.now()-FCUT[per]+2*DAY;return`<div class="fr-r"><span class="fr-n">${esc(r.n)}${r.dex?'<em>DEX</em>':""}</span><b class="${fcls(v)}">${fpc(v)}${part&&v!=null?"*":""}</b></div>`}).join("")}
+    ${busy?`<div class="fr-note">Loading ${left} more exchange${left===1?"":"s"}…</div>`:""}
+    ${!busy&&sh.length<FX.length?`<div class="fr-note">${FX.length-sh.length} of ${FX.length} exchanges didn't answer from this browser${b!=="BTC"?" or don't list "+esc(b):""}.</div>`:""}
+    ${sh.some(r=>per!=="cur"&&r.since&&r.since>Date.now()-FCUT[per]+2*DAY)?`<div class="fr-note">* only the history the exchange shares (OKX keeps about 3 months).</div>`:""}
+    <div class="fr-note">Current is the latest rate. The others add up every funding payment in that time. Red: longs pay. Green: shorts pay.</div>`};
+  body.onclick=e=>{const t=e.target.closest("[data-fp]");if(t){per=t.dataset.fp;S.frP=per;quiet();draw()}};
+  sheet(`Funding rates · ${b} perpetuals`,body);draw();if(fresh)return;
+  await Promise.all(FX.map(async x=>{let r=null;try{r=await fxRow(x,b)}catch(e){}left--;if(r)rows.push(r);if(body.isConnected)draw()}));
+  busy=false;fstore(b,{...(fload(b)||{}),list:{at:Date.now(),rows}});if(body.isConnected)draw()}
 async function day(){// 24h change for the header
   fund();
   const s=sym();for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbol=${s}`);if(s!==sym())return;CH.day={chg:+j.priceChangePercent/100,abs:+j.priceChange,hi:+j.highPrice,lo:+j.lowPrice};header();return}catch(e){}}}
@@ -327,7 +451,9 @@ function legend(p){
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
   let h=`<div class="lg1"><b>${esc(sym())}</b> · ${tf().l} · ${CH.src||""}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
-  h+=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).map(x=>indRow(x,i)).join("");
+  const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
+  if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
+    :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
   el.innerHTML=h;
   // one small legend at the top of each lower panel
   const plot=q(".cg-plot");plot.querySelectorAll(".cg-plg").forEach(x=>x.remove());
@@ -341,7 +467,13 @@ function header(){symHead();const el=q("#cg-px");if(!el)return;if(!CH.bars.lengt
   const c=CH.day?.chg,a=CH.day?.abs,cls=c==null?"":c>=0?"u":"d",sg=c>=0?"+":"";
   el.innerHTML=`<span class="p ${cls}">${fp(b.close)}</span>${c!=null?`<span class="c ${cls}">${a!=null&&isFinite(a)?`<span class="a">${sg}${fp(a)} </span>`:""}(${sg}${(c*100).toFixed(2)}%)</span>`:""}`;
   document.title=CH.on?`${fp(b.close)} ${sym()} · Crypto Gann`:"Crypto Gann"}
+function foldLegend(){// the arrow under the indicator list folds it up to "⌄ N", like TradingView
+  const box=q("#cg-legend .lg-ind"),done=()=>{S.legFold=!S.legFold;quiet();legend()};
+  if(box&&!S.legFold&&box.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const a=box.animate([{height:box.offsetHeight+"px",opacity:1},{height:"18px",opacity:.2}],{duration:180,easing:"ease-in"});box.style.overflow="hidden";a.onfinish=done}
+  else{done();const b=q("#cg-legend .lg-ind");if(b&&b.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){b.style.overflow="hidden";b.animate([{height:"18px",opacity:.2},{height:b.offsetHeight+"px",opacity:1}],{duration:180,easing:"ease-out"}).onfinish=()=>b.style.overflow=""}}}
 q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.closest("[data-set]"),d=e.target.closest("[data-del]");
+  if(e.target.closest("[data-fold]")){e.stopPropagation();foldLegend();return}
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
 
 /* ---------- indicator list & settings (sheet) ---------- */
@@ -457,7 +589,7 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Tim
 function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
   const w={m:"minute",h:"hour",d:"day",w:"week",M:"month"}[u]||"";return`${n} ${w}${n>1?"s":""}`}
 function syncAuto(){if(!CH.chart)return;
-  (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
+  keepPaneScales();
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
     if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;
   document.querySelectorAll('[data-sc="auto"]').forEach(b=>b.classList.toggle("on",!!a));
@@ -622,7 +754,7 @@ function toolbar(){
   q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
     gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
-  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=openWatch;
+  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
     if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
@@ -663,7 +795,7 @@ const dkey=()=>sym()==="BTCUSDT"?"cg-draw":"cg-draw:"+sym();
 function dload(){D.list=[];try{D.list=JSON.parse(localStorage.getItem(dkey())||"[]")}catch(e){}if(!Array.isArray(D.list))D.list=[]}
 dload();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
-const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}rec()};
+const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}keepAll();rec()};
 const shift=()=>tf().sec<86400?tzOff():0;
 function tToL(at){// absolute time -> fractional bar index on the current chart
   const b=CH.bars,n=b.length;if(!n)return null;const t=at+shift(),s=tf().sec;
@@ -800,6 +932,7 @@ function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScal
 function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
   CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
+  S.inds.forEach(i=>delete i.sc);quiet();
   ts.applyOptions({barSpacing:7,rightOffset:14});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
 /* ---------- lifecycle ---------- */
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
@@ -821,7 +954,10 @@ function create(){
     if(r.from<60)loadOlder()});
   // after a drag on the price column (or a panel divider) the Auto button and panel legends follow
   const after=()=>setTimeout(()=>{syncAuto();legend()},60);
-  ["pointerup","touchend","wheel","dblclick"].forEach(ev=>el.addEventListener(ev,after,{passive:true}));
+  ["wheel","dblclick"].forEach(ev=>el.addEventListener(ev,after,{passive:true,capture:true}));
+  // a drag that starts on the chart can end over anything (a legend, a button): listen for its end on the whole page
+  ["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{CH.pd=1},{passive:true,capture:true}));
+  ["pointerup","mouseup","touchend","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>{if(CH.pd){CH.pd=0;after()}},{passive:true,capture:true}));
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
