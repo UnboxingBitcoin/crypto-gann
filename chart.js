@@ -3,7 +3,9 @@
    time the tab opens, with indicators.js (the indicator maths). Prices: Binance
    BTCUSDT spot candles (no key), Coinbase BTC-USD as backup. */
 (()=>{
-const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=4";
+// The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
+self.__lwcZoom=1.4;self.__lwcScale=1.4;
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=4";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -164,7 +166,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
   clearInds();CH.lock=[];let pane=0;const B=CH.bars.length?bArr():null;
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
-      CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.82,bottom:0}});inst._s=[s];inst._pane=0;continue}
+      CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.84,bottom:0}});inst._s=[s];inst._pane=0;continue}
     if(d.id==="gann"){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;inst._pane=0;continue}
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
@@ -295,7 +297,19 @@ function feed(b,t){// one live bar of the fetched interval
   const k=gKey(b.ot,t.g);let i=r.length;while(i>0&&gKey(r[i-1].ot,t.g)===k)i--;
   const a=aggregate(r.slice(i),t);if(a.length)pushLive(a[0])}
 function setLive(ok){const d=q("#cg-live");if(d)d.classList.toggle("on",!!ok)}
+// funding rate of the coin's perpetual future, small under the price (Binance futures, Bybit as backup)
+const FUND_HOSTS=[s=>`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${s}`,s=>`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${s}`];
+async function fund(){const s=sym();let f=null;
+  for(const u of FUND_HOSTS){try{const j=await getJSON(u(s));const r=j.result?.list?.[0]||j;const v=parseFloat(r.lastFundingRate??r.fundingRate),t=+r.nextFundingTime;
+    if(isFinite(v)){f={r:v,t:isFinite(t)&&t>0?t:null};break}}catch(e){}}
+  if(s!==sym())return;CH.fund=f;fundUI()}
+function fundUI(){const el=q("#cg-fr");if(!el)return;const f=CH.fund;if(!f){el.hidden=true;return}el.hidden=false;
+  const p=f.r*100,m=f.t?Math.max(0,Math.round((f.t-Date.now())/60000)):null;
+  el.innerHTML=`Funding <b class="${p>=0?"u":"d"}">${p>=0?"+":""}${p.toFixed(4)}%</b>${m!=null?`<span class="n"> · next in ${m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m"}</span>`:""}`;
+  el.title=m!=null?`Next funding in ${m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m"}`:""}
+setInterval(()=>{if(document.hidden||!CH.chart)return;if(CH.fund&&CH.fund.t&&Date.now()<CH.fund.t&&(CH._fc=(CH._fc||0)+1)%5)fundUI();else fund()},60000);
 async function day(){// 24h change for the header
+  fund();
   const s=sym();for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbol=${s}`);if(s!==sym())return;CH.day={chg:+j.priceChangePercent/100,abs:+j.priceChange,hi:+j.highPrice,lo:+j.lowPrice};header();return}catch(e){}}}
 
 /* ---------- legend & header ---------- */
@@ -362,7 +376,7 @@ document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.close
   w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
 document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
   setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
-function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
+function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
 let pickQ="";
@@ -445,11 +459,17 @@ function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
 function syncAuto(){if(!CH.chart)return;
   (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
-    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale,b=q("#cg-auto");if(b)b.classList.toggle("on",!!a)}
+    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;
+  document.querySelectorAll('[data-sc="auto"]').forEach(b=>b.classList.toggle("on",!!a));
+  document.querySelectorAll('[data-sc="log"]').forEach(b=>b.classList.toggle("on",!!S.log));
+  document.querySelectorAll('[data-sc="inv"]').forEach(b=>b.classList.toggle("on",!!S.inv))}
 /* ---------- wheels: swipe up or down (or mouse wheel / arrow keys) to step, like TradingView's phone app ----------
    Two of them sit at the left of the bottom bar: coins of the selected watchlist, and the starred timeframes.
    Both loop, tick on each step, and show a large rolling list over the chart while you swipe. A plain tap opens the full list. */
-const WT={id:"cg-wheel",list:[],i:0,off:0,row:20,lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,go:k=>setTf(k),open:()=>openIntervals()};
+// the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
+const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
+const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,go:k=>setTf(k),open:()=>openIntervals()};
 const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:k=>k,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
@@ -462,7 +482,8 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
   w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
   w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(!moved&&Math.abs(dy)>4){moved=1;whShow(W,1)}if(!moved)return;
     // finger up = the next item slides into the middle
-    const d=-Math.round(dy/W.row),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,dy+d*W.row));whDraw(W)});
+    // W.slow: more finger travel per step, so the list turns slower
+    const P=W.row*(W.slow||1),d=-Math.round(dy/P),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(W.slow||1)));whDraw(W)});
   const end=e=>{if(y0==null)return;w.classList.remove("drag");y0=null;
     w._tap=!moved&&e.type==="pointerup";if(!moved)return;// no redraw on a tap: the click needs the same element under the finger
     W.off=0;whDraw(W);whShow(W,0);if(W.list[W.i]!==W.cur())buzz(1);commit()};
@@ -485,7 +506,7 @@ function whShow(W,on){if(typeof W!=="object"){on=W;W=WT}let o=q("#cg-whov");cons
 
 /* ---------- coins and watchlists ---------- */
 const wl=()=>S.wls[S.wi]||S.wls[0];
-function setSym(k){if(!k||k===S.sym)return;stopLive();S.sym=k;save();CH.keep=null;CH.day=null;CH.bars=[];
+function setSym(k){if(!k||k===S.sym)return;stopLive();S.sym=k;save();CH.keep=null;CH.fund=null;fundUI();CH.day=null;CH.bars=[];
   D.sel=null;D.pend=null;D.tool=null;dload();histReset();header();toolbar();drawUI();if(CH.chart)reload()}
 window.chartSym=setSym;
 let ALL=null;// every Binance coin traded against USDT, for the search
@@ -531,6 +552,27 @@ function openWatch(){const body=h2el(`<div class="cg-wl"></div>`);sheet("Watchli
     else if(r){const L=wl().s,i=L.indexOf(r.dataset.rm);if(i>=0)L.splice(i,1);save();toolbar();draw()}
     else if(u){const L=wl().s,i=+u.dataset.up;if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];save();toolbar();draw()}}};
   draw();prices();allSyms().catch(()=>{})}
+
+/* ---------- Watchlist tab: the selected list with prices; tap a coin to chart it ---------- */
+const WV={on:false,px:{},tm:null};
+const wvCoin=s=>{const b=s.replace(/USDT$/,"");return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
+function wvDraw(){const el=q("#wv");if(!el)return;const W=wl();
+  el.innerHTML=`<div class="wv-h"><h2>Watchlist</h2><button class="chip wv-edit">Edit lists</button></div>
+<div class="wv-tabs">${S.wls.map((w,i)=>`<button class="chip wv-t${i===S.wi?" on":""}" data-i="${i}">${esc(w.n)} <span class="wv-c">${w.s.length}</span></button>`).join("")}<button class="chip wv-new" aria-label="New watchlist">＋ New</button></div>
+<div class="wv-l">${W.s.length?W.s.map(s=>{const t=WV.px[s];return`<button class="stock wv-r${s===S.sym?" cur":""}" data-s="${esc(s)}">${wvCoin(s)}<div class="grow"><div class="sy">${esc(s)}</div><div class="nmx">${esc(symName(s))}</div></div><div class="px">${t?`<span class="wv-p">${fp(t.p)}</span><br><span class="chg ${t.c>=0?"up":"dn"}">${t.c>=0?"+":""}${(t.c*100).toFixed(2)}%</span>`:`<span class="wv-p sub">…</span>`}</div></button>`}).join("")
+  :`<div class="empty">${esc(W.n)} is empty. Add coins below, or tap ☆ on the Chart tab.</div>`}</div>
+<div class="wv-ft"><button class="chip wv-add">＋ Add coins</button>${W.s.length?`<button class="chip wv-ref" aria-label="Refresh prices">↻ Refresh</button>`:""}</div>
+<div class="sub wv-tip">Tap a coin to open its chart. On the Chart tab, swipe the coin name at the bottom left to step through this list.</div>`;
+  const t=el.querySelector(".wv-t.on");if(t)t.scrollIntoView({block:"nearest",inline:"nearest"})}
+async function wvLoad(){const o=await tickers(wl().s);Object.assign(WV.px,o);if(WV.on)wvDraw()}
+function wvOpen(){WV.on=true;wvDraw();wvLoad();clearInterval(WV.tm);WV.tm=setInterval(()=>{if(WV.on&&!document.hidden)wvLoad()},3e4)}
+function wvStop(){WV.on=false;clearInterval(WV.tm);WV.tm=null}
+document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.target))return;
+  const t=e.target.closest(".wv-t");if(t){S.wi=+t.dataset.i;save();toolbar();wvDraw();wvLoad();return}
+  if(e.target.closest(".wv-new")){S.wls.push({n:`Watchlist ${S.wls.length+1}`,s:[]});S.wi=S.wls.length-1;save();toolbar();wvDraw();toast("New list added. Tap Edit lists to rename it.");return}
+  if(e.target.closest(".wv-edit")||e.target.closest(".wv-add")){openWatch();setTimeout(()=>{if(e.target.closest(".wv-add")){const f=q("#cg-wlq");if(f)f.focus()}},60);return}
+  if(e.target.closest(".wv-ref")){wvLoad();return}
+  const r=e.target.closest(".wv-r");if(r){setSym(r.dataset.s);const b=q('nav button[data-v="chart"]');if(b)b.click()}});
 
 /* ---------- undo / redo: indicators, drawings and chart settings ---------- */
 function snapState(){return JSON.stringify({inds:S.inds,draw:CH.draw?CH.draw.list:[],type:S.type,log:!!S.log,inv:!!S.inv},(k,v)=>k[0]==="_"?undefined:v)}
@@ -580,7 +622,15 @@ function toolbar(){
   q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
     gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
-  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=openWatch;const wb=q("#cg-wlb");if(wb)wb.onclick=openWatch;symHead();
+  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=openWatch;
+  // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
+  const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
+    if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
+    else{S[k]=!S[k];save();toolbar();scaleApply();toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
+  // ☆ adds the coin in use to the selected watchlist (★ when it's in it; tap again to take it out)
+  const st=q("#cg-star");if(st){const L=wl(),inL=L.s.includes(S.sym);st.textContent=inL?"★":"☆";st.classList.toggle("on",inL);
+    st.setAttribute("aria-label",(inL?"Remove from ":"Add to ")+"watchlist "+L.n);st.title=(inL?"In ":"Add to ")+L.n;
+    st.onclick=()=>{const L=wl(),i=L.s.indexOf(S.sym);if(i>=0)L.s.splice(i,1);else L.s.push(S.sym);save();toolbar();toast(i>=0?`Removed from ${L.n}`:`Added to ${L.n}`)}}const wb=q("#cg-wlb");if(wb)wb.onclick=openWatch;symHead();
   syncAuto()}
 
 /* ---------- full screen ---------- */
@@ -760,7 +810,7 @@ function create(){
   CH.chart=L.createChart(el,{autoSize:true,
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
     crosshair:{mode:L.CrosshairMode.Normal},
-    rightPriceScale:{scaleMargins:{top:.12,bottom:.2},...scaleOpts()},
+    rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:7},
     handleScroll:{vertTouchDrag:false},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
@@ -800,7 +850,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
     const f=b[0].time;CH.bars=CH.bars.filter(x=>x.time<f).concat(b);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
-window.chartView=v=>v==="chart"?open():CH.on&&close();
+window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
 })();
