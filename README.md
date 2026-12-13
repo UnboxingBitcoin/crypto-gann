@@ -1,2 +1,2 @@
-Crypto Gann Android app, signed release.
-SHA-256: 3a9bad0b7ce2ae105c67e8485c8328c3bb89574fca99ef13b0e538ed6554c99f
+Crypto Gann Android app 1.1, signed release (Bitcoin B icon).
+SHA-256: d87480480ec04258a8e490ac51e35809166a230cca49a9776711ba8e3708760c
