@@ -481,3 +481,11 @@ body[data-v=chart] .cg-card.full #cg-chart{height:100%}
 .wv-tabs .chip{flex:none;white-space:nowrap}.wv-c{font-family:"Space Mono",monospace;font-size:11px;opacity:.7;margin-left:3px}
 .wv-l{margin-top:4px}.wv-r .px{min-width:92px}.wv-r.cur .sy{text-decoration:underline;text-underline-offset:3px}
 .wv-ft{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.wv-tip{margin-top:12px}
+
+/* full screen: no empty strip under the pills (the safe area is only partly used, as on India Gann) */
+.cg-card.full{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);height:100vh;height:100dvh}
+.cg-card.full .cg-tvb{padding-bottom:max(6px,calc(env(safe-area-inset-bottom) - 16px))}
+/* the right pill now holds four buttons: tighten the bar on phones; under 371 px the coin badge goes (the ticker at the top already shows the coin, and the list button opens the watchlists) */
+@media (max-width:440px){.cg-tvb{gap:5px}.tvb-r .tvb-b{width:34px}.tvb-r{padding:0 3px}.cg-tvb .cg-symw{width:84px}}
+@media (max-width:400px){.cg-tvb .cg-symw{width:80px}}
+@media (max-width:370px){.tvb-l .tvb-lg{display:none}.tvb-l{padding-left:8px}.cg-tvb .cg-symw{width:84px}.tvb-r .tvb-b{width:33px}}

@@ -16,6 +16,8 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 4b. **On Auto the candles keep space above and below**: about a fifth of the height empty on top, and a gap above the volume bars.
 4c. **The Chart tab has no site header**, so the chart gets the room. The bottom menu is flat, full width, icon over label, with the open tab's icon in a dark tile. A Watchlist tab sits next to Chart: the selected list with price and 24h change, list chips, Edit lists, + Add coins, Refresh; tapping a coin opens its chart.
 4d. **The timeframe wheel moves slower than the finger on phones**: 20% slower on Android, 40% slower on iPhone and iPad (raised Dec 13: too fast). The coin wheel is unchanged.
+4f. **Full screen leaves no empty strip under the pills** (raised Dec 13 with an iPhone screenshot: about 40 pt was empty). The card has no bottom padding in full screen; the bar keeps only the safe area minus 16 px, at least 6 px.
+4g. **A watchlist button (list icon) opens the watchlists from the right pill**, first before the pencil, like TradingView. To make room, phones under 441 px use 34 px buttons and a narrower coin wheel, and under 371 px the coin badge in the left pill is hidden (the ticker at the top still shows the coin).
 4e. **Zoom (pinch and mouse wheel) and dragging the price column are 40% faster** than the chart library's own speed (raised Dec 13: too slow). Done with two small changes in vendor/lightweight-charts.standalone.production.js, driven by `self.__lwcZoom` and `self.__lwcScale` at the top of chart.js. Keep those two changes if the library is ever updated.
 
 ### Coins and watchlists
@@ -63,5 +65,6 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - [ ] Funding rate shows for BTC, ETH and a small coin, and fits at 360 px.
 - [ ] Watchlist tab: prices load, tapping a coin opens its chart; the header is hidden on Chart only.
 - [ ] Pinch, mouse wheel and price-column drag feel faster than the library's default.
+- [ ] Full screen on an iPhone: the pills sit just above the home bar with no empty strip; the list button opens the watchlists.
 - [ ] No errors in the browser console.
 - [ ] chart.js?v and style.css?v bumped in index.html, so phones load the new files (the site can be cached for up to 10 minutes after publishing).

@@ -630,7 +630,7 @@ function toolbar(){
   // ☆ adds the coin in use to the selected watchlist (★ when it's in it; tap again to take it out)
   const st=q("#cg-star");if(st){const L=wl(),inL=L.s.includes(S.sym);st.textContent=inL?"★":"☆";st.classList.toggle("on",inL);
     st.setAttribute("aria-label",(inL?"Remove from ":"Add to ")+"watchlist "+L.n);st.title=(inL?"In ":"Add to ")+L.n;
-    st.onclick=()=>{const L=wl(),i=L.s.indexOf(S.sym);if(i>=0)L.s.splice(i,1);else L.s.push(S.sym);save();toolbar();toast(i>=0?`Removed from ${L.n}`:`Added to ${L.n}`)}}const wb=q("#cg-wlb");if(wb)wb.onclick=openWatch;symHead();
+    st.onclick=()=>{const L=wl(),i=L.s.indexOf(S.sym);if(i>=0)L.s.splice(i,1);else L.s.push(S.sym);save();toolbar();toast(i>=0?`Removed from ${L.n}`:`Added to ${L.n}`)}}const wr=q("#cg-wlr");if(wr)wr.onclick=openWatch;const wb=q("#cg-wlb");if(wb)wb.onclick=openWatch;symHead();
   syncAuto()}
 
 /* ---------- full screen ---------- */
