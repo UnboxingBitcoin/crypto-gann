@@ -459,7 +459,7 @@ html[data-theme=noir] .cg-sc button.on{color:#000}
 .cg-sc button{height:26px}
 @media (max-width:400px){.cg-top .cg-ib{width:31px}.cg-top .cg-star{width:29px}}
 @media (max-width:370px){.cg-top .cg-ib{width:28px}.cg-top .cg-star{width:27px}.cg-top .cg-px .p{font-size:13.5px}.cg-top .cg-px .c{font-size:12px}.cg-top .cg-live{margin:0 2px}}
-@media (max-width:380px){.cg-fr .n{display:none}}
+@media (max-width:440px){.cg-fr .n{display:none}}
 
 /* ---- carried from India Gann: wheels show the item above and below faintly; no site header on the Chart tab; flat bottom menu; Watchlist tab ---- */
 .cg-tvb .cg-wheel .wh-r:not(.on){opacity:.45;font-size:11.5px}
@@ -489,3 +489,19 @@ body[data-v=chart] .cg-card.full #cg-chart{height:100%}
 @media (max-width:440px){.cg-tvb{gap:5px}.tvb-r .tvb-b{width:34px}.tvb-r{padding:0 3px}.cg-tvb .cg-symw{width:84px}}
 @media (max-width:400px){.cg-tvb .cg-symw{width:80px}}
 @media (max-width:370px){.tvb-l .tvb-lg{display:none}.tvb-l{padding-left:8px}.cg-tvb .cg-symw{width:84px}.tvb-r .tvb-b{width:33px}}
+/* fold arrow under the indicator list (TradingView style): ⌃ folds it, "⌄ N" brings it back */
+.cg-legend .lg-f{display:flex;margin-top:2px}
+.cg-legend .lg-b.lg-fold{width:auto;min-width:28px;height:26px;padding:0 7px;gap:4px;border:1px solid var(--tv-line,rgba(128,128,128,.3));background:var(--card);color:var(--ink);font-size:12.5px;font-weight:600;border-radius:6px}
+.cg-legend .lg-ind{overflow:visible}
+/* funding: tap the 1-year label for every exchange (CoinGlass colours: red longs pay, green shorts pay) */
+.cg-fr b.fp,.fr-s b.fp{color:#f23645}.cg-fr b.fn,.fr-s b.fn{color:#089981}
+.cg-fr{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.fr-tabs{display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--tv-hov);margin:2px 0 10px}
+.fr-tabs button{flex:1;padding:7px 2px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.fr-tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.fr-h,.fr-r{display:flex;justify-content:space-between;align-items:center;padding:9px 4px}
+.fr-h{font-size:12px;color:var(--muted);border-bottom:1px solid var(--tv-line);padding-top:2px}
+.fr-r{border-bottom:1px solid var(--tv-line);font-size:14.5px}
+.fr-r b{font-variant-numeric:tabular-nums;font-weight:600}
+.fr-n em{font-style:normal;font-size:10px;font-weight:700;margin-left:6px;padding:1px 5px;border-radius:4px;background:var(--tv-bg);color:var(--tv);vertical-align:2px}
+.fr-note{font-size:12px;color:var(--muted);padding:9px 4px 0;line-height:1.4}
