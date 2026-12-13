@@ -167,7 +167,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
-    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:false,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     if(pi&&d.range)CH.lock.push(pi);
     inst._s=ser}
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
