@@ -65,6 +65,10 @@ def wait_js(c, expr, secs):
     return c.js(expr)
 
 try:
+    for _ in range(90):
+        if "1 received" in sh("shell", "ping", "-c", "1", "-W", "2", "8.8.8.8"): break
+        time.sleep(1)
+    step("emulator online", "1 received" in sh("shell", "ping", "-c", "1", "-W", "2", "8.8.8.8"))
     sh("install", "-r", "-g", APK, check=True)
     sh("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
     time.sleep(6)

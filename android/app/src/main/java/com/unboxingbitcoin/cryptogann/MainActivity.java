@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -51,6 +53,7 @@ public class MainActivity extends Activity {
     private boolean immersive = false;
     private boolean showingError = false;
     private int barColor = BRAND;
+    private ConnectivityManager.NetworkCallback netCb;
 
     // Runs on every page load: routes navigator.vibrate to the phone's vibrator,
     // and tells the app the site's theme colour and when the chart is in full screen.
@@ -112,6 +115,17 @@ public class MainActivity extends Activity {
 
         applyBar(BRAND);
 
+        // When the phone comes back online, leave the "No connection" page by itself.
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm != null) {
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) {
+                    ui.postDelayed(() -> { if (showingError && web != null) web.loadUrl(HOME); }, 800);
+                }
+            };
+            try { cm.registerDefaultNetworkCallback(netCb); } catch (RuntimeException e) { netCb = null; }
+        }
+
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         if (web.getUrl() == null) web.loadUrl(HOME);
     }
@@ -130,6 +144,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (netCb != null) {
+            try { ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb); }
+            catch (RuntimeException ignored) { }
+        }
         if (web != null) { root.removeView(web); web.destroy(); web = null; }
         super.onDestroy();
     }
