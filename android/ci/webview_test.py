@@ -66,7 +66,6 @@ def wait_js(c, expr, secs):
 
 try:
     sh("install", "-r", "-g", APK, check=True)
-    sh("logcat", "-c")
     sh("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
     time.sleep(6)
     pid = sh("shell", "pidof", PKG).strip()
@@ -77,8 +76,14 @@ try:
         if m: sock = m.group(1); break
         time.sleep(1)
     sh("forward", "tcp:9222", "localabstract:" + sock, check=True)
-    pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json"))
-    page = next(p for p in pages if "crypto-gann" in p.get("url", ""))
+    page, pages = None, []
+    for _ in range(90):
+        try: pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json"))
+        except Exception as e: pages = [repr(e)]
+        page = next((p for p in pages if isinstance(p, dict) and "crypto-gann" in p.get("url", "")), None)
+        if page: break
+        time.sleep(1)
+    step("webview page found", page, pages=[p.get("url") if isinstance(p, dict) else p for p in pages], socket=sock)
     c = CDP(page["webSocketDebuggerUrl"])
     c.call("Runtime.enable"); c.call("Log.enable")
     c.js("location.reload()")
@@ -130,7 +135,8 @@ try:
 except Exception as e:
     step("test crashed", False, error=repr(e))
 
-with open(os.path.join(OUT, "logcat.txt"), "w") as f: f.write(sh("logcat", "-d", "-t", "3000"))
+with open(os.path.join(OUT, "logcat-app.txt"), "w") as f: f.write(sh("logcat", "-d", "-s", "CGApp:*", "chromium:*", "cr_*:*", "AndroidRuntime:*"))
+with open(os.path.join(OUT, "logcat.txt"), "w") as f: f.write(sh("logcat", "-d"))
 R["passed"] = all(s["ok"] for s in R["steps"])
 with open(os.path.join(OUT, "results.json"), "w") as f: json.dump(R, f, indent=1)
 print(json.dumps(R, indent=1))
