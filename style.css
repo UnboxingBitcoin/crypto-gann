@@ -576,3 +576,5 @@ body[data-v=chart] .cg-card.full #cg-chart{height:100%}
 .cg-legend .lg-fr b{font-weight:600}.cg-legend .lg-fr b.fp{color:#f23645}.cg-legend .lg-fr b.fn{color:#089981}
 @media (min-width:900px) and (hover:hover) and (pointer:fine){.tvb-l .cg-dtf{margin:0 2px 0 6px;padding-left:6px}}
 .cg-sc #cg-gann{order:0;margin:0}
+/* Android app, full screen: the system's swipe-up strip covers the bottom of the page (raised Dec 14), so the pills sit higher */
+html.cg-app .cg-card.full .cg-tvb{padding-bottom:max(46px,calc(env(safe-area-inset-bottom) + 14px))}
