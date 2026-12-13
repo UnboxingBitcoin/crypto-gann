@@ -42,7 +42,7 @@ const IND=[
 {id:"gann",name:"Gann Cubes & Squares",group:"gann",special:true,
   params:[{k:"P",l:"Primary cube",v:true,b:1},{k:"S",l:"Secondary cube",v:true,b:1},{k:"T",l:"Tertiary cube",v:true,b:1},
     {k:"SQ",l:"Square (n²)",v:false,b:1},{k:"S9",l:"Square of 9",v:false,b:1},{k:"S12",l:"Square of 12",v:false,b:1},
-    {k:"whole",l:"Cubes across the whole chart (off = near price, like the Bitcoin tab)",v:false,b:1},{k:"lab",l:"Show labels",v:true,b:1}],
+    {k:"whole",l:"Cubes across the whole chart (off = near price, like the Bitcoin tab)",v:false,b:1},{k:"lab",l:"Show labels",v:true,b:1},{k:"op",l:"Line opacity (%)",v:25,min:5,max:100,step:5}],
   colors:["#1565c0","#00897b","#d81b60","#6d4c41","#ef6c00","#8e24aa"],cnames:["Primary","Secondary","Tertiary","Square","Square of 9","Square of 12"]},
 /* ---- on the price ---- */
 {id:"vol",name:"Volume",group:"over",params:[],colors:["#26a69a","#ef5350"],special:true},
