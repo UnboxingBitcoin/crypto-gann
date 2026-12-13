@@ -2,7 +2,7 @@
 
 Every UI problem raised so far, the rule that fixes it, and what to check before publishing.
 Check on three sizes each time: phone (390x844 and 411x860), iPad (820x1180 and 1180x820), desktop (1440x900).
-Last updated: 13 Dec 2026 (PR 14).
+Last updated: 13 Dec 2026 (PR 15).
 
 ## Rules
 
@@ -29,7 +29,7 @@ Last updated: 13 Dec 2026 (PR 14).
 14. **Sheets slide up from the bottom on phones and centre on screens 700 px and wider**, and never run taller than the visible screen.
 
 ### Feedback while swiping
-15. **The wheel shows a big rolling timeframe list over the chart while you swipe**, which follows your finger and fades out when you let go.
+15. **The wheel shows a big rolling timeframe list over the chart while you swipe**, which follows your finger and fades out when you let go. Size (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px.
 16. **Haptic tick on each wheel step.** Android: vibration. iPhone: works on iOS 18 or later in Safari, mainly when the finger lands or lifts, because iPhone only allows it on a real tap. iPad: no web haptics at all, because iPads have no vibration motor.
 
 ## Check before every publish
