@@ -333,7 +333,13 @@ function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x
 function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());w.onclick=e=>{if(e.target===w||e.target.closest(".cg-x"))closeSheet()};
-  document.body.appendChild(w);document.body.classList.add("cg-sheet-on");return w}
+  document.body.appendChild(w);document.body.classList.add("cg-sheet-on");vvFit();return w}
+// keep sheets inside the part of the screen the on-screen keyboard leaves free
+function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
+  if(!v){w.style.removeProperty("--vvh");w.style.removeProperty("--vvt");return}
+  w.style.setProperty("--vvt",Math.max(0,v.offsetTop)+"px");w.style.setProperty("--vvh",v.height+"px");
+  const a=document.activeElement;if(a&&w.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&v.height<innerHeight*.85)requestAnimationFrame(()=>a.scrollIntoView({block:"nearest"}))}
+if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit)}
 function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
@@ -421,26 +427,33 @@ function syncAuto(){if(!CH.chart)return;
 // timeframe wheel: swipe up or down (or use the mouse wheel / arrow keys) to step through the starred timeframes, like TradingView's phone app
 const WH={list:[],i:0,off:0,row:16};
 const whMod=n=>{const L=WH.list.length;return L?((n%L)+L)%L:0};
-function buzz(){// a light tick on each step: vibration on Android, the switch trick on iPhone (iOS 18+)
-  try{if(navigator.vibrate){navigator.vibrate(8);return}const l=q(".wh-hap");if(l)l.click()}catch(e){}}
+function buzz(){// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
+  try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
 function wheel(shown){const w=q("#cg-wheel");if(!w)return;WH.list=shown.map(t=>t.k);WH.i=Math.max(0,WH.list.indexOf(S.tf));WH.off=0;whDraw();
   if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
   // the list loops: past the longest timeframe comes the shortest, and the other way round
-  const step=d=>{if(WH.list.length<2)return false;WH.i=whMod(WH.i+d);WH.off=0;whDraw();buzz();return true};
+  const step=(d,pop)=>{if(WH.list.length<2)return false;if(pop)whShow(1);WH.i=whMod(WH.i+d);WH.off=0;whDraw();buzz();if(pop)whShow(0);return true};
   const commit=()=>{const k=WH.list[WH.i];if(k&&k!==S.tf)setTf(k)};
-  w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=WH.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
+  w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=WH.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");whShow(1)});
   w.addEventListener("pointermove",e=>{if(y0==null||WH.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
     // finger up = the next (longer) timeframe slides into the middle
     const d=-Math.round(dy/WH.row),n=whMod(i0+d);if(d!==w._d){w._d=d;buzz()}WH.i=n;WH.off=Math.max(-WH.row,Math.min(WH.row,dy+d*WH.row));whDraw()});
   const end=e=>{if(y0==null)return;w.classList.remove("drag");
     if(!moved){const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1)}
-    y0=null;WH.off=0;whDraw();commit()};
+    y0=null;WH.off=0;whDraw();whShow(0);if(moved&&WH.list[WH.i]!==S.tf)buzz(1);commit()};
   w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
   w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
-    if(step(e.deltaY>0?1:-1)){clearTimeout(t);t=setTimeout(commit,260)}},{passive:false});
-  w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1)){clearTimeout(t);t=setTimeout(commit,260)}}})}
+    if(step(e.deltaY>0?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}},{passive:false});
+  w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}})}
 function whDraw(){const w=q("#cg-wheel");if(!w)return;const L=WH.list,lab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
-  w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*WH.row+WH.off}px)">${k?esc(lab(k)):""}</div>`}).join("")}
+  w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*WH.row+WH.off}px)">${k?esc(lab(k)):""}</div>`}).join("");
+  // the same list, large, over the middle of the chart while you swipe
+  const o=q("#cg-whov");if(o&&o.classList.contains("on")){const R=52,f=R/WH.row;
+    o.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];const y=d*R+WH.off*f,a=Math.max(0,1-Math.abs(y)/(R*3.2)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
+      return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(lab(k)):""}</div>`}).join("")}}
+function whShow(on){let o=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
+  if(!o){o=document.createElement("div");o.id="cg-whov";o.className="cg-whov";o.setAttribute("aria-hidden","true");o.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(o)}
+  clearTimeout(o._t);if(on){o.classList.add("on");whDraw()}else o._t=setTimeout(()=>o.classList.remove("on"),450)}
 function toolbar(){
   // the bar shows your starred intervals (and the one in use); the ▾ button lists them all
   const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);

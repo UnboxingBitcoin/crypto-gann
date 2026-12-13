@@ -215,13 +215,13 @@ body.chart-full nav{display:none}
 .cg-legend .lg-b:hover{background:var(--tv-hov);color:var(--ink)}
 .cg-legend .inv{color:var(--tv);font-weight:700}
 .cg-plg{top:0;right:76px}
-.cg-sheet{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;
+.cg-sheet{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;
   --tv:#2962ff;--tv-bg:rgba(41,98,255,.12);--tv-hov:rgba(0,0,0,.05);--tv-line:rgba(0,0,0,.1)}
 html[data-theme=night] .cg-sheet,html[data-theme=noir] .cg-sheet{--tv:#6e95ff;--tv-bg:rgba(110,149,255,.18);--tv-hov:rgba(255,255,255,.07);--tv-line:rgba(255,255,255,.13)}
 html[data-theme=mono] .cg-sheet{--tv:#000}html[data-theme=noir] .cg-sheet{--tv:#fff}
-.cg-sh{background:var(--card);color:var(--ink);width:100%;max-width:440px;max-height:82svh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding-bottom:env(safe-area-inset-bottom)}
+.cg-sh{background:var(--card);color:var(--ink);width:100%;max-width:440px;max-height:min(82svh,calc(var(--vvh,100svh) - 10px));border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding-bottom:env(safe-area-inset-bottom)}
 .cg-sh.wide{max-width:560px}
-@media (min-width:700px){.cg-sheet{align-items:center}.cg-sh{border-radius:14px;max-height:80svh}}
+@media (min-width:700px){.cg-sheet{align-items:center}.cg-sh{border-radius:14px;max-height:min(80svh,calc(var(--vvh,100svh) - 20px))}}
 .cg-sh-h{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 8px 16px;border-bottom:1px solid var(--tv-line)}
 .cg-sh-h b{font-size:16px}
 .cg-sh-b{overflow:auto;padding:8px 12px 14px;-webkit-overflow-scrolling:touch}
@@ -317,3 +317,21 @@ body.cg-sheet-on{overflow:hidden}
 .cg-right{display:flex;justify-content:flex-end;flex:none}
 @media (max-width:899px){.cg-bar1 .cg-tf{flex:1 1 0}.cg-bar1 .cg-right{flex:1 1 0;min-width:0}.cg-bar1 #cg-gann{margin-left:auto}.cg-bar1 .cg-wheel{margin:0 4px}}
 @media (min-width:900px){.cg-right{display:contents}}
+
+/* big rolling timeframe list over the chart while the wheel moves */
+.cg-whov{position:absolute;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .25s ease;background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.cg-whov.on{opacity:1;transition:opacity .12s ease}
+.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:150px;height:56px;margin:-28px 0 0 -75px;border-radius:14px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.cg-whov .whov-in{position:absolute;left:0;right:0;top:50%;height:0}
+.cg-whov .whov-r{position:absolute;left:0;right:0;top:-26px;height:52px;line-height:52px;text-align:center;font-size:30px;font-weight:700;color:var(--muted);letter-spacing:.5px}
+.cg-whov .whov-r.on{color:var(--tv);font-size:40px}
+/* a toast must not cover a sheet's rows: while a sheet is open it shows at the top */
+body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
+/* the timeframe strip scrolls sideways: fade its edges so a cut-off item reads as "more this way" */
+@media (max-width:899px){.cg-bar1 .cg-tf{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px);mask-image:linear-gradient(90deg,transparent 0,#000 14px)}}
+/* bigger tap targets (audit Dec 13): nothing used often under about 28 px */
+.cg-tf button{min-width:28px;min-height:30px;justify-content:center}
+.cg-tf .tf-more{min-width:26px}
+.cg-scale .cg-rs{min-width:30px;min-height:30px;justify-content:center}
+.cg-legend .lg-b{width:28px;height:26px}
+@media (max-width:370px){.cg-scale .cg-rs{min-width:26px}.cg-type{max-width:100px}}
