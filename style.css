@@ -562,3 +562,5 @@ body[data-v=chart] .cg-card.full #cg-chart{height:100%}
   .cg-top .cg-tick{flex:0 1 auto}.cg-top .cg-dtf{margin-right:auto}
   .cg-card.full .tvb-gap{display:block}.cg-card.full .tvb-l{flex:0 1 auto}
 }
+.wl-lg[data-b=IBIT],.cg-logo[data-b=IBIT]{background:#111;color:#fff}
+.wl-acts{flex-wrap:wrap}
