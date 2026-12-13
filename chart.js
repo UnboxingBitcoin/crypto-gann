@@ -666,7 +666,14 @@ const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()
 const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
-function buzz(){// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
+// a soft tick sound on each wheel step, at 20% volume (Web Audio; browsers only allow it after a first tap on the page)
+const SND={ctx:null,buf:null,vol:.2};
+function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.02),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2600*t)*.75+(Math.random()*2-1)*.25)*Math.exp(-t*300)}SND.buf=b}
+  if(SND.ctx.state!=="running")SND.ctx.resume().catch(()=>{})}catch(e){}}
+["pointerdown","touchend","click","keydown"].forEach(k=>document.addEventListener(k,sndInit,{capture:true,passive:true}));
+function tickSnd(){const c=SND.ctx;if(!c||!SND.buf||c.state!=="running")return;try{const s=c.createBufferSource(),g=c.createGain();g.gain.value=SND.vol;s.buffer=SND.buf;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+function buzz(){tickSnd();// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
   try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
 function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=Math.max(0,W.list.indexOf(W.cur()));W.off=0;whDraw(W);
   if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
@@ -989,8 +996,10 @@ function initDraw(){
   el.addEventListener("pointerup",end,{capture:true});el.addEventListener("pointercancel",end,{capture:true});
   // mouse wheel or trackpad over the price column: stretch or squeeze the prices (the chart with it), like TradingView.
   // Done as a short drag on the column, so it works the same in Log mode. Wheel up stretches, wheel down squeezes.
-  el.addEventListener("wheel",e=>{if(!CH.chart||D.drag)return;const r=el.getBoundingClientRect(),pw=CH.chart.priceScale("right").width(),ph=CH.chart.paneSize(0).height;
-    const x=e.clientX,y=e.clientY;if(x<r.right-pw||x>r.right||y<r.top||y>r.top+ph)return;
+  el.addEventListener("wheel",e=>{if(!CH.chart||D.drag)return;const x=e.clientX,y=e.clientY;
+    // which panel's price column is under the pointer (the main chart, RSI or any other panel)
+    const hit=CH.chart.panes().some(p=>{const pe=p.getHTMLElement();if(!pe)return false;const r=pe.getBoundingClientRect(),pw=CH.chart.priceScale("right",p.paneIndex()).width();
+      return pw>0&&x>=r.right-pw&&x<=r.right&&y>=r.top&&y<=r.bottom});if(!hit)return;
     e.preventDefault();e.stopPropagation();const t=document.elementFromPoint(x,y);if(!t)return;
     let dy=e.deltaMode===1?e.deltaY*16:e.deltaY;dy=Math.max(-60,Math.min(60,dy*.5));if(Math.abs(dy)<.5)return;
     const doc=document.documentElement,mk=(k,yy,on)=>new MouseEvent(k,{bubbles:true,cancelable:true,clientX:x,clientY:yy,screenX:x,screenY:yy,button:0,buttons:on?1:0,view:window});
@@ -1027,7 +1036,7 @@ function create(){
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:18,barSpacing:7},
-    handleScroll:{vertTouchDrag:false},kineticScroll:{touch:true,mouse:false},
+    handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   mainSeries();chartTheme();
   CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p)});
@@ -1069,7 +1078,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
-window.__cgRange=()=>{try{const r=CH.chart.priceScale("right",0).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
+window.__cgRange=(p=0)=>{try{const r=CH.chart.priceScale("right",p).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
 // the site opens straight on the chart, in full screen (the user's ask). Leaving full screen shows the menu and the other tabs.

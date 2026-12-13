@@ -81,6 +81,8 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - [ ] Two timeframe wheels: the first runs up to 3D, the second 1W and longer; the one not in use is dimmed; swiping either switches the chart.
 - [ ] Full screen: no gap between the left and right pills, the timeframe wheels are wider and their labels bigger; BTCUSDT isn't cut at 320, 360 and 390 px.
 - [ ] Desktop (mouse, 900 px and wider): starred timeframes as buttons at the top left, no timeframe wheels; scrolling on the price column squeezes or stretches it, in Log too.
+- [ ] **Price columns respond on every device, every panel** (broke Dec 13 when the chart started opening in full screen: the touch setting was read before full screen was on, so finger drags on the columns scrolled the page instead). Phone and iPad: a finger drag up or down on the main price column and on the RSI column stretches or squeezes it. Desktop: mouse drag and mouse wheel on the main and RSI columns. Run /tmp/tester/sc.mjs-style checks after any change to full screen, chart options, panels or the wheel handler.
+- [ ] Timeframe and coin wheels play a soft tick at 20% volume on each step (Web Audio, starts after the first tap on the page; an iPhone on silent plays no sound), with the vibration tick as before.
 - [ ] Watchlists: "+ Another BTCUSDT chart" adds BTCUSDT 2 with its own drawings; prices still load in the lists.
 - [ ] Lower indicator panels: ⇅ inverts that panel, ⌃ folds it to a chip, and both stay after a reload.
 - [ ] Colour buttons open the 80-colour palette with + for custom colours and an Opacity bar.
