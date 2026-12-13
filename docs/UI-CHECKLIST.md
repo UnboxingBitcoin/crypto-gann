@@ -2,15 +2,15 @@
 
 Every UI problem raised so far, the rule that fixes it, and what to check before publishing.
 Check on three sizes each time: phone (390x844 and 411x860), iPad (820x1180 and 1180x820), desktop (1440x900).
-Last updated: 13 Dec 2026 (PR 17, TradingView-style bottom bar).
+Last updated: 13 Dec 2026 (PR 17, TradingView-style bottom bar with two pills).
 
 ## Rules
 
 ### Layout and toolbars
-1. **One bottom bar, laid out like TradingView's phone app** (raised Dec 13 with a TradingView screenshot; replaces the two rows of PR 5 to PR 16). Left to right: coin wheel, timeframe wheel, a gap, pencil (drawing tools), indicators (with a count badge), ••• (more), a thin divider, undo, redo. Plain icons, no button backgrounds; the wheels show the item in use in bold with the next ones faded above and below. Chart type, Auto, Log, Invert, Cubes settings and the full lists live in the ••• sheet.
-   - Check: the bar is one row, 52 px tall, with nothing spilling past the card edge at 360, 390 and 430 px wide.
-2. **The ticker sits at the top of the chart like TradingView's:** coin badge, "Bitcoin / TetherUS", then the price and the 24h change in green or red. Tapping it opens the watchlists. Under 440 px only the percentage shows, so the line never cuts off. The top row also holds the live dot, ◆ Cubes on/off, ↺ Reset and full screen, because those were asked for as one tap.
-3. **Both wheels loop** (last comes before first and back), **swipe up or down to step, and a plain tap opens the full list** (coin wheel: watchlists; timeframe wheel: all timeframes and favourites). The tap opens on the click, not on finger-up, so the same tap can't land on the sheet that opens.
+1. **The bottom bar is two rounded pills, like TradingView's iPhone app** (raised Dec 13 with two TradingView screenshots; replaces the two rows of PR 5 to PR 16). Left pill: coin badge, coin wheel, timeframe wheel. Right pill: pencil (drawing tools), indicators (with a count badge), ••• (more). There is no horizontal timeframe strip. The wheels show only the item in use, with no highlight behind them; the big rolling list shows over the chart while you swipe. Chart type, Auto, Log, Invert, Cubes settings, undo, redo and the full lists live in the ••• sheet.
+   - Check: both pills fit on one row with nothing spilling past the card edge at 360, 390 and 430 px wide, and long coin names don't push the timeframe out.
+2. **The ticker sits at the top of the chart like TradingView's:** coin badge, "Bitcoin / TetherUS", then the price and the 24h change in green or red. Tapping it opens the watchlists, and so does the coin badge in the left pill. Under 440 px only the percentage shows, so the line never cuts off. The top row also holds the live dot, ◆ Cubes on/off, ↺ Reset and full screen, because those were asked for as one tap.
+3. **Both wheels loop** (last comes before first and back), **swipe up or down to step, and a plain tap opens the full list** (coin wheel: watchlists; timeframe wheel: all timeframes, favourites and adding a custom interval). A custom interval you add goes straight onto the timeframe wheel. The tap opens on the click, not on finger-up, so the same tap can't land on the sheet that opens.
 4. **Every tap target is at least 26 px**, 36 px or more for anything used often.
 
 ### Coins and watchlists
@@ -19,7 +19,7 @@ Last updated: 13 Dec 2026 (PR 17, TradingView-style bottom bar).
 20. **Drawings are kept per coin**, and undo history starts fresh on each coin.
 
 ### Undo and redo
-21. **Undo and redo cover indicators (add, remove, settings), drawings, chart type, Log and Invert.** Timeframe and coin changes are not undo steps. The arrows grey out when there is nothing to undo or redo.
+21. **Undo and redo cover indicators (add, remove, settings), drawings, chart type, Log and Invert.** Timeframe and coin changes are not undo steps. While the drawing tools are open, a round undo button sits under the tool column (redo appears beside it once there is something to redo); undo and redo are also in the ••• sheet. They grey out when there is nothing to undo or redo. The bar for a selected drawing sits above the undo button, never on top of it.
 
 ### Chart view
 5. **The view stays put when changing timeframe or toggling Cubes** (raised Dec 13). Reset brings back the default zoom, fitted prices and the latest bar.
@@ -52,6 +52,7 @@ Last updated: 13 Dec 2026 (PR 17, TradingView-style bottom bar).
 - [ ] Timeframe change and Cubes toggle keep the view.
 - [ ] Both wheels: swipe up and down, loop at both ends, rolling list shows and fades, a tap opens the list.
 - [ ] Switch coin: candles, ticker, legend and drawings all change; a small coin shows real decimals.
-- [ ] Undo and redo: add an indicator, draw a line, undo both, redo both.
+- [ ] Undo and redo: add an indicator, draw a line, undo both, redo both, with a drawing selected too.
+- [ ] Add a custom interval from the timeframe wheel: it shows on the wheel.
 - [ ] No errors in the browser console.
 - [ ] chart.js?v and style.css?v bumped in index.html, so phones load the new files (the site can be cached for up to 10 minutes after publishing).

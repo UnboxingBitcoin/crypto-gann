@@ -406,3 +406,41 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 .cg-dtools{bottom:auto;max-height:calc(100% - 46px)}
 @media (hover:none){.cg-tvb .cg-wheel:hover,.tvb-b:hover{background:none}.tvb-b.on:hover,#cg-draw.on:hover{background:var(--tv-bg)}}
 .cg-top #cg-gann{order:0;margin-left:0}
+/* ---------- bottom bar as two pills, like TradingView's iPhone app (PR 17, second picture) ---------- */
+#cg-chart{height:calc(clamp(320px,calc(100svh - 332px),900px) + var(--cgx,0px))}
+@media (min-width:700px){#cg-chart{height:calc(clamp(420px,calc(100svh - 314px),900px) + var(--cgx,0px))}}
+.cg-tvb{border-top:0;height:auto;padding:6px 8px 10px;gap:8px}
+.tvb-pill{display:flex;align-items:center;height:50px;border:1px solid var(--tv-line);border-radius:26px;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.tvb-l{flex:0 1 auto;min-width:0;padding:0 8px 0 6px;gap:4px}
+.tvb-r{flex:none;padding:0 5px;gap:2px}
+.tvb-lg{flex:none;width:36px;height:36px;font-size:15px;cursor:pointer}
+.tvb-lg[data-b=BTC]{font-size:20px}
+.cg-tvb .cg-wheel,.cg-tvb .cg-wheel:hover{background:none}
+.cg-tvb .cg-symw{flex:0 1 104px;min-width:76px}
+.cg-tvb .cg-wheel{width:50px;height:48px}
+.cg-tvb .cg-wheel .wh-r.on{font-size:17.5px}
+.tvb-r .tvb-b{border-radius:20px}
+.tvb-sep{display:none}
+@media (max-width:400px){.cg-tvb{padding-left:6px;padding-right:6px;gap:6px}.tvb-l{padding-right:6px}.cg-tvb .cg-symw{flex-basis:92px;min-width:72px}.cg-tvb .cg-wheel{width:46px}.tvb-r .tvb-b{width:38px}}
+@media (max-width:370px){.tvb-lg{width:32px;height:32px}.cg-tvb .cg-symw{min-width:66px}.cg-tvb .cg-wheel{width:42px}.cg-tvb .cg-wheel .wh-r.on{font-size:15.5px}.tvb-r .tvb-b{width:34px}}
+@media (max-width:330px){.cg-tvb .cg-symw{min-width:58px}.tvb-r .tvb-b{width:31px}}
+.cg-card.full .cg-tvb{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+/* drawing column on the left with undo under it */
+.cg-dtools{border-radius:14px;padding:4px;width:42px;max-height:calc(100% - 96px)}
+.cg-ur{display:none;position:absolute;left:6px;bottom:34px;z-index:4;gap:6px}
+.cg-card.drawing .cg-ur{display:flex}
+.cg-urb{width:42px;height:42px;border-radius:50%;background:var(--card);border:1px solid var(--tv-line);box-shadow:0 2px 8px rgba(0,0,0,.12);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.cg-urb svg{width:21px;height:21px}
+.cg-urb:disabled{opacity:.4}
+.cg-urb[hidden]{display:none}
+.mo-c:disabled{opacity:.35}
+/* the selected-drawing bar sits above the undo buttons, never on top of them */
+.cg-card.drawing .cg-dsel{bottom:84px}
+/* the pill keeps its size; the wheels show only the item in use, like the picture (the big list shows while swiping) */
+.tvb-l{flex:none}
+.cg-tvb .cg-symw{flex:none;width:100px;min-width:0}
+.cg-tvb .cg-wheel .wh-r:not(.on){opacity:0}
+.cg-tvb .cg-wheel .wh-in{-webkit-mask-image:none;mask-image:none}
+@media (max-width:400px){.cg-tvb .cg-symw{width:92px}}
+@media (max-width:370px){.cg-tvb .cg-symw{width:84px}}
+@media (max-width:330px){.cg-tvb .cg-symw{width:72px}}

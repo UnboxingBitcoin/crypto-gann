@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Crypto Gann">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <div class="wrap">
@@ -42,24 +42,27 @@
         <div id="cg-chart"></div>
         <div class="cg-legend" id="cg-legend"></div>
         <div class="cg-dtools" id="cg-dtools"></div>
+        <div class="cg-ur" id="cg-ur"><button class="cg-urb" id="cg-undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="cg-urb" id="cg-redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div>
         <div class="cg-dsel" id="cg-dsel"></div>
         <div class="cg-hint" id="cg-hint"></div>
         <div class="cg-status" id="cg-status">Loading chart…</div>
         <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
       </div>
       <div class="cg-tvb" id="cg-tvb">
-        <div class="cg-wheel cg-symw" id="cg-symw" role="listbox" aria-label="Coin: swipe up or down to change, tap for watchlists" tabindex="0"><div class="wh-in"></div></div>
-        <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Timeframe: swipe up or down to change, tap for all timeframes" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
+        <div class="tvb-pill tvb-l">
+          <button class="tvb-lg cg-logo" id="cg-wlb" data-b="BTC" aria-label="Watchlists" title="Watchlists">₿</button>
+          <div class="cg-wheel cg-symw" id="cg-symw" role="listbox" aria-label="Coin: swipe up or down to change, tap for watchlists" tabindex="0"><div class="wh-in"></div></div>
+          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Timeframe: swipe up or down to change, tap for all timeframes and to add a custom interval" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
+        </div>
         <span class="tvb-gap"></span>
-        <button class="tvb-b" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/><path d="M3 22c3-1 5 1 8 0"/></svg></button>
-        <button class="tvb-b" id="cg-fx" aria-label="Indicators" title="Indicators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l5-6 4 4 6-7 5 5"/><path d="M2 19l5-5 4 3 6-6 5 4"/></svg><span class="cg-n" id="cg-n"></span></button>
-        <button class="tvb-b" id="cg-more" aria-label="Chart type, price column, Cubes and lists" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
-        <span class="tvb-sep"></span>
-        <button class="tvb-b" id="cg-undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-        <button class="tvb-b" id="cg-redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+        <div class="tvb-pill tvb-r">
+          <button class="tvb-b" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/><path d="M3 22c3-1 5 1 8 0"/></svg></button>
+          <button class="tvb-b" id="cg-fx" aria-label="Indicators" title="Indicators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l5-6 4 4 6-7 5 5"/><path d="M2 19l5-5 4 3 6-6 5 4"/></svg><span class="cg-n" id="cg-n"></span></button>
+          <button class="tvb-b" id="cg-more" aria-label="Chart type, price column, Cubes and lists" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
+        </div>
       </div>
     </div>
-    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; ↺ at the top puts the whole chart back. At the bottom, swipe the coin or the timeframe up and down to change it, or tap it for the full list. The pencil opens drawing tools, ••• holds chart type, Log, Invert and Cubes, and the arrows undo and redo. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
+    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; ↺ at the top puts the whole chart back. At the bottom, swipe the coin or the timeframe up and down to change it, or tap it for the full list (the timeframe list is also where you add a custom interval). Tap the coin badge for your watchlists. The pencil opens drawing tools with undo and redo under them, and ••• holds chart type, Log, Invert, Cubes, undo and redo. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
   </section>
   <section class="view" id="v-crypto">
     <div class="section"><div class="row between"><h2>Blockchains</h2><span class="sub" id="ch-asof"></span></div>
@@ -277,6 +280,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
-<script src="chart.js?v=19"></script>
+<script src="chart.js?v=20"></script>
 </body>
 </html>

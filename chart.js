@@ -321,8 +321,8 @@ function legend(p){
   for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
     let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
     const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=(top+4)+"px";d.innerHTML=indRow(inst,i);plot.appendChild(d)}}
-function symHead(){const n=q("#cg-nm"),l=q("#cg-logo");if(n)n.textContent=symName(sym());
-  if(l){const b=base();l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}}
+function symHead(){const n=q("#cg-nm");if(n)n.textContent=symName(sym());const b=base();
+  ["#cg-logo","#cg-wlb"].forEach(s=>{const l=q(s);if(l){l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}})}
 function header(){symHead();const el=q("#cg-px");if(!el)return;if(!CH.bars.length){el.innerHTML="";return}const b=CH.bars[CH.bars.length-1];
   const c=CH.day?.chg,a=CH.day?.abs,cls=c==null?"":c>=0?"u":"d",sg=c>=0?"+":"";
   el.innerHTML=`<span class="p ${cls}">${fp(b.close)}</span>${c!=null?`<span class="c ${cls}">${a!=null&&isFinite(a)?`<span class="a">${sg}${fp(a)} </span>`:""}(${sg}${(c*100).toFixed(2)}%)</span>`:""}`;
@@ -417,14 +417,14 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
 /* ---------- toolbar ---------- */
 function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
-function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Intervals",body);
+function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Timeframes",body);
   let fresh=null,un="m",nv="";
   const draw=()=>{const all=allTfs();
     body.innerHTML=`<div class="iv-add"><div class="iv-at">Add custom interval</div><div class="iv-f"><input id="cg-ivn" type="number" inputmode="numeric" min="1" max="${UNITS[un][3]}" step="1" placeholder="Number" value="${esc(nv)}" aria-label="Number">
       <select id="cg-ivu" aria-label="Unit">${Object.entries(UNITS).map(([u,U])=>`<option value="${u}"${u===un?" selected":""}>${U[0].toLowerCase()}</option>`).join("")}</select><button class="iv-ab" data-addiv="1">Add</button></div><div class="iv-err" id="cg-iverr"></div></div>
-      <div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe bar.</div>`
+      <div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe wheel.</div>`
     +TGR.map(([g,f])=>{const ts=all.filter(f);return`<div class="st-g">${g}</div>`+ts.map(t=>{const fav=S.fav.includes(t.k);
-    return`<div class="iv-r${t.k===S.tf?" on":""}${t.k===fresh?" new":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}${t.c?" · custom":""}</span></button>${t.c?`<button class="iv-x" data-delk="${t.k}" aria-label="Delete ${ivName(t)}">✕</button>`:""}<button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe bar" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")}).join("");
+    return`<div class="iv-r${t.k===S.tf?" on":""}${t.k===fresh?" new":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}${t.c?" · custom":""}</span></button>${t.c?`<button class="iv-x" data-delk="${t.k}" aria-label="Delete ${ivName(t)}">✕</button>`:""}<button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe wheel" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")}).join("");
     const ni=q("#cg-ivn"),us=q("#cg-ivu");ni.oninput=()=>nv=ni.value;us.onchange=()=>{un=us.value;ni.max=UNITS[un][3]};
     ni.onkeydown=e=>{if(e.key==="Enter")add()};
     if(fresh){const r=body.querySelector(".iv-r.new");if(r)r.scrollIntoView({block:"nearest"})}};
@@ -432,7 +432,7 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Int
     if(!n||n<1||n>U[3]){err.textContent=`Type a whole number from 1 to ${U[3]}.`;return}
     const k=n+u,have=allTfs().find(t=>t.k===k);
     if(have){fresh=k;nv="";draw();q("#cg-iverr").textContent=`${have.l} is already in the list.`;return}
-    S.cust.push(k);save();fresh=k;nv="";draw();q("#cg-iverr").textContent=`${mkTf(k).l} added. Tap its star to put it on the timeframe bar.`};
+    S.cust.push(k);if(!S.fav.includes(k))S.fav.push(k);save();toolbar();fresh=k;nv="";draw();q("#cg-iverr").textContent=`${mkTf(k).l} added to the timeframe wheel. Tap it to use it now.`};
   draw();
   body.onclick=e=>{const a=e.target.closest("[data-go]"),b=e.target.closest("[data-star]"),x=e.target.closest("[data-delk]");
     if(e.target.closest("[data-addiv]"))add();
@@ -538,7 +538,7 @@ function rec(){if(HI.mute||!HI.st.length)return;clearTimeout(HI.t);HI.t=setTimeo
 function recNow(){clearTimeout(HI.t);HI.t=0;if(HI.mute||!HI.st.length)return;const s=snapState();if(HI.st[HI.i]===s)return;
   HI.st=HI.st.slice(0,HI.i+1);HI.st.push(s);if(HI.st.length>80)HI.st.shift();HI.i=HI.st.length-1;undoUI()}
 function histReset(){clearTimeout(HI.t);HI.st=[snapState()];HI.i=0;undoUI()}
-function undoUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=HI.i<=0;if(r)r.disabled=HI.i>=HI.st.length-1}
+function undoUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=HI.i<=0;if(r){r.disabled=HI.i>=HI.st.length-1;r.hidden=r.disabled}}
 function undo(d){if(HI.t)recNow();const j=HI.i+d;if(j<0||j>=HI.st.length)return;HI.i=j;const o=JSON.parse(HI.st[j]);
   HI.mute=1;try{const v=snapView(),ty=o.type!==S.type;if(CH.chart)clearInds();
     S.inds=o.inds||[];S.type=o.type;S.log=o.log;S.inv=o.inv;uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;save();
@@ -553,6 +553,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
     body.innerHTML=`<div class="st-g">Chart type</div><div class="mo-row">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
       <div class="st-g">Price column</div><div class="mo-row"><button class="mo-c${a?" on":""}" data-mo="auto">Auto</button><button class="mo-c${S.log?" on":""}" data-mo="log">Log</button><button class="mo-c${S.inv?" on":""}" data-mo="inv">Invert</button><button class="mo-c" data-mo="reset">Reset chart</button></div>
       <div class="st-g">Gann</div><div class="mo-row"><button class="mo-c${g?" on":""}" data-mo="gann">◆ Cubes &amp; Squares ${g?"on":"off"}</button>${g?`<button class="mo-c" data-mo="gset">Cubes settings</button>`:""}</div>
+      <div class="st-g">Undo</div><div class="mo-row"><button class="mo-c" data-mo="undo"${HI.i<=0?" disabled":""}>Undo</button><button class="mo-c" data-mo="redo"${HI.i>=HI.st.length-1?" disabled":""}>Redo</button></div>
       <div class="st-g">Lists</div><div class="mo-row"><button class="mo-c" data-mo="iv">All timeframes and favourites</button><button class="mo-c" data-mo="wl">Watchlists</button></div>`};
   draw();
   body.onclick=e=>{const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]");
@@ -563,6 +564,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
       else if(k==="reset"){closeSheet();resetView();return}
       else if(k==="gann"){const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}
       else if(k==="gset"){const x=S.inds.find(z=>z.id==="gann"&&!z.hide);if(x)openSettings(x.u);return}
+      else if(k==="undo"||k==="redo"){undo(k==="undo"?-1:1)}
       else if(k==="iv"){openIntervals();return}else if(k==="wl"){openWatch();return}
       draw()}}}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
@@ -578,7 +580,7 @@ function toolbar(){
   q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
     gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
-  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=openWatch;
+  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=openWatch;const wb=q("#cg-wlb");if(wb)wb.onclick=openWatch;symHead();
   syncAuto()}
 
 /* ---------- full screen ---------- */
