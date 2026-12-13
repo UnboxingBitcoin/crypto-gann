@@ -8,10 +8,16 @@ const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB="https://api.exchange.coinbase.com/products/BTC-USD/candles";
 const UP="#26a69a",DN="#ef5350",BLUE="#2962ff";
+// b: Binance interval fetched; n: how many of those make one bar (built here); g: how bars group (for building and for Coinbase)
 const TFS=[
-  {k:"1m",l:"1m",sec:60,cb:60},{k:"5m",l:"5m",sec:300,cb:300},{k:"15m",l:"15m",sec:900,cb:900},
-  {k:"1h",l:"1H",sec:3600,cb:3600},{k:"4h",l:"4H",sec:14400,cb:3600,agg:"4h"},
-  {k:"1d",l:"1D",sec:86400,cb:86400},{k:"1w",l:"1W",sec:604800,cb:86400,agg:"w"},{k:"1M",l:"1M",sec:2592000,cb:86400,agg:"M"}];
+  {k:"1m",l:"1m",sec:60,b:"1m",cb:60},{k:"5m",l:"5m",sec:300,b:"5m",cb:300},{k:"15m",l:"15m",sec:900,b:"15m",cb:900},
+  {k:"30m",l:"30m",sec:1800,b:"30m",cb:900,g:{ms:18e5}},{k:"45m",l:"45m",sec:2700,b:"15m",n:3,cb:900,g:{ms:27e5}},
+  {k:"1h",l:"1H",sec:3600,b:"1h",cb:3600},{k:"2h",l:"2H",sec:7200,b:"2h",cb:3600,g:{ms:72e5}},{k:"4h",l:"4H",sec:14400,b:"4h",cb:3600,g:{ms:144e5}},
+  {k:"1d",l:"1D",sec:86400,b:"1d",cb:86400},{k:"3d",l:"3D",sec:259200,b:"3d",cb:86400,g:{ms:2592e5}},
+  {k:"1w",l:"1W",sec:604800,b:"1w",cb:86400,g:{wk:1}},{k:"2w",l:"2W",sec:1209600,b:"1w",n:2,cb:86400,g:{wk:2}},
+  {k:"1M",l:"1M",sec:2592000,b:"1M",cb:86400,g:{mo:1}},{k:"3M",l:"3M",sec:7776000,b:"1M",n:3,cb:86400,g:{mo:3}},
+  {k:"6M",l:"6M",sec:15552000,b:"1M",n:6,cb:86400,g:{mo:6}},{k:"12M",l:"12M",sec:31536000,b:"1M",n:12,cb:86400,g:{mo:12}}];
+const FAV0=["1m","5m","15m","1h","4h","1d","1w","1M"];
 const TYPES=[["candles","Candles"],["hollow","Hollow candles"],["bars","Bars"],["ha","Heikin Ashi"],["line","Line"],["area","Area"]];
 const MAX_BARS=20000;
 
@@ -30,7 +36,8 @@ const save=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]
 const CH={chart:null,main:null,bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
 window.CH=CH;
 const q=s=>document.querySelector(s);
-const tf=()=>TFS.find(t=>t.k===S.tf)||TFS[5];
+const tf=()=>TFS.find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d");
+if(!Array.isArray(S.fav))S.fav=FAV0.slice();
 const tzOff=()=>-new Date().getTimezoneOffset()*60;
 // Intraday bars are shown in local time (like TradingView); daily and longer stay on UTC dates.
 const toT=(ms,t)=>Math.floor(ms/1000)+(t.sec<86400?tzOff():0);
@@ -42,32 +49,34 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
 const bnRow=(r,t)=>({ot:r[0],time:toT(r[0],t),open:+r[1],high:+r[2],low:+r[3],close:+r[4],volume:+r[5]});
 async function bnKlines(t,qs){
-  let err;for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/klines?symbol=BTCUSDT&interval=${t.k}&${qs}`);CH.host=h;return j.map(r=>bnRow(r,t))}catch(e){err=e}}
+  let err;for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/klines?symbol=BTCUSDT&interval=${t.b||t.k}&${qs}`);CH.host=h;return j.map(r=>bnRow(r,t))}catch(e){err=e}}
   throw err}
-function aggregate(rows,t){
-  if(!t.agg)return rows;const out=[],key=b=>{const d=new Date(b.ot);
-    if(t.agg==="4h")return Math.floor(b.ot/144e5);
-    if(t.agg==="M")return d.getUTCFullYear()*12+d.getUTCMonth();
-    return Math.floor((b.ot/864e5+3)/7)};// weeks start Monday, like Binance
-  for(const b of rows){const k=key(b),l=out[out.length-1];
+function gKey(ot,g){if(g.ms)return Math.floor(ot/g.ms);
+  if(g.wk)return Math.floor(Math.floor((ot/864e5+3)/7)/g.wk);// weeks start Monday, like Binance
+  const d=new Date(ot);return Math.floor((d.getUTCFullYear()*12+d.getUTCMonth())/g.mo)}
+function gStart(k,g){if(g.ms)return k*g.ms;if(g.wk)return(k*g.wk*7-3)*864e5;const m=k*g.mo;return Date.UTC(Math.floor(m/12),m%12,1)}
+function aggregate(rows,t){// group smaller bars into this timeframe's bars
+  const g=t.g;if(!g)return rows;const out=[];
+  for(const b of rows){const k=gKey(b.ot,g),l=out[out.length-1];
     if(l&&l._k===k){l.high=Math.max(l.high,b.high);l.low=Math.min(l.low,b.low);l.close=b.close;l.volume+=b.volume}
-    else out.push({...b,_k:k})}
-  return out.map(b=>{const d=new Date(b.ot);let ot=b.ot;
-    if(t.agg==="4h")ot=b._k*144e5;else if(t.agg==="M")ot=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);else ot=(b._k*7-3)*864e5;
-    return{ot,time:toT(ot,t),open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume}})}
+    else out.push({_k:k,ot:gStart(k,g),open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume})}
+  return out.map(b=>({ot:b.ot,time:toT(b.ot,t),open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume}))}
 async function cbKlines(t){
   const j=await getJSON(`${CB}?granularity=${t.cb}`);
   const rows=j.map(r=>({ot:r[0]*1000,time:toT(r[0]*1000,t),open:r[3],high:r[2],low:r[1],close:r[4],volume:r[5]})).sort((a,b)=>a.ot-b.ot);
   return aggregate(rows,t)}
+function built(t){// Binance has no such interval: build it from smaller bars (the first may be partial, so it is dropped)
+  const b=aggregate(CH.raw,t);return CH.done||b.length<3?b:b.slice(1)}
 async function loadBars(){
-  const t=tf();try{const b=await bnKlines(t,"limit=1000");CH.src="Binance";return b}
+  const t=tf();CH.raw=null;
+  try{const b=await bnKlines(t,"limit=1000");CH.src="Binance";if(t.n){CH.raw=b;return built(t)}return b}
   catch(e){const b=await cbKlines(t);CH.src="Coinbase";return b}}
 async function loadOlder(){
   if(CH.loading||CH.done||CH.src!=="Binance"||!CH.bars.length||CH.bars.length>=MAX_BARS)return;
   CH.loading=true;const g=CH.gen,t=tf();
-  try{const b=await bnKlines(t,"limit=1000&endTime="+(CH.bars[0].ot-1));
-    if(g!==CH.gen)return;if(!b.length){CH.done=true;return}
-    CH.bars=b.concat(CH.bars);drawAll()}catch(e){}finally{CH.loading=false}}
+  try{const first=CH.raw?CH.raw[0].ot:CH.bars[0].ot,b=await bnKlines(t,"limit=1000&endTime="+(first-1));
+    if(g!==CH.gen)return;if(!b.length){CH.done=true;if(CH.raw){CH.bars=built(t);drawAll()}return}
+    if(CH.raw){CH.raw=b.concat(CH.raw);CH.bars=built(t)}else CH.bars=b.concat(CH.bars);drawAll()}catch(e){}finally{CH.loading=false}}
 
 /* ---------- chart ---------- */
 function heikin(b){const o=[];b.forEach((x,i)=>{const c=(x.open+x.high+x.low+x.close)/4,p=o[i-1],op=p?(p.open+p.close)/2:(x.open+x.close)/2;
@@ -141,8 +150,8 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:false}));
     inst._s=ser}
-  CH.panes=pane;CH.chart.priceScale("right",0).applyOptions(scaleOpts());
-  attachDraw();sizePanes(v&&(()=>restoreView(v,true)));fillInds(false)}
+  CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
+  attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false)}
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
   const each=innerWidth<700?112:120;el.style.setProperty("--cgx",full?"0px":Math.min(n,3)*each+"px");
   requestAnimationFrame(()=>{if(!CH.chart)return;const ps=CH.chart.panes(),H=el.clientHeight;if(ps.length<2){cb&&cb();return legend()}
@@ -226,18 +235,23 @@ function startLive(i=0){
   stopLive();const t=tf(),g=CH.gen;
   if(CH.src!=="Binance")return startPoll();
   if(i>=BN_WS.length)return startPoll();
-  let opened=false;const ws=new WebSocket(BN_WS[i]+"btcusdt@kline_"+t.k);CH.ws=ws;
+  let opened=false;const ws=new WebSocket(BN_WS[i]+"btcusdt@kline_"+(t.b||t.k));CH.ws=ws;
   ws.onopen=()=>{opened=true};
   ws.onmessage=e=>{if(g!==CH.gen)return;try{const k=JSON.parse(e.data).k;if(!k)return;
-    pushLive({ot:k.t,time:toT(k.t,t),open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v});setLive(true)}catch(x){}};
+    feed({ot:k.t,time:toT(k.t,t),open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v},t);setLive(true)}catch(x){}};
   ws.onerror=()=>{};
   ws.onclose=()=>{if(g!==CH.gen||CH.ws!==ws)return;CH.ws=null;
     if(!opened)startLive(i+1);else CH.wsRetry=setTimeout(()=>{if(CH.on)startLive(0)},3000)}}
 function startPoll(){clearInterval(CH.poll);const g=CH.gen;
   const run=async()=>{if(g!==CH.gen||document.hidden)return;const t=tf();
     try{let b;if(CH.src==="Binance")b=await bnKlines(t,"limit=2");else{b=await cbKlines(t);b=b.slice(-2)}
-      if(g!==CH.gen)return;b.forEach(pushLive);setLive(true)}catch(e){setLive(false)}};
+      if(g!==CH.gen)return;b.forEach(x=>feed(x,t));setLive(true)}catch(e){setLive(false)}};
   CH.poll=setInterval(run,CH.src==="Binance"?5000:15000)}
+function feed(b,t){// one live bar of the fetched interval
+  if(!CH.raw||!t.n)return pushLive(b);const r=CH.raw,l=r[r.length-1];if(!l||b.ot<l.ot)return;
+  if(b.ot===l.ot)r[r.length-1]=b;else r.push(b);
+  const k=gKey(b.ot,t.g);let i=r.length;while(i>0&&gKey(r[i-1].ot,t.g)===k)i--;
+  const a=aggregate(r.slice(i),t);if(a.length)pushLive(a[0])}
 function setLive(ok){const d=q("#cg-live");if(d)d.classList.toggle("on",!!ok)}
 async function day(){// 24h change for the header
   for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbol=BTCUSDT`);CH.day={chg:+j.priceChangePercent/100,hi:+j.highPrice,lo:+j.lowPrice};header();return}catch(e){}}}
@@ -272,13 +286,17 @@ q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.close
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
 
 /* ---------- indicator list & settings (sheet) ---------- */
-function changed(){save();toolbar();buildInds();legend()}
+function changed(id){save();toolbar();if(id==="gann")gannAttach();else buildInds();legend()}
+function gannAttach(){// Cubes & Squares only draws on top of the candles, so turning it on or off leaves the chart as it is
+  if(!CH.chart||!CH.main)return;if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
+  const inst=S.inds.find(x=>x.id==="gann"&&!x.hide);
+  if(inst){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;inst._pane=0;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;CH.gp.req&&CH.gp.req()}}
 function addInd(id){const d=DEF(id);if(!d)return;
-  if(id==="gann"||id==="vol"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed();return ex}}
+  if(id==="gann"||id==="vol"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed(id);return ex}}
   const inst={u:uid++,id};if(id==="gann"&&S.gannP){inst.p={...S.gannP.p};inst.c=S.gannP.c&&[...S.gannP.c]}
-  S.inds.push(inst);changed();return inst}
+  S.inds.push(inst);changed(id);return inst}
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
-  if(x.id==="gann")S.gannP={p:x.p,c:x.c};S.inds.splice(i,1);changed();if(q(".cg-sheet"))renderPicker()}
+  if(x.id==="gann")S.gannP={p:x.p,c:x.c};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());w.onclick=e=>{if(e.target===w||e.target.closest(".cg-x"))closeSheet()};
@@ -300,7 +318,7 @@ function openPicker(){
   sheet("Indicators",body,true);const inp=body.querySelector(".pk-q");inp.value=pickQ;inp.oninput=()=>{pickQ=inp.value;renderPicker()};
   body.onclick=e=>{const a=e.target.closest("[data-add]"),y=e.target.closest("[data-eye]"),s=e.target.closest("[data-set]"),dl=e.target.closest("[data-del]");
     if(a){const id=a.dataset.add,inst=addInd(id);if(id==="gann"&&inst){openSettings(inst.u);return}renderPicker();toast(`${DEF(id).short||DEF(id).name} added`)}
-    else if(y){const x=S.inds.find(z=>z.u===+y.dataset.eye);if(x){x.hide=!x.hide;changed();renderPicker()}}
+    else if(y){const x=S.inds.find(z=>z.u===+y.dataset.eye);if(x){x.hide=!x.hide;changed(x.id);renderPicker()}}
     else if(s){e.stopPropagation();openSettings(+s.dataset.set)}
     else if(dl){e.stopPropagation();removeInd(+dl.dataset.del)}};
   renderPicker();if(innerWidth>=700)inp.focus()}
@@ -321,28 +339,47 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   }
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
   const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
-  let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
+  let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();if(d.id==="gann")gannAttach();else buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
   body.oninput=body.onchange=e=>{const el=e.target;
     if(el.dataset.k){const x=d.params.find(z=>z.k===el.dataset.k);let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:parseFloat(el.value);
       if(typeof v==="number"){if(isNaN(v))return;v=Math.min(x.max,Math.max(x.min,v))}inst.p[el.dataset.k]=v;apply()}
     if(el.dataset.c){inst.c[+el.dataset.c]=el.value;apply()}};
   body.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
-    if(k==="reset"){inst.p={};inst.c=[];changed();openSettings(u)}
-    else if(k==="hide"){inst.hide=!inst.hide;changed();closeSheet()}
+    if(k==="reset"){inst.p={};inst.c=[];changed(inst.id);openSettings(u)}
+    else if(k==="hide"){inst.hide=!inst.hide;changed(inst.id);closeSheet()}
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
 /* ---------- toolbar ---------- */
-function syncAuto(){if(!CH.chart)return;const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
+function setTf(k){if(S.tf===k||!TFS.some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;save();toolbar();reload()}
+const TGR=[["Minutes",t=>t.sec<3600],["Hours",t=>t.sec>=3600&&t.sec<86400],["Days",t=>t.sec>=86400&&t.sec<604800],["Weeks",t=>t.sec>=604800&&t.sec<2592000],["Months",t=>t.sec>=2592000]];
+function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Intervals",body);
+  const draw=()=>{body.innerHTML=`<div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe bar.</div>`+TGR.map(([g,f])=>`<div class="st-g">${g}</div>`+TFS.filter(f).map(t=>{const fav=S.fav.includes(t.k);
+    return`<div class="iv-r${t.k===S.tf?" on":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}</span></button><button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe bar" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")).join("")};
+  draw();
+  body.onclick=e=>{const a=e.target.closest("[data-go]"),b=e.target.closest("[data-star]");
+    if(a){closeSheet();setTf(a.dataset.go)}
+    else if(b){const k=b.dataset.star,i=S.fav.indexOf(k);if(i>=0){if(S.fav.length>1)S.fav.splice(i,1)}else S.fav.push(k);save();toolbar();draw()}}}
+function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
+  const w={m:"minute",h:"hour",d:"day",w:"week",M:"month"}[u]||"";return`${n} ${w}${n>1?"s":""}`}
+function syncAuto(){if(!CH.chart)return;
+  if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
+    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
 function toolbar(){
-  q("#cg-tf").innerHTML=TFS.map(t=>`<button data-k="${t.k}" class="${t.k===S.tf?"on":""}">${t.l}</button>`).join("");
-  q("#cg-tf").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(S.tf===b.dataset.k)return;CH.keep=snapView();S.tf=b.dataset.k;save();toolbar();reload()});
+  // the bar shows your starred intervals (and the one in use); the ▾ button lists them all
+  const shown=TFS.filter(t=>S.fav.includes(t.k)||t.k===S.tf);
+  q("#cg-tf").innerHTML=shown.map(t=>`<button data-k="${t.k}" class="${t.k===S.tf?"on":""}${S.fav.includes(t.k)?"":" tmp"}">${t.l}</button>`).join("")
+    +`<button class="tf-more" id="cg-tfm" aria-label="All intervals" title="All intervals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  q("#cg-tf").querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>setTf(b.dataset.k));
+  q("#cg-tfm").onclick=openIntervals;
+  {const w=q("#cg-tf"),on=w.querySelector("button.on");if(on&&w.scrollWidth>w.clientWidth){const r=on.offsetLeft+on.offsetWidth+30-w.clientWidth;if(r>w.scrollLeft||on.offsetLeft<w.scrollLeft)w.scrollLeft=Math.max(0,r)}}
   const ty=q("#cg-type");ty.innerHTML=TYPES.map(([k,n])=>`<option value="${k}" ${k===S.type?"selected":""}>${n}</option>`).join("");
   ty.onchange=()=>{const v=snapView();S.type=ty.value;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))};
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
   q("#cg-fx").onclick=openPicker;
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);
   q("#cg-gann").onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")};
-  const sc=()=>{CH.chart.priceScale("right",0).applyOptions(scaleOpts());legend()};
+  // switching Log or Invert refits the price column (a stretched column can't carry over into log)
+  const sc=()=>{CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});syncAuto();legend()};
   q("#cg-log").classList.toggle("on",!!S.log);q("#cg-log").onclick=()=>{S.log=!S.log;save();toolbar();sc()};
   q("#cg-inv").classList.toggle("on",!!S.inv);q("#cg-inv").onclick=()=>{S.inv=!S.inv;save();toolbar();sc()};
   q("#cg-auto").onclick=()=>{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()};
@@ -506,7 +543,9 @@ function snapView(){if(!CH.chart||!CH.main||!CH.bars.length)return null;const ts
   return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:ts.scrollPosition()>=-1,rt:lToT(lr.to)}}
 function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScale("right",0);
   if(time)try{CH.chart.timeScale().setVisibleLogicalRange(v.lr)}catch(e){}
-  if(!v.auto&&v.pr){ps.applyOptions({autoScale:false});try{ps.setVisibleRange(v.pr)}catch(e){}}
+  if(!v.auto&&S.log&&!time)ps.applyOptions({autoScale:true});
+  if(!v.auto&&v.pr&&!S.log&&isFinite(v.pr.from)&&isFinite(v.pr.to)){ps.applyOptions({autoScale:false});try{ps.setVisibleRange(v.pr)}catch(e){}
+    const h=CH.chart.paneSize(0).height;if(CH.main.coordinateToPrice(0)==null||!isFinite(CH.main.coordinateToPrice(h/2)))ps.applyOptions({autoScale:true})}
   syncAuto()}
 function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
@@ -542,8 +581,11 @@ async function reload(){
   const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;status("Loading BTC candles…");
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
   try{const b=await loadBars();if(g!==CH.gen)return;CH.bars=b;status("");const k=CH.keep;CH.keep=null;drawAll();buildInds(false);
-    if(k&&!k.end){const to=tToL(k.rt),w=k.lr.to-k.lr.from;if(to!=null)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to})}else CH.chart.timeScale().scrollToRealTime();
-    if(k&&!k.auto){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}header();startLive();day()}
+    const to=k&&!k.end?tToL(k.rt):null,w=k?Math.max(10,k.lr.to-k.lr.from):0;
+    if(to!=null&&to>w*.5&&to<CH.bars.length+5)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to});else CH.chart.timeScale().scrollToRealTime();
+    const last=CH.bars[CH.bars.length-1].close;
+    if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
+    else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();startLive();day()}
   catch(e){if(g!==CH.gen)return;status("Prices didn't load. Tap refresh to try again.")}}
 async function open(){
   CH.on=true;document.body.classList.add("wide");
@@ -553,7 +595,7 @@ async function open(){
 async function catchUp(){// back on the tab: fill in bars missed while away, keep the view
   const t=tf(),l=CH.bars[CH.bars.length-1];
   if(!l||Date.now()-l.ot<2*t.sec*1000){startLive();day();header();return}
-  if(CH.src!=="Binance")return reload();
+  if(CH.src!=="Binance"||t.n)return reload();
   const g=CH.gen;try{const b=await bnKlines(t,"limit=1000");if(g!==CH.gen)return;
     const f=b[0].time;CH.bars=CH.bars.filter(x=>x.time<f).concat(b);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}

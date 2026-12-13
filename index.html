@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Crypto Gann">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="wrap">
@@ -38,6 +38,15 @@
         <button class="cg-ib" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
         <button class="cg-ib" id="cg-full" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
+      <div class="cg-plot">
+        <div id="cg-chart"></div>
+        <div class="cg-legend" id="cg-legend"></div>
+        <div class="cg-dtools" id="cg-dtools"></div>
+        <div class="cg-dsel" id="cg-dsel"></div>
+        <div class="cg-hint" id="cg-hint"></div>
+        <div class="cg-status" id="cg-status">Loading chart…</div>
+        <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+      </div>
       <div class="cg-tools">
         <div class="cg-bar cg-bar1">
           <div class="cg-tf" id="cg-tf"></div>
@@ -49,15 +58,6 @@
           <button class="cg-tg cg-fx" id="cg-fx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg><span class="lbl">Indicators</span><span class="cg-n" id="cg-n"></span></button>
           <div class="cg-scale"><button class="cg-tg cg-rs" id="cg-reset" title="Reset the chart: fit prices, default zoom, latest bar" aria-label="Reset chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="lbl">Reset</span></button><button class="cg-tg" id="cg-auto" title="Fit the price column to the chart">Auto</button><button class="cg-tg" id="cg-log">Log</button><button class="cg-tg" id="cg-inv" title="Flip the price column upside down">Invert</button></div>
         </div>
-      </div>
-      <div class="cg-plot">
-        <div id="cg-chart"></div>
-        <div class="cg-legend" id="cg-legend"></div>
-        <div class="cg-dtools" id="cg-dtools"></div>
-        <div class="cg-dsel" id="cg-dsel"></div>
-        <div class="cg-hint" id="cg-hint"></div>
-        <div class="cg-status" id="cg-status">Loading chart…</div>
-        <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
       </div>
     </div>
     <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Auto puts it back, and Reset puts the whole chart back. The pencil opens drawing tools: tap a tool, then tap the chart. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
@@ -278,6 +278,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
-<script src="chart.js?v=4"></script>
+<script src="chart.js?v=6"></script>
 </body>
 </html>
