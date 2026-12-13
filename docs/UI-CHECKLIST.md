@@ -2,16 +2,24 @@
 
 Every UI problem raised so far, the rule that fixes it, and what to check before publishing.
 Check on three sizes each time: phone (390x844 and 411x860), iPad (820x1180 and 1180x820), desktop (1440x900).
-Last updated: 13 Dec 2026 (PR 16).
+Last updated: 13 Dec 2026 (PR 17, TradingView-style bottom bar).
 
 ## Rules
 
 ### Layout and toolbars
-1. **Timeframes and tools sit at the bottom of the chart**, not above it (raised Dec 13). Row 1: favourite timeframes, the wheel, Cubes. Row 2: chart type, Indicators, Reset, Auto, Log, Invert.
-   - Check: nothing wraps or spills past the card edge at 360, 390 and 430 px wide.
-2. **The timeframe strip scrolls sideways on phones and its edges fade**, so a cut-off item reads as "more this way", not as broken.
-3. **Timeframe wheel is centred on phones**, loops (smallest comes after biggest and back), and sits at the left of the bar on desktop.
+1. **One bottom bar, laid out like TradingView's phone app** (raised Dec 13 with a TradingView screenshot; replaces the two rows of PR 5 to PR 16). Left to right: coin wheel, timeframe wheel, a gap, pencil (drawing tools), indicators (with a count badge), ••• (more), a thin divider, undo, redo. Plain icons, no button backgrounds; the wheels show the item in use in bold with the next ones faded above and below. Chart type, Auto, Log, Invert, Cubes settings and the full lists live in the ••• sheet.
+   - Check: the bar is one row, 52 px tall, with nothing spilling past the card edge at 360, 390 and 430 px wide.
+2. **The ticker sits at the top of the chart like TradingView's:** coin badge, "Bitcoin / TetherUS", then the price and the 24h change in green or red. Tapping it opens the watchlists. Under 440 px only the percentage shows, so the line never cuts off. The top row also holds the live dot, ◆ Cubes on/off, ↺ Reset and full screen, because those were asked for as one tap.
+3. **Both wheels loop** (last comes before first and back), **swipe up or down to step, and a plain tap opens the full list** (coin wheel: watchlists; timeframe wheel: all timeframes and favourites). The tap opens on the click, not on finger-up, so the same tap can't land on the sheet that opens.
 4. **Every tap target is at least 26 px**, 36 px or more for anything used often.
+
+### Coins and watchlists
+18. **Several named watchlists of Binance USDT coins.** Create, rename, delete (asks once), add from a search (by symbol or name), remove, move up. The coin wheel steps through the selected list; the coin in use joins the wheel even when it isn't in the list.
+19. **Everything follows the coin in use:** candles, live feed, 24h change, legend, ticker, page title. Prices of small coins get more decimals (0.3472, 0.000012) instead of showing 0.00.
+20. **Drawings are kept per coin**, and undo history starts fresh on each coin.
+
+### Undo and redo
+21. **Undo and redo cover indicators (add, remove, settings), drawings, chart type, Log and Invert.** Timeframe and coin changes are not undo steps. The arrows grey out when there is nothing to undo or redo.
 
 ### Chart view
 5. **The view stays put when changing timeframe or toggling Cubes** (raised Dec 13). Reset brings back the default zoom, fitted prices and the latest bar.
@@ -31,17 +39,19 @@ Last updated: 13 Dec 2026 (PR 16).
 15. **A sheet closes from a tap outside only when the finger also went down outside it.** A sheet that moves under the finger (keyboard opening, layout change) must never close itself.
 
 ### Feedback while swiping
-16. **The wheel shows a big rolling timeframe list over the chart while you swipe**, which follows your finger and fades out when you let go. Size (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px.
+16. **Both wheels show a big rolling list over the chart while you swipe**, which follows your finger and fades out when you let go. Timeframes (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px. Coins: selected 27 px, others 20 px, band 220 px wide.
 17. **Haptic tick on each wheel step.** Android: vibration. iPhone: works on iOS 18 or later in Safari, mainly when the finger lands or lifts, because iPhone only allows it on a real tap. iPad: no web haptics at all, because iPads have no vibration motor.
 
 ## Check before every publish
-- [ ] Phone, iPad portrait, iPad landscape and desktop screenshots of: chart, indicator list, indicator list with keyboard, indicator settings, intervals, drawing tools, full screen.
+- [ ] Phone, iPad portrait, iPad landscape and desktop screenshots of: chart, indicator list, indicator list with keyboard, indicator settings, intervals, watchlists, watchlist search, the ••• sheet, drawing tools, full screen.
 - [ ] No sideways scrolling of the page or inside any sheet.
 - [ ] No button or field off the screen edge.
 - [ ] Every text field stays above the keyboard, also when the browser does not report the keyboard.
 - [ ] Tapping a field in a sheet never closes the sheet.
 - [ ] RSI reads 0 to 100 in Normal and Log mode and in full screen.
 - [ ] Timeframe change and Cubes toggle keep the view.
-- [ ] Wheel: swipe up and down, tap top and bottom, loop at both ends, rolling list shows and fades.
+- [ ] Both wheels: swipe up and down, loop at both ends, rolling list shows and fades, a tap opens the list.
+- [ ] Switch coin: candles, ticker, legend and drawings all change; a small coin shows real decimals.
+- [ ] Undo and redo: add an indicator, draw a line, undo both, redo both.
 - [ ] No errors in the browser console.
 - [ ] chart.js?v and style.css?v bumped in index.html, so phones load the new files (the site can be cached for up to 10 minutes after publishing).
