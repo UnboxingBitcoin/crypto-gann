@@ -3,7 +3,7 @@
    time the tab opens, with indicators.js (the indicator maths). Prices: Binance
    BTCUSDT spot candles (no key), Coinbase BTC-USD as backup. */
 (()=>{
-const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=1";
+const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=2";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB="https://api.exchange.coinbase.com/products/BTC-USD/candles";
@@ -184,6 +184,8 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   r["Primary cube −1"]=cb(e);r["Primary cube +1"]=cb(e+1);
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
+const gOp=p=>Math.max(.05,Math.min(1,(+p.op||25)/100));
+function hexA(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
 class GannPrim{
   constructor(){this.lv=[];const self=this;
     this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})};}
@@ -193,15 +195,15 @@ class GannPrim{
     if(a==null||b==null)return[null,null];return[Math.max(1e-9,Math.min(a,b)),Math.max(a,b)]}
   updateAllViews(){if(!this.inst)return;const[lo,hi]=this.range();this.lv=gannLevels(this.inst,lo,hi);
     const p=instP(this.inst),s=this.series,show=p.lab&&!p.whole;
-    this.av=show?this.lv.map(l=>{const col=instC(this.inst,l.ci);return{coordinate:()=>s.priceToCoordinate(l.p)??-100,text:()=>fp(l.p),textColor:()=>"#fff",backColor:()=>col,visible:()=>true,tickVisible:()=>true}}):[]}
+    const op=gOp(p),ink=colors().ink;this.av=show?this.lv.map(l=>{const col=instC(this.inst,l.ci);return{coordinate:()=>s.priceToCoordinate(l.p)??-100,text:()=>fp(l.p),textColor:()=>ink,backColor:()=>hexA(col,op),visible:()=>true,tickVisible:()=>false}}):[]}
   paneViews(){return[this.pv]}
   priceAxisViews(){return this.av||[]}
-  draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst),bg=colors().bg;
+  draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst),op=gOp(p);
     target.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{
       x.font="600 10px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";x.textBaseline="bottom";
       for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null||y<-2||y>m.height+2)continue;const col=instC(inst,l.ci),st=GSTY[l.ci];
-        x.strokeStyle=col;x.lineWidth=st.w;x.setLineDash(st.d);x.globalAlpha=.9;x.beginPath();const Y=Math.round(y)+(st.w%2?.5:0);x.moveTo(0,Y);x.lineTo(m.width,Y);x.stroke();
-        if(p.lab){x.setLineDash([]);x.globalAlpha=1;const tx=l.lab,w=x.measureText(tx).width;x.fillStyle=bg;x.globalAlpha=.8;x.fillRect(4,Y-13,w+6,12);x.globalAlpha=1;x.fillStyle=col;x.fillText(tx,7,Y-2)}}
+        x.strokeStyle=col;x.lineWidth=st.w;x.setLineDash(st.d);x.globalAlpha=op;x.beginPath();const Y=Math.round(y)+(st.w%2?.5:0);x.moveTo(0,Y);x.lineTo(m.width,Y);x.stroke();
+        if(p.lab){x.setLineDash([]);x.globalAlpha=Math.min(1,op*1.6);x.fillStyle=col;x.fillText(l.lab,7,Y-2)}}
       x.setLineDash([]);x.globalAlpha=1})}
 }
 
@@ -308,7 +310,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   inst.p=inst.p||{};inst.c=inst.c||[];const p=instP(inst);let h="";
   if(d.id==="gann"){
     h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span><input type="color" data-c="${ci}" value="${instC(inst,ci)}" aria-label="${d.cnames[ci]} colour"></label>`).join("");
-    h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)).map(x=>`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`).join("");
+    h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
   }else{
     if(d.params.length)h+=`<div class="st-g">Inputs</div>`+d.params.map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`
       :x.opts?`<label class="st-r"><span>${esc(x.l)}</span><select data-k="${x.k}">${x.opts.map(o=>`<option ${o===p[x.k]?"selected":""}>${o}</option>`).join("")}</select></label>`
