@@ -691,8 +691,9 @@ const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
 // a soft tick sound on each wheel step, at 5% volume (Dec 13: 20% was too loud, made a quarter of it) (Web Audio; browsers only allow it after a first tap on the page)
 const SND={ctx:null,buf:null,vol:.05};
-function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.02),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
-    for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2600*t)*.75+(Math.random()*2-1)*.25)*Math.exp(-t*300)}SND.buf=b}
+function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
+    try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}// same sound as India Gann: 22 ms, 2.2 kHz, respects the silent switch
+    for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*t)*.7+(Math.random()*2-1)*.3)*Math.exp(-t*320)}SND.buf=b}
   if(SND.ctx.state!=="running")SND.ctx.resume().catch(()=>{})}catch(e){}}
 ["pointerdown","touchend","click","keydown"].forEach(k=>document.addEventListener(k,sndInit,{capture:true,passive:true}));
 function tickSnd(){const c=SND.ctx;if(!c||!SND.buf||c.state!=="running")return;try{const s=c.createBufferSource(),g=c.createGain();g.gain.value=SND.vol;s.buffer=SND.buf;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
