@@ -1,0 +1,67 @@
+name: Android app (APK)
+# Builds the Crypto Gann Android app (a wrapper that loads the live site),
+# tests it on an emulator, and puts the unsigned release APK and test results
+# on the android-build branch. The release APK is signed outside GitHub, so the
+# signing key never sits in this repository.
+on:
+  push:
+    branches: [android-app]
+    paths: ["android/**", ".github/workflows/android-apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build debug and release APKs
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleRelease
+      - name: Align the release APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "BT=$BT" >> "$GITHUB_ENV"
+          mkdir -p out
+          "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk out/crypto-gann-release-unsigned.apk
+          "$BT/zipalign" -c -p 4 out/crypto-gann-release-unsigned.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/crypto-gann-debug.apk
+          cp "$BT/lib/apksigner.jar" out/apksigner.jar
+          basename "$BT" > out/build-tools-version.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: pip install websocket-client
+      - name: Test on an Android 15 emulator
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: python3 android/ci/webview_test.py out/crypto-gann-debug.apk out/test
+      - name: Put the outputs on the android-build branch
+        if: always()
+        run: |
+          cd out
+          echo "${GITHUB_SHA}" > source-commit.txt
+          git init -q -b android-build
+          git config user.name "gann-bot"
+          git config user.email "gann-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "Android build $(date -u +%FT%TZ) from ${GITHUB_SHA::7}"
+          git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" android-build
