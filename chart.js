@@ -444,9 +444,11 @@ async function fund(force){if(spec()&&!spec().live){CH.fund=null;fundUI();return
   let f=null;for(const x of FX.slice(0,3).filter(x=>x.n==="Binance"||x.n==="Bybit")){try{const r=await fxRow(x,b);if(r&&r.y1!=null){f={at:Date.now(),y1:r.y1,cur:r.cur,src:x.n};break}}catch(e){}}
   if(s!==sym())return;if(f)fstore(b,{...(fload(b)||{}),main:f});CH.fund=f||c?.main||null;fundUI()}
 const fpc=(v,d=4)=>v==null?"–":`${v>=0?"":"−"}${Math.abs(v*100).toFixed(d)}%`,fcls=v=>v==null?"":v>0?"fp":v<0?"fn":"";
-function fundUI(){const el=q("#cg-fr");if(!el)return;const f=CH.fund;if(!f){el.hidden=true;return}el.hidden=false;
-  el.innerHTML=`Funding 1Y <b class="${fcls(f.y1)}">${fpc(f.y1)}</b><span class="n"> · ${esc(f.src)}</span>`;
-  el.setAttribute("role","button");el.title="Funding rates on every exchange"}
+// Dec 13 night: the top bar is gone (the user wanted the room for the chart), so funding sits on the legend's first line, after the
+// price source ("BTCUSDT · 1D · Binance · Funding 1Y 10.95%"). Tapping it opens every exchange, as the old label did.
+const frLeg=()=>{const f=CH.fund;return f?` · <span class="lg-fr" data-fr role="button" title="Funding rates on every exchange">Funding 1Y <b class="${fcls(f.y1)}">${fpc(f.y1)}</b>${f.src!=="Binance"?" "+esc(f.src):""}</span>`:""};
+function fundUI(){const el=q("#cg-fr");if(el){const f=CH.fund;if(!f)el.hidden=true;else{el.hidden=false;el.innerHTML=`Funding 1Y <b class="${fcls(f.y1)}">${fpc(f.y1)}</b><span class="n"> · ${esc(f.src)}</span>`}}
+  if(CH.bars&&CH.bars.length)legend()}
 setInterval(()=>{if(!document.hidden&&CH.chart)fund()},10*60000);
 // the list: every exchange that answers, the biggest first, with Current / 1 Day / 7 Day / 30 Day / 1 Year like CoinGlass
 async function openFunding(){const b=fbase(),body=document.createElement("div");body.className="fr-s";let per=S.frP||"y1";
@@ -485,7 +487,7 @@ function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  let h=`<div class="lg1"><b>${esc(symLab(S.sym))}</b> · ${tf().l} · ${CH.src||""}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  let h=`<div class="lg1"><b>${esc(symLab(S.sym))}</b> · ${tf().l} · ${CH.src||""}${frLeg()}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
     :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
@@ -509,6 +511,7 @@ function foldLegend(){// the arrow under the indicator list folds it up to "⌄ 
   else{done();const b=q("#cg-legend .lg-ind");if(b&&b.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){b.style.overflow="hidden";b.animate([{height:"18px",opacity:.2},{height:b.offsetHeight+"px",opacity:1}],{duration:180,easing:"ease-out"}).onfinish=()=>b.style.overflow=""}}}
 q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.closest("[data-set]"),d=e.target.closest("[data-del]");
   if(e.target.closest("[data-fold]")){e.stopPropagation();foldLegend();return}
+  if(e.target.closest("[data-fr]")){e.stopPropagation();openFunding();return}
   const pf=e.target.closest("[data-pfold]"),pv=e.target.closest("[data-pinv]");
   if(pf){e.stopPropagation();const x=S.inds.find(z=>z.u===+pf.dataset.pfold);if(x){x.fold=!x.fold;quiet();legend()}return}
   if(pv){e.stopPropagation();const x=S.inds.find(z=>z.u===+pv.dataset.pinv);if(x){x.inv=!x.inv;save();if(x._pane)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!x.inv})}catch(_){}legend();toast(x.inv?instName(x)+" inverted":instName(x)+" back to normal")}return}
@@ -640,7 +643,8 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
 /* ---------- toolbar ---------- */
-function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;if(isHi(k))S.tfHi=k;else S.tfLo=k;save();toolbar();reload()}
+function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;if(inLo(k))S.tfLo=k;if(inHi(k))S.tfHi=k;
+  if(!inLo(k))S.tfW=2;else if(!inHi(k))S.tfW=1;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Timeframes",body);
   let fresh=null,un="m",nv="";
@@ -680,17 +684,20 @@ function syncAuto(){if(!CH.chart)return;
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
 const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
-// Two timeframe wheels: up to 3D on the first, weekly and longer on the second (the user's split). The wheel not in use is dimmed
-// and keeps showing the last timeframe you used from its range.
-const WEEK=604800,tfSec=k=>{const t=allTfs().find(z=>z.k===k);return t?t.sec:0},isHi=k=>tfSec(k)>=WEEK;
+// Two timeframe wheels (the user's split, Dec 13 night): the first runs up to 1M, the second 3D and longer, so 3D to 1M are on both.
+// The wheel not in use is dimmed and keeps showing the last timeframe you used from its range; when both hold the timeframe,
+// the one you turned last is the one in use (S.tfW).
+const D3=259200,MO=2592000,tfSec=k=>{const t=allTfs().find(z=>z.k===k);return t?t.sec:0},inLo=k=>tfSec(k)<=MO,inHi=k=>tfSec(k)>=D3,
+  isHi=k=>!inLo(k)||(inHi(k)&&S.tfW===2);
 const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
-const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>!isHi(S.tf)?S.tf:(S.tfLo&&!isHi(S.tfLo)?S.tfLo:"1d"),go:k=>setTf(k),open:()=>openIntervals()};
-const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>isHi(S.tf)?S.tf:(S.tfHi&&isHi(S.tfHi)?S.tfHi:"1w"),go:k=>setTf(k),open:()=>openIntervals()};
+const tfGo=(w,k)=>{const ch=S.tfW!==w;S.tfW=w;if(S.tf===k){if(ch){save();toolbar()}}else setTf(k)};
+const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inLo(S.tf)?S.tf:(S.tfLo&&inLo(S.tfLo)?S.tfLo:"1d"),go:k=>tfGo(1,k),open:()=>openIntervals()};
+const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inHi(S.tf)?S.tf:(S.tfHi&&inHi(S.tfHi)?S.tfHi:"1w"),go:k=>tfGo(2,k),open:()=>openIntervals()};
 const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
-// a soft tick sound on each wheel step, at 5% volume (Dec 13: 20% was too loud, made a quarter of it) (Web Audio; browsers only allow it after a first tap on the page)
-const SND={ctx:null,buf:null,vol:.05};
+// a soft tick sound on each wheel step, at 0.5% volume (Dec 13: 20% was too loud, made a quarter of it, then 10% of that) (Web Audio; browsers only allow it after a first tap on the page)
+const SND={ctx:null,buf:null,vol:.005};
 function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}// same sound as India Gann: 22 ms, 2.2 kHz, respects the silent switch
     for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*t)*.7+(Math.random()*2-1)*.3)*Math.exp(-t*320)}SND.buf=b}
@@ -848,9 +855,9 @@ function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(!
 function toolbar(){
   // timeframe wheel: your starred timeframes (and the one in use); coin wheel: the selected watchlist (and the coin in use)
   const A=allTfs(),shown=A.filter(t=>S.fav.includes(t.k)||t.k===S.tf);
-  let lo=shown.filter(t=>t.sec<WEEK),hi=shown.filter(t=>t.sec>=WEEK);
-  if(lo.length<2)lo=A.filter(t=>t.sec<WEEK&&(FAV0.includes(t.k)||t.k===WT.cur()));// nothing starred below a week: the usual ones
-  if(hi.length<2)hi=A.filter(t=>t.sec>=WEEK&&(!t.c||t.k===S.tf||S.fav.includes(t.k)));// fewer than two starred: every built-in weekly and longer
+  let lo=shown.filter(t=>t.sec<=MO),hi=shown.filter(t=>t.sec>=D3);
+  if(lo.length<2)lo=A.filter(t=>t.sec<=MO&&(FAV0.includes(t.k)||t.k===WT.cur()));// nothing starred up to a month: the usual ones
+  if(hi.length<2)hi=A.filter(t=>t.sec>=D3&&(!t.c||t.k===S.tf||S.fav.includes(t.k)));// fewer than two starred: every built-in 3D and longer
   if(!lo.some(t=>t.k===WT.cur()))lo.push(A.find(t=>t.k===WT.cur())||A[0]);if(!hi.some(t=>t.k===WT2.cur()))hi.push(A.find(t=>t.k===WT2.cur())||A[A.length-1]);
   const so=(a,b)=>a.sec-b.sec;wheel(WT,lo.sort(so).map(t=>t.k));wheel(WT2,hi.sort(so).map(t=>t.k));
   // desktop: the starred timeframes as buttons at the top left (no wheels), like TradingView on a computer
@@ -863,7 +870,7 @@ function toolbar(){
   q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
     gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
-  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
+  const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
     if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}

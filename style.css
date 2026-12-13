@@ -564,3 +564,15 @@ body[data-v=chart] .cg-card.full #cg-chart{height:100%}
 }
 .wl-lg[data-b=IBIT],.cg-logo[data-b=IBIT]{background:#111;color:#fff}
 .wl-acts{flex-wrap:wrap}
+/* Dec 13 night: no top bar (the user wanted its room for the chart). Price and funding: the legend's first line. Cubes and full
+   screen: next to Auto, Log and Invert at the bottom right. Desktop timeframe buttons: in the left pill at the bottom. */
+.cg-top{display:none}
+#cg-chart{height:calc(clamp(320px,calc(100svh - 276px),900px) + var(--cgx,0px))}
+@media (min-width:700px){#cg-chart{height:calc(clamp(420px,calc(100svh - 258px),900px) + var(--cgx,0px))}}
+.cg-sc .cg-scb{width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.cg-sc .cg-scb svg{width:15px;height:15px}
+.cg-sc .cg-gn{font-size:13px}
+.cg-legend .lg-fr{pointer-events:auto;cursor:pointer;white-space:nowrap}
+.cg-legend .lg-fr b{font-weight:600}.cg-legend .lg-fr b.fp{color:#f23645}.cg-legend .lg-fr b.fn{color:#089981}
+@media (min-width:900px) and (hover:hover) and (pointer:fine){.tvb-l .cg-dtf{margin:0 2px 0 6px;padding-left:6px}}
+.cg-sc #cg-gann{order:0;margin:0}
