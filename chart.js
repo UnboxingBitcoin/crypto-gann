@@ -3,7 +3,7 @@
    time the tab opens, with indicators.js (the indicator maths). Prices: Binance
    BTCUSDT spot candles (no key), Coinbase BTC-USD as backup. */
 (()=>{
-const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=3";
+const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=4";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB="https://api.exchange.coinbase.com/products/BTC-USD/candles";
@@ -38,7 +38,7 @@ window.CH=CH;
 const q=s=>document.querySelector(s);
 if(!Array.isArray(S.fav))S.fav=FAV0.slice();
 if(!Array.isArray(S.cust))S.cust=[];
-S.inds.forEach(i=>{if(i.id==="gann"&&i.c&&i.c[1]==="#00897b")i.c[1]=null});// secondary cube is light cyan now
+S.inds.forEach(i=>{if(i.id==="gann"&&i.c&&i.c[1]==="#00897b")i.c[1]=null;if((i.id==="ema"||i.id==="sma")&&i.p&&i.p.n!=null&&i.p.l1==null){i.p.l1=i.p.n;i.p.o1=true;delete i.p.n}});// secondary cube is light cyan now
 /* custom intervals: a number and a unit (m, h, d, w, M). Each is fetched as the largest Binance interval that fits into it evenly, then grouped. */
 const UNITS={m:["Minutes","minute",6e4,999],h:["Hours","hour",36e5,999],d:["Days","day",864e5,365],w:["Weeks","week",6048e5,52],M:["Months","month",0,24]};
 const BNI=[["1m",6e4],["3m",18e4],["5m",3e5],["15m",9e5],["30m",18e5],["1h",36e5],["2h",72e5],["4h",144e5],["6h",216e5],["8h",288e5],["12h",432e5],["1d",864e5]];
@@ -133,7 +133,9 @@ const DEF=id=>(window.IND||[]).find(d=>d.id===id);
 let uid=Math.max(0,...S.inds.map(x=>x.u||0))+1;
 function instP(inst){const d=DEF(inst.id),p={};(d?.params||[]).forEach(x=>p[x.k]=inst.p&&inst.p[x.k]!=null?inst.p[x.k]:x.v);return p}
 function instC(inst,i){const d=DEF(inst.id);return(inst.c&&inst.c[i])||(d?.colors||[])[i]||BLUE}
+function instW(inst,ci,def){return(inst.w&&inst.w[ci])||def||1.5}
 function instName(inst,full){const d=DEF(inst.id);if(!d)return inst.id;if(full)return d.name;
+  if(d.multi){const p=instP(inst),on=[];for(let i=1;i<=d.multi;i++)if(p["o"+i])on.push(p["l"+i]);return d.short+(on.length?" "+on.join(" "):"")+(p.src&&p.src!=="close"?" "+p.src:"")}
   const p=instP(inst),v=(d.params||[]).filter(x=>!x.b&&!x.opts&&!x.h).map(x=>p[x.k]);
   if(p.src&&p.src!=="close")v.push(p.src);return(d.short||d.name)+(v.length?" "+v.join(" "):"")}
 function bArr(){const b=CH.bars;return{o:b.map(x=>x.open),h:b.map(x=>x.high),l:b.map(x=>x.low),c:b.map(x=>x.close),v:b.map(x=>x.volume),ot:b.map(x=>x.ot),t:b.map(x=>x.time),sec:tf().sec}}
@@ -162,8 +164,8 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       if(d.range&&k===0)base.autoscaleInfoProvider=()=>({priceRange:{minValue:d.range[0],maxValue:d.range[1]}});
       let s;
       if(pl.t==="hist")s=CH.chart.addSeries(L.HistogramSeries,{...base,color:col},pi);
-      else if(pl.t==="dots")s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:1.6,lastValueVisible:false},pi);
-      else s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineWidth:pl.w||(pi?1.5:1.5),lineStyle:pl.ls||0},pi);
+      else if(pl.t==="dots")s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:1.6*instW(inst,pl.ci??k,1.5)/1.5,lastValueVisible:false},pi);
+      else s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineWidth:instW(inst,pl.ci??k,pl.w),lineStyle:pl.ls||0},pi);
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
@@ -239,7 +241,7 @@ class GannPrim{
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst);
     // thin solid lines for every level: one screen pixel, drawn on the device pixel grid so they stay crisp
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
-      const w=Math.max(1,Math.round(vr));x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";x.setLineDash([]);
+      const w=Math.max(1,Math.round(vr*(p.lw||1)));x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";x.setLineDash([]);
       for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
         const col=instC(inst,l.ci),op=gOp(p,l.ci);
         x.globalAlpha=op;x.fillStyle=col;x.fillRect(0,Y-Math.floor(w/2),m.width,w);
@@ -355,18 +357,21 @@ function openPicker(){
   renderPicker();if(innerWidth>=700)inp.focus()}
 function toast(t){let el=q(".cg-toast");if(!el){el=document.createElement("div");el.className="cg-toast";document.body.appendChild(el)}
   el.textContent=t;el.classList.add("on");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("on"),1400)}
+const wSel=(ci,cur)=>`<select class="st-w" data-w="${ci}" aria-label="Line thickness">${[1,1.5,2,3,4].map(v=>`<option value="${v}" ${v==cur?"selected":""}>${v} px</option>`).join("")}</select>`;
 function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id);if(!d)return;
   inst.p=inst.p||{};inst.c=inst.c||[];const p=instP(inst);let h="";
   if(d.id==="gann"){
     h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span><input type="color" data-c="${ci}" value="${instC(inst,ci)}" aria-label="${d.cnames[ci]} colour"></label>`).join("");
     h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
   }else{
-    if(d.params.length)h+=`<div class="st-g">Inputs</div>`+d.params.map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`
+    if(d.multi){const p2=instP(inst);h+=`<div class="st-g">Lines</div>`+Array.from({length:d.multi},(_,i)=>`<div class="st-r ma-r"><input type="checkbox" data-k="o${i+1}" ${p2["o"+(i+1)]?"checked":""} aria-label="Show line ${i+1}"><span>${d.short}</span><input type="number" inputmode="numeric" data-k="l${i+1}" value="${p2["l"+(i+1)]}" min="1" max="2000" step="1" aria-label="Line ${i+1} length"><input type="color" data-c="${i}" value="${instC(inst,i)}" aria-label="Line ${i+1} colour">${wSel(i,instW(inst,i,1.5))}</div>`).join("")}
+    const ps0=d.multi?d.params.filter(x=>x.ma==null):d.params;
+    if(ps0.length)h+=`<div class="st-g">Inputs</div>`+ps0.map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`
       :x.opts?`<label class="st-r"><span>${esc(x.l)}</span><select data-k="${x.k}">${x.opts.map(o=>`<option ${o===p[x.k]?"selected":""}>${o}</option>`).join("")}</select></label>`
       :`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
-    const pl=(inst._r?inst._r.plots:[]).map((x,k)=>({n:x.n,ci:x.ci??k,t:x.t})).filter(x=>x.t!=="hist");const seen=new Set();
-    const cs=pl.filter(x=>!seen.has(x.ci)&&seen.add(x.ci));
-    if(cs.length)h+=`<div class="st-g">Colours</div>`+cs.map(x=>`<label class="st-r"><span>${esc(x.n)}</span><input type="color" data-c="${x.ci}" value="${instC(inst,x.ci)}"></label>`).join("");
+    const pl=(inst._r?inst._r.plots:[]).map((x,k)=>({n:x.n,ci:x.ci??k,t:x.t,w:x.w})).filter(x=>x.t!=="hist");const seen=new Set();
+    const cs=d.multi?[]:pl.filter(x=>!seen.has(x.ci)&&seen.add(x.ci));
+    if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<label class="st-r"><span>${esc(x.n)}</span><input type="color" data-c="${x.ci}" value="${instC(inst,x.ci)}">${wSel(x.ci,instW(inst,x.ci,x.w))}</label>`).join("");
   }
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
   const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
@@ -374,9 +379,10 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   body.oninput=body.onchange=e=>{const el=e.target;
     if(el.dataset.k){const x=d.params.find(z=>z.k===el.dataset.k);let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:parseFloat(el.value);
       if(typeof v==="number"){if(isNaN(v))return;v=Math.min(x.max,Math.max(x.min,v))}inst.p[el.dataset.k]=v;apply()}
-    if(el.dataset.c){inst.c[+el.dataset.c]=el.value;apply()}};
+    if(el.dataset.c){inst.c[+el.dataset.c]=el.value;apply()}
+    if(el.dataset.w){inst.w=inst.w||[];inst.w[+el.dataset.w]=parseFloat(el.value);apply()}};
   body.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
-    if(k==="reset"){inst.p={};inst.c=[];changed(inst.id);openSettings(u)}
+    if(k==="reset"){inst.p={};inst.c=[];inst.w=[];changed(inst.id);openSettings(u)}
     else if(k==="hide"){inst.hide=!inst.hide;changed(inst.id);closeSheet()}
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
