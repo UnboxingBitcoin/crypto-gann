@@ -682,6 +682,9 @@ function syncAuto(){if(!CH.chart)return;
    Two of them sit at the left of the bottom bar: coins of the selected watchlist, and the starred timeframes.
    Both loop, tick on each step, and show a large rolling list over the chart while you swipe. A plain tap opens the full list. */
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
+// the Android app (its WebView adds "CryptoGannApp/x" to the user agent) hides the phone's bars in full screen, and its swipe-up
+// gesture strip then sits over the bottom of the page, so the bottom bar gets more room there (raised Dec 14: wheels hard to swipe)
+if(/CryptoGannApp/.test(navigator.userAgent))document.documentElement.classList.add("cg-app");
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
 const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
 // Two timeframe wheels (the user's split, Dec 13 night): the first runs up to 1M, the second 3D and longer, so 3D to 1M are on both.
