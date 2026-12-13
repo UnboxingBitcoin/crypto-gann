@@ -42,8 +42,8 @@ const IND=[
 {id:"gann",name:"Gann Cubes & Squares",group:"gann",special:true,
   params:[{k:"P",l:"Primary cube",v:true,b:1},{k:"S",l:"Secondary cube",v:true,b:1},{k:"T",l:"Tertiary cube",v:true,b:1},
     {k:"SQ",l:"Square (n²)",v:false,b:1},{k:"S9",l:"Square of 9",v:false,b:1},{k:"S12",l:"Square of 12",v:false,b:1},
-    {k:"whole",l:"Cubes across the whole chart (off = near price, like the Bitcoin tab)",v:false,b:1},{k:"lab",l:"Show labels",v:true,b:1},{k:"op",l:"Line opacity (%)",v:25,min:5,max:100,step:5}],
-  colors:["#1565c0","#00897b","#d81b60","#6d4c41","#ef6c00","#8e24aa"],cnames:["Primary","Secondary","Tertiary","Square","Square of 9","Square of 12"]},
+    {k:"whole",l:"Cubes across the whole chart (off = near price, like the Bitcoin tab)",v:false,b:1},{k:"lab",l:"Show labels",v:true,b:1},{k:"opP",l:"Primary cube opacity (%)",v:40,min:5,max:100,step:5},{k:"opS",l:"Secondary cube opacity (%)",v:30,min:5,max:100,step:5},{k:"opT",l:"Tertiary cube opacity (%)",v:20,min:5,max:100,step:5},{k:"op",l:"Squares opacity (%)",v:25,min:5,max:100,step:5}],
+  colors:["#1565c0","#26c6da","#d81b60","#6d4c41","#ef6c00","#8e24aa"],cnames:["Primary","Secondary","Tertiary","Square","Square of 9","Square of 12"]},
 /* ---- on the price ---- */
 {id:"vol",name:"Volume",group:"over",params:[],colors:["#26a69a","#ef5350"],special:true},
 {id:"sma",name:"Moving Average (SMA)",short:"SMA",group:"over",params:[len(20),src],colors:["#2962ff"],calc:(B,p)=>({plots:[L("SMA",sma(S(B,p),p.n))]})},
@@ -86,20 +86,21 @@ const IND=[
     for(let i=0;i<B.c.length;i++){const d=new Date(B.ot[i]),kk=daily?d.toISOString().slice(0,10):d.toISOString().slice(0,7);if(kk!==k){k=kk;pv=0;vv=0}
       const tp=(B.h[i]+B.l[i]+B.c[i])/3;pv+=tp*B.v[i];vv+=B.v[i];o[i]=vv?pv/vv:tp}return{plots:[L("VWAP",o)]}}},
 /* ---- own panel ---- */
-{id:"rsi",name:"Relative Strength Index (RSI)",short:"RSI",group:"pane",params:[len(14),src],colors:["#7e57c2"],range:[0,100],hl:[70,50,30],calc:(B,p)=>({plots:[L("RSI",rsi(S(B,p),p.n))]})},
+{id:"rsi",name:"Relative Strength Index (RSI)",short:"RSI",group:"pane",params:[len(14),src,{k:"m",l:"Moving average length",v:14,min:1,max:500,step:1,h:1},{k:"ma",l:"Show moving average",v:true,b:1}],colors:["#7e57c2","#f7c600"],range:[0,100],hl:[70,50,30],band:[30,70],
+  calc:(B,p)=>{const r=rsi(S(B,p),p.n);return{plots:[L("RSI",r),L("RSI MA",p.ma?sma(r,p.m):nil(N(r)),1,{w:1})]}}},
 {id:"macd",name:"MACD",short:"MACD",group:"pane",params:[{k:"f",l:"Fast",v:12,min:1,max:200,step:1},{k:"s",l:"Slow",v:26,min:1,max:400,step:1},{k:"g",l:"Signal",v:9,min:1,max:200,step:1},src],colors:["#2962ff","#ff6d00"],hl:[0],
   calc:(B,p)=>{const a=S(B,p),m=sub(ema(a,p.f),ema(a,p.s)),sg=ema(m,p.g),h=sub(m,sg);return{plots:[H("Histogram",h,histCol(h)),L("MACD",m,0),L("Signal",sg,1)]}}},
-{id:"stoch",name:"Stochastic",short:"Stoch",group:"pane",params:[len(14,"%K length"),{k:"k",l:"%K smoothing",v:1,min:1,max:50,step:1},{k:"d",l:"%D smoothing",v:3,min:1,max:50,step:1}],colors:["#2962ff","#ff6d00"],range:[0,100],hl:[80,20],
+{id:"stoch",name:"Stochastic",short:"Stoch",group:"pane",params:[len(14,"%K length"),{k:"k",l:"%K smoothing",v:1,min:1,max:50,step:1},{k:"d",l:"%D smoothing",v:3,min:1,max:50,step:1}],colors:["#2962ff","#ff6d00"],range:[0,100],hl:[80,20],band:[20,80],
   calc:(B,p)=>{const k=sma(stoch(B.c,B.h,B.l,p.n),p.k);return{plots:[L("%K",k,0),L("%D",sma(k,p.d),1)]}}},
-{id:"srsi",name:"Stochastic RSI",short:"Stoch RSI",group:"pane",params:[{k:"r",l:"RSI length",v:14,min:1,max:200,step:1},len(14,"Stoch length"),{k:"k",l:"K",v:3,min:1,max:50,step:1},{k:"d",l:"D",v:3,min:1,max:50,step:1}],colors:["#2962ff","#ff6d00"],range:[0,100],hl:[80,20],
+{id:"srsi",name:"Stochastic RSI",short:"Stoch RSI",group:"pane",params:[{k:"r",l:"RSI length",v:14,min:1,max:200,step:1},len(14,"Stoch length"),{k:"k",l:"K",v:3,min:1,max:50,step:1},{k:"d",l:"D",v:3,min:1,max:50,step:1}],colors:["#2962ff","#ff6d00"],range:[0,100],hl:[80,20],band:[20,80],
   calc:(B,p)=>{const r=rsi(B.c,p.r),s0=first(r),rr=r.slice(s0),st=nil(s0).concat(stoch(rr,rr,rr,p.n)),k=sma(st,p.k);return{plots:[L("K",k,0),L("D",sma(k,p.d),1)]}}},
-{id:"cci",name:"Commodity Channel Index (CCI)",short:"CCI",group:"pane",params:[len(20)],colors:["#2962ff"],hl:[100,0,-100],
+{id:"cci",name:"Commodity Channel Index (CCI)",short:"CCI",group:"pane",params:[len(20)],colors:["#2962ff"],hl:[100,0,-100],band:[-100,100],
   calc:(B,p)=>{const t=hlc3(B),m=sma(t,p.n);return{plots:[L("CCI",t.map((x,i)=>{if(m[i]==null)return null;let d=0;for(let j=0;j<p.n;j++)d+=Math.abs(t[i-j]-m[i]);d/=p.n;return d?(x-m[i])/(.015*d):0}))]}}},
-{id:"wpr",name:"Williams %R",short:"%R",group:"pane",params:[len(14)],colors:["#7e57c2"],range:[-100,0],hl:[-20,-50,-80],calc:(B,p)=>({plots:[L("%R",stoch(B.c,B.h,B.l,p.n).map(x=>x==null?null:x-100))]})},
+{id:"wpr",name:"Williams %R",short:"%R",group:"pane",params:[len(14)],colors:["#7e57c2"],range:[-100,0],hl:[-20,-50,-80],band:[-80,-20],calc:(B,p)=>({plots:[L("%R",stoch(B.c,B.h,B.l,p.n).map(x=>x==null?null:x-100))]})},
 {id:"atr",name:"Average True Range (ATR)",short:"ATR",group:"pane",params:[len(14)],colors:["#f23645"],calc:(B,p)=>({plots:[L("ATR",rma(tr(B),p.n))]})},
 {id:"adx",name:"ADX / DMI",short:"DMI",group:"pane",params:[len(14)],colors:["#ff6d00","#2962ff","#f23645"],hl:[25],
   calc:(B,p)=>{const r=dmi(B,p.n);return{plots:[L("ADX",r.adx,0,{w:2}),L("+DI",r.p,1),L("−DI",r.m,2)]}}},
-{id:"mfi",name:"Money Flow Index (MFI)",short:"MFI",group:"pane",params:[len(14)],colors:["#7e57c2"],range:[0,100],hl:[80,20],
+{id:"mfi",name:"Money Flow Index (MFI)",short:"MFI",group:"pane",params:[len(14)],colors:["#7e57c2"],range:[0,100],hl:[80,20],band:[20,80],
   calc:(B,p)=>{const t=hlc3(B),mf=t.map((x,i)=>x*B.v[i]),pos=t.map((x,i)=>i&&x>t[i-1]?mf[i]:0),neg=t.map((x,i)=>i&&x<t[i-1]?mf[i]:0),ps=sum(pos,p.n),ns=sum(neg,p.n);
     return{plots:[L("MFI",ps.map((x,i)=>x==null?null:ns[i]===0?100:100-100/(1+x/ns[i])))]}}},
 {id:"obv",name:"On Balance Volume (OBV)",short:"OBV",group:"pane",params:[],colors:["#2962ff"],
@@ -115,7 +116,7 @@ const IND=[
   calc:(B,p)=>{let s=0;const ad=B.c.map((c,i)=>{s+=B.h[i]===B.l[i]?0:((c-B.l[i])-(B.h[i]-c))/(B.h[i]-B.l[i])*B.v[i];return s});return{plots:[L("Chaikin",sub(ema(ad,p.f),ema(ad,p.s)))]}}},
 {id:"trix",name:"TRIX",short:"TRIX",group:"pane",params:[len(18)],colors:["#f23645"],hl:[0],
   calc:(B,p)=>{const e=ema(ema(ema(B.c.map(Math.log),p.n),p.n),p.n);return{plots:[L("TRIX",e.map((x,i)=>x==null||e[i-1]==null?null:1e4*(x-e[i-1])))]}}},
-{id:"uo",name:"Ultimate Oscillator",short:"UO",group:"pane",params:[{k:"a",l:"Fast",v:7,min:1,max:100,step:1},{k:"b",l:"Middle",v:14,min:1,max:200,step:1},{k:"c",l:"Slow",v:28,min:1,max:400,step:1}],colors:["#f23645"],range:[0,100],hl:[70,30],
+{id:"uo",name:"Ultimate Oscillator",short:"UO",group:"pane",params:[{k:"a",l:"Fast",v:7,min:1,max:100,step:1},{k:"b",l:"Middle",v:14,min:1,max:200,step:1},{k:"c",l:"Slow",v:28,min:1,max:400,step:1}],colors:["#f23645"],range:[0,100],hl:[70,30],band:[30,70],
   calc:(B,p)=>{const bp=B.c.map((c,i)=>c-Math.min(B.l[i],i?B.c[i-1]:B.l[i])),t=tr(B),av=n=>div(sum(bp,n),sum(t,n)),A=av(p.a),Bb=av(p.b),C=av(p.c);
     return{plots:[L("UO",A.map((x,i)=>x==null||Bb[i]==null||C[i]==null?null:100*(4*x+2*Bb[i]+C[i])/7))]}}},
 {id:"aroon",name:"Aroon",short:"Aroon",group:"pane",params:[len(14)],colors:["#ff6d00","#2962ff"],range:[0,100],
@@ -129,7 +130,7 @@ const IND=[
   calc:(B,p)=>{const m=hl2(B),e=m.map((x,i)=>i&&B.v[i]?p.d*(x-m[i-1])*(B.h[i]-B.l[i])/B.v[i]:null);return{plots:[L("EOM",sma(e,p.n))]}}},
 {id:"bbp",name:"Bull Bear Power",short:"BBP",group:"pane",params:[len(13)],colors:[],hl:[0],
   calc:(B,p)=>{const e=ema(B.c,p.n),x=B.h.map((h,i)=>e[i]==null?null:h+B.l[i]-2*e[i]);return{plots:[H("BBP",x,histCol(x))]}}},
-{id:"chop",name:"Choppiness Index",short:"CHOP",group:"pane",params:[len(14)],colors:["#2962ff"],range:[0,100],hl:[61.8,38.2],
+{id:"chop",name:"Choppiness Index",short:"CHOP",group:"pane",params:[len(14)],colors:["#2962ff"],range:[0,100],hl:[61.8,38.2],band:[38.2,61.8],
   calc:(B,p)=>{const s=sum(tr(B),p.n),H2=hh(B.h,p.n),L2=ll(B.l,p.n);return{plots:[L("CHOP",s.map((x,i)=>x==null||H2[i]===L2[i]?null:100*Math.log10(x/(H2[i]-L2[i]))/Math.log10(p.n)))]}}},
 {id:"hv",name:"Historical Volatility",short:"HV",group:"pane",params:[len(10)],colors:["#2962ff"],
   calc:(B,p)=>{const r=B.c.map((x,i)=>i?Math.log(x/B.c[i-1]):null),per=B.sec>=86400?(B.sec>=604800?52:365):365*86400/B.sec;return{plots:[L("HV",mul(stdev(r,p.n),100*Math.sqrt(per)))]}}},
@@ -144,7 +145,7 @@ const IND=[
     return{plots:[L("KST",k,0),L("Signal",sma(k,p.g),1)]}}},
 {id:"dpo",name:"Detrended Price Oscillator",short:"DPO",group:"pane",params:[len(21)],colors:["#43a047"],hl:[0],
   calc:(B,p)=>{const m=sma(B.c,p.n),b=Math.floor(p.n/2)+1;return{plots:[L("DPO",B.c.map((x,i)=>i<b||m[i-b]==null?null:x-m[i-b]))]}}},
-{id:"cmo",name:"Chande Momentum Oscillator",short:"CMO",group:"pane",params:[len(9)],colors:["#2962ff"],hl:[50,0,-50],
+{id:"cmo",name:"Chande Momentum Oscillator",short:"CMO",group:"pane",params:[len(9)],colors:["#2962ff"],hl:[50,0,-50],band:[-50,50],
   calc:(B,p)=>{const u=B.c.map((x,i)=>i?Math.max(x-B.c[i-1],0):0),d=B.c.map((x,i)=>i?Math.max(B.c[i-1]-x,0):0),su=sum(u,p.n),sd=sum(d,p.n);return{plots:[L("CMO",su.map((x,i)=>x==null||x+sd[i]===0?null:100*(x-sd[i])/(x+sd[i])))]}}},
 {id:"fish",name:"Fisher Transform",short:"Fisher",group:"pane",params:[len(9)],colors:["#2962ff","#ff6d00"],hl:[1.5,0,-1.5],
   calc:(B,p)=>{const m=hl2(B),H2=hh(m,p.n),L2=ll(m,p.n),f=nil(N(m));let v=0,fp=0;for(let i=0;i<m.length;i++){if(H2[i]==null)continue;const r=H2[i]===L2[i]?0:(m[i]-L2[i])/(H2[i]-L2[i])-.5;
@@ -158,7 +159,7 @@ const IND=[
 {id:"rvi",name:"Relative Vigor Index",short:"RVGI",group:"pane",params:[len(10)],colors:["#089981","#f23645"],hl:[0],
   calc:(B,p)=>{const sw=a=>a.map((x,i)=>i<3?null:(x+2*a[i-1]+2*a[i-2]+a[i-3])/6),num=sw(B.c.map((c,i)=>c-B.o[i])),den=sw(B.h.map((h,i)=>h-B.l[i])),r=div(sum(num,p.n),sum(den,p.n));
     return{plots:[L("RVGI",r,0),L("Signal",sw(r),1)]}}},
-{id:"crsi",name:"Connors RSI",short:"CRSI",group:"pane",params:[{k:"r",l:"RSI length",v:3,min:1,max:50,step:1},{k:"s",l:"Streak length",v:2,min:1,max:50,step:1},{k:"p",l:"Rank length",v:100,min:2,max:500,step:1}],colors:["#2962ff"],range:[0,100],hl:[90,10],
+{id:"crsi",name:"Connors RSI",short:"CRSI",group:"pane",params:[{k:"r",l:"RSI length",v:3,min:1,max:50,step:1},{k:"s",l:"Streak length",v:2,min:1,max:50,step:1},{k:"p",l:"Rank length",v:100,min:2,max:500,step:1}],colors:["#2962ff"],range:[0,100],hl:[90,10],band:[10,90],
   calc:(B,p)=>{let st=0;const streak=B.c.map((x,i)=>{if(!i)return 0;st=x>B.c[i-1]?(st>0?st+1:1):x<B.c[i-1]?(st<0?st-1:-1):0;return st});
     const r1=rsi(B.c,p.r),r2=rsi(streak,p.s),roc=B.c.map((x,i)=>i?x/B.c[i-1]-1:null),rank=roc.map((x,i)=>{if(i<p.p)return null;let c=0;for(let j=i-p.p;j<i;j++)if(roc[j]<x)c++;return 100*c/p.p});
     return{plots:[L("CRSI",r1.map((x,i)=>x==null||r2[i]==null||rank[i]==null?null:(x+r2[i]+rank[i])/3))]}}},
