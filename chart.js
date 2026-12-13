@@ -3,10 +3,12 @@
    time the tab opens, with indicators.js (the indicator maths). Prices: Binance
    BTCUSDT spot candles (no key), Coinbase BTC-USD as backup. */
 (()=>{
-const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=4";
+// The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
+self.__lwcZoom=1.4;self.__lwcScale=1.4;
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=4";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
-const CB="https://api.exchange.coinbase.com/products/BTC-USD/candles";
+const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
 const UP="#26a69a",DN="#ef5350",BLUE="#2962ff";
 // b: Binance interval fetched; n: how many of those make one bar (built here); g: how bars group (for building and for Coinbase)
 const TFS=[
@@ -21,7 +23,8 @@ const FAV0=["1m","5m","15m","1h","4h","1d","1w","1M"];
 const TYPES=[["candles","Candles"],["hollow","Hollow candles"],["bars","Bars"],["ha","Heikin Ashi"],["line","Line"],["area","Area"]];
 const MAX_BARS=20000;
 
-const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null};
+const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:"BTCUSDT"};
+const HI={st:[],i:-1,mute:0,t:0};// undo / redo history
 let saved={};try{saved=JSON.parse(localStorage.getItem("cg-chart")||"{}")}catch(e){}
 Object.assign(S,saved);
 if(!Array.isArray(S.inds)){// first visit, or settings from the first version of the tab
@@ -31,13 +34,19 @@ if(!Array.isArray(S.inds)){// first visit, or settings from the first version of
   if(o.e50)a.push({u:u++,id:"ema",p:{n:50},c:["#2962ff"]});
   if(o.s200)a.push({u:u++,id:"sma",p:{n:200},c:["#e040fb"]});
   S.inds=a;delete S.ind}
-const save=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}};
+const save=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}rec()};
 
 const CH={chart:null,main:null,lock:[],bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
 window.CH=CH;
 const q=s=>document.querySelector(s);
 if(!Array.isArray(S.fav))S.fav=FAV0.slice();
 if(!Array.isArray(S.cust))S.cust=[];
+if(typeof S.sym!=="string"||!/^[A-Z0-9]{2,20}$/.test(S.sym))S.sym="BTCUSDT";
+if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Crypto",s:["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","DOGEUSDT"]}];
+if(!(S.wi>=0&&S.wi<S.wls.length))S.wi=0;
+const sym=()=>S.sym,base=()=>S.sym.replace(/(USDT|USDC|FDUSD|BUSD)$/,"");
+const NAMES={BTC:"Bitcoin",ETH:"Ethereum",SOL:"Solana",BNB:"BNB",XRP:"XRP",DOGE:"Dogecoin",ADA:"Cardano",TRX:"TRON",AVAX:"Avalanche",LINK:"Chainlink",DOT:"Polkadot",LTC:"Litecoin",BCH:"Bitcoin Cash",SHIB:"Shiba Inu",TON:"Toncoin",SUI:"Sui",NEAR:"NEAR",PEPE:"Pepe",UNI:"Uniswap",APT:"Aptos",ARB:"Arbitrum",OP:"Optimism",POL:"Polygon",ATOM:"Cosmos",XLM:"Stellar",ETC:"Ethereum Classic",FIL:"Filecoin",HBAR:"Hedera",ICP:"Internet Computer",INJ:"Injective",AAVE:"Aave",ALGO:"Algorand",TAO:"Bittensor",RENDER:"Render",WIF:"dogwifhat",ENA:"Ethena",SEI:"Sei",TIA:"Celestia",FET:"Artificial Superintelligence",PAXG:"PAX Gold",WLD:"Worldcoin",XMR:"Monero",ZEC:"Zcash"};
+const symName=s=>{const b=s.replace(/(USDT|USDC|FDUSD|BUSD)$/,""),q=s.slice(b.length);return`${NAMES[b]||b} / ${q==="USDT"?"TetherUS":q}`};
 S.inds.forEach(i=>{if(i.id==="gann"&&i.c&&i.c[1]==="#00897b")i.c[1]=null;if((i.id==="ema"||i.id==="sma")&&i.p&&i.p.n!=null&&i.p.l1==null){i.p.l1=i.p.n;i.p.o1=true;delete i.p.n}});// secondary cube is light cyan now
 /* custom intervals: a number and a unit (m, h, d, w, M). Each is fetched as the largest Binance interval that fits into it evenly, then grouped. */
 const UNITS={m:["Minutes","minute",6e4,999],h:["Hours","hour",36e5,999],d:["Days","day",864e5,365],w:["Weeks","week",6048e5,52],M:["Months","month",0,24]};
@@ -56,7 +65,8 @@ const tf=()=>allTfs().find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d");
 const tzOff=()=>-new Date().getTimezoneOffset()*60;
 // Intraday bars are shown in local time (like TradingView); daily and longer stay on UTC dates.
 const toT=(ms,t)=>Math.floor(ms/1000)+(t.sec<86400?tzOff():0);
-const fp=v=>v==null||isNaN(v)?"–":v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const dec=v=>{const a=Math.abs(v);return a>=1||!a?2:a>=.01?4:a>=1e-4?6:8};
+const fp=v=>v==null||isNaN(v)?"–":v.toLocaleString("en-US",{minimumFractionDigits:dec(v),maximumFractionDigits:dec(v)});
 const fv=v=>{const a=Math.abs(v),s=v<0?"-":"";return a>=1e9?s+(a/1e9).toFixed(2)+"B":a>=1e6?s+(a/1e6).toFixed(2)+"M":a>=1e3?s+(a/1e3).toFixed(2)+"K":v.toFixed(2)};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
@@ -64,7 +74,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
 const bnRow=(r,t)=>({ot:r[0],time:toT(r[0],t),open:+r[1],high:+r[2],low:+r[3],close:+r[4],volume:+r[5]});
 async function bnKlines(t,qs){
-  let err;for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/klines?symbol=BTCUSDT&interval=${t.b||t.k}&${qs}`);CH.host=h;return j.map(r=>bnRow(r,t))}catch(e){err=e}}
+  let err;for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/klines?symbol=${sym()}&interval=${t.b||t.k}&${qs}`);CH.host=h;return j.map(r=>bnRow(r,t))}catch(e){err=e}}
   throw err}
 function gKey(ot,g){if(g.ms)return Math.floor(ot/g.ms);
   if(g.wk)return Math.floor(Math.floor((ot/864e5+3)/7)/g.wk);// weeks start Monday, like Binance
@@ -77,7 +87,7 @@ function aggregate(rows,t){// group smaller bars into this timeframe's bars
     else out.push({_k:k,ot:gStart(k,g),open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume})}
   return out.map(b=>({ot:b.ot,time:toT(b.ot,t),open:b.open,high:b.high,low:b.low,close:b.close,volume:b.volume}))}
 async function cbKlines(t){
-  const j=await getJSON(`${CB}?granularity=${t.cb}`);
+  const j=await getJSON(`${CB()}?granularity=${t.cb}`);
   const rows=j.map(r=>({ot:r[0]*1000,time:toT(r[0]*1000,t),open:r[3],high:r[2],low:r[1],close:r[4],volume:r[5]})).sort((a,b)=>a.ot-b.ot);
   return aggregate(rows,t)}
 function built(t){// Binance has no such interval: build it from smaller bars (the first may be partial, so it is dropped)
@@ -111,8 +121,9 @@ function chartTheme(){if(!CH.chart)return;const c=colors();
   if(CH.chart&&CH.main)buildInds()}
 window.chartTheme=chartTheme;
 const PX={type:"custom",minMove:.01,formatter:v=>fp(v)};
+const pxFmt=()=>{const l=CH.bars.length?CH.bars[CH.bars.length-1].close:1000;return{type:"custom",minMove:Math.pow(10,-dec(l)),formatter:v=>fp(v)}};
 function mainSeries(){
-  const L=LightweightCharts,pf=PX;
+  const L=LightweightCharts,pf=pxFmt();
   if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.dp){try{CH.main.detachPrimitive(CH.dp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
   if(t==="line")s=CH.chart.addSeries(L.LineSeries,{color:BLUE,lineWidth:2,priceFormat:pf});
@@ -155,11 +166,11 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
   clearInds();CH.lock=[];let pane=0;const B=CH.bars.length?bArr():null;
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
-      CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.82,bottom:0}});inst._s=[s];inst._pane=0;continue}
+      CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.84,bottom:0}});inst._s=[s];inst._pane=0;continue}
     if(d.id==="gann"){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;inst._pane=0;continue}
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
-    const pf=pi?fmtFor(m):PX,ser=[];
+    const pf=pi?fmtFor(m):pxFmt(),ser=[];
     (r?r.plots:[]).forEach((pl,k)=>{const col=instC(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots"};
       if(d.range&&k===0)base.autoscaleInfoProvider=()=>({priceRange:{minValue:d.range[0],maxValue:d.range[1]}});
       let s;
@@ -268,7 +279,7 @@ function startLive(i=0){
   stopLive();const t=tf(),g=CH.gen;
   if(CH.src!=="Binance")return startPoll();
   if(i>=BN_WS.length)return startPoll();
-  let opened=false;const ws=new WebSocket(BN_WS[i]+"btcusdt@kline_"+(t.b||t.k));CH.ws=ws;
+  let opened=false;const ws=new WebSocket(BN_WS[i]+sym().toLowerCase()+"@kline_"+(t.b||t.k));CH.ws=ws;
   ws.onopen=()=>{opened=true};
   ws.onmessage=e=>{if(g!==CH.gen)return;try{const k=JSON.parse(e.data).k;if(!k)return;
     feed({ot:k.t,time:toT(k.t,t),open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v},t);setLive(true)}catch(x){}};
@@ -286,8 +297,20 @@ function feed(b,t){// one live bar of the fetched interval
   const k=gKey(b.ot,t.g);let i=r.length;while(i>0&&gKey(r[i-1].ot,t.g)===k)i--;
   const a=aggregate(r.slice(i),t);if(a.length)pushLive(a[0])}
 function setLive(ok){const d=q("#cg-live");if(d)d.classList.toggle("on",!!ok)}
+// funding rate of the coin's perpetual future, small under the price (Binance futures, Bybit as backup)
+const FUND_HOSTS=[s=>`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${s}`,s=>`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${s}`];
+async function fund(){const s=sym();let f=null;
+  for(const u of FUND_HOSTS){try{const j=await getJSON(u(s));const r=j.result?.list?.[0]||j;const v=parseFloat(r.lastFundingRate??r.fundingRate),t=+r.nextFundingTime;
+    if(isFinite(v)){f={r:v,t:isFinite(t)&&t>0?t:null};break}}catch(e){}}
+  if(s!==sym())return;CH.fund=f;fundUI()}
+function fundUI(){const el=q("#cg-fr");if(!el)return;const f=CH.fund;if(!f){el.hidden=true;return}el.hidden=false;
+  const p=f.r*100,m=f.t?Math.max(0,Math.round((f.t-Date.now())/60000)):null;
+  el.innerHTML=`Funding <b class="${p>=0?"u":"d"}">${p>=0?"+":""}${p.toFixed(4)}%</b>${m!=null?`<span class="n"> · next in ${m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m"}</span>`:""}`;
+  el.title=m!=null?`Next funding in ${m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m"}`:""}
+setInterval(()=>{if(document.hidden||!CH.chart)return;if(CH.fund&&CH.fund.t&&Date.now()<CH.fund.t&&(CH._fc=(CH._fc||0)+1)%5)fundUI();else fund()},60000);
 async function day(){// 24h change for the header
-  for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbol=BTCUSDT`);CH.day={chg:+j.priceChangePercent/100,hi:+j.highPrice,lo:+j.lowPrice};header();return}catch(e){}}}
+  fund();
+  const s=sym();for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbol=${s}`);if(s!==sym())return;CH.day={chg:+j.priceChangePercent/100,abs:+j.priceChange,hi:+j.highPrice,lo:+j.lowPrice};header();return}catch(e){}}}
 
 /* ---------- legend & header ---------- */
 function valAt(inst,k,i){const r=inst._r;if(!r||!r.plots[k])return null;const v=r.plots[k].d[i];return v==null||!isFinite(v)?null:v}
@@ -303,7 +326,7 @@ function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  let h=`<div class="lg1"><b>BTCUSDT</b> · ${tf().l} · ${CH.src||""}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  let h=`<div class="lg1"><b>${esc(sym())}</b> · ${tf().l} · ${CH.src||""}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   h+=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).map(x=>indRow(x,i)).join("");
   el.innerHTML=h;
   // one small legend at the top of each lower panel
@@ -312,9 +335,12 @@ function legend(p){
   for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
     let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
     const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=(top+4)+"px";d.innerHTML=indRow(inst,i);plot.appendChild(d)}}
-function header(){const el=q("#cg-px");if(!el||!CH.bars.length)return;const b=CH.bars[CH.bars.length-1];
-  const c=CH.day?.chg;el.innerHTML=`<span class="p">${fp(b.close)}</span>${c!=null?`<span class="c ${c>=0?"u":"d"}">${c>=0?"+":""}${(c*100).toFixed(2)}% 24h</span>`:""}`;
-  document.title=CH.on?`${fp(b.close)} BTCUSDT · Crypto Gann`:"Crypto Gann"}
+function symHead(){const n=q("#cg-nm");if(n)n.textContent=symName(sym());const b=base();
+  ["#cg-logo","#cg-wlb"].forEach(s=>{const l=q(s);if(l){l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}})}
+function header(){symHead();const el=q("#cg-px");if(!el)return;if(!CH.bars.length){el.innerHTML="";return}const b=CH.bars[CH.bars.length-1];
+  const c=CH.day?.chg,a=CH.day?.abs,cls=c==null?"":c>=0?"u":"d",sg=c>=0?"+":"";
+  el.innerHTML=`<span class="p ${cls}">${fp(b.close)}</span>${c!=null?`<span class="c ${cls}">${a!=null&&isFinite(a)?`<span class="a">${sg}${fp(a)} </span>`:""}(${sg}${(c*100).toFixed(2)}%)</span>`:""}`;
+  document.title=CH.on?`${fp(b.close)} ${sym()} · Crypto Gann`:"Crypto Gann"}
 q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.closest("[data-set]"),d=e.target.closest("[data-del]");
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
 
@@ -350,7 +376,7 @@ document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.close
   w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
 document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
   setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
-function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
+function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
 let pickQ="";
@@ -405,14 +431,14 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
 /* ---------- toolbar ---------- */
 function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
-function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Intervals",body);
+function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Timeframes",body);
   let fresh=null,un="m",nv="";
   const draw=()=>{const all=allTfs();
     body.innerHTML=`<div class="iv-add"><div class="iv-at">Add custom interval</div><div class="iv-f"><input id="cg-ivn" type="number" inputmode="numeric" min="1" max="${UNITS[un][3]}" step="1" placeholder="Number" value="${esc(nv)}" aria-label="Number">
       <select id="cg-ivu" aria-label="Unit">${Object.entries(UNITS).map(([u,U])=>`<option value="${u}"${u===un?" selected":""}>${U[0].toLowerCase()}</option>`).join("")}</select><button class="iv-ab" data-addiv="1">Add</button></div><div class="iv-err" id="cg-iverr"></div></div>
-      <div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe bar.</div>`
+      <div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe wheel.</div>`
     +TGR.map(([g,f])=>{const ts=all.filter(f);return`<div class="st-g">${g}</div>`+ts.map(t=>{const fav=S.fav.includes(t.k);
-    return`<div class="iv-r${t.k===S.tf?" on":""}${t.k===fresh?" new":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}${t.c?" · custom":""}</span></button>${t.c?`<button class="iv-x" data-delk="${t.k}" aria-label="Delete ${ivName(t)}">✕</button>`:""}<button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe bar" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")}).join("");
+    return`<div class="iv-r${t.k===S.tf?" on":""}${t.k===fresh?" new":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}${t.c?" · custom":""}</span></button>${t.c?`<button class="iv-x" data-delk="${t.k}" aria-label="Delete ${ivName(t)}">✕</button>`:""}<button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe wheel" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")}).join("");
     const ni=q("#cg-ivn"),us=q("#cg-ivu");ni.oninput=()=>nv=ni.value;us.onchange=()=>{un=us.value;ni.max=UNITS[un][3]};
     ni.onkeydown=e=>{if(e.key==="Enter")add()};
     if(fresh){const r=body.querySelector(".iv-r.new");if(r)r.scrollIntoView({block:"nearest"})}};
@@ -420,7 +446,7 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Int
     if(!n||n<1||n>U[3]){err.textContent=`Type a whole number from 1 to ${U[3]}.`;return}
     const k=n+u,have=allTfs().find(t=>t.k===k);
     if(have){fresh=k;nv="";draw();q("#cg-iverr").textContent=`${have.l} is already in the list.`;return}
-    S.cust.push(k);save();fresh=k;nv="";draw();q("#cg-iverr").textContent=`${mkTf(k).l} added. Tap its star to put it on the timeframe bar.`};
+    S.cust.push(k);if(!S.fav.includes(k))S.fav.push(k);save();toolbar();fresh=k;nv="";draw();q("#cg-iverr").textContent=`${mkTf(k).l} added to the timeframe wheel. Tap it to use it now.`};
   draw();
   body.onclick=e=>{const a=e.target.closest("[data-go]"),b=e.target.closest("[data-star]"),x=e.target.closest("[data-delk]");
     if(e.target.closest("[data-addiv]"))add();
@@ -433,58 +459,178 @@ function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
 function syncAuto(){if(!CH.chart)return;
   (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
-    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
-// timeframe wheel: swipe up or down (or use the mouse wheel / arrow keys) to step through the starred timeframes, like TradingView's phone app
-const WH={list:[],i:0,off:0,row:16};
-const whMod=n=>{const L=WH.list.length;return L?((n%L)+L)%L:0};
+    if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;
+  document.querySelectorAll('[data-sc="auto"]').forEach(b=>b.classList.toggle("on",!!a));
+  document.querySelectorAll('[data-sc="log"]').forEach(b=>b.classList.toggle("on",!!S.log));
+  document.querySelectorAll('[data-sc="inv"]').forEach(b=>b.classList.toggle("on",!!S.inv))}
+/* ---------- wheels: swipe up or down (or mouse wheel / arrow keys) to step, like TradingView's phone app ----------
+   Two of them sit at the left of the bottom bar: coins of the selected watchlist, and the starred timeframes.
+   Both loop, tick on each step, and show a large rolling list over the chart while you swipe. A plain tap opens the full list. */
+// the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
+const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
+const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,go:k=>setTf(k),open:()=>openIntervals()};
+const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:k=>k,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
+const WH=WT;// older name, kept for tests
+const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
 function buzz(){// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
   try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
-function wheel(shown){const w=q("#cg-wheel");if(!w)return;WH.list=shown.map(t=>t.k);WH.i=Math.max(0,WH.list.indexOf(S.tf));WH.off=0;whDraw();
+function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=Math.max(0,W.list.indexOf(W.cur()));W.off=0;whDraw(W);
   if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
-  // the list loops: past the longest timeframe comes the shortest, and the other way round
-  const step=(d,pop)=>{if(WH.list.length<2)return false;if(pop)whShow(1);WH.i=whMod(WH.i+d);WH.off=0;whDraw();buzz();if(pop)whShow(0);return true};
-  const commit=()=>{const k=WH.list[WH.i];if(k&&k!==S.tf)setTf(k)};
-  w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=WH.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag");whShow(1)});
-  w.addEventListener("pointermove",e=>{if(y0==null||WH.list.length<2)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
-    // finger up = the next (longer) timeframe slides into the middle
-    const d=-Math.round(dy/WH.row),n=whMod(i0+d);if(d!==w._d){w._d=d;buzz()}WH.i=n;WH.off=Math.max(-WH.row,Math.min(WH.row,dy+d*WH.row));whDraw()});
-  const end=e=>{if(y0==null)return;w.classList.remove("drag");
-    if(!moved){const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1)}
-    y0=null;WH.off=0;whDraw();whShow(0);if(moved&&WH.list[WH.i]!==S.tf)buzz(1);commit()};
+  const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)whShow(W,1);W.i=whMod(W,W.i+d);W.off=0;whDraw(W);buzz();if(pop)whShow(W,0);return true};
+  const commit=()=>{const k=W.list[W.i];if(k&&k!==W.cur())W.go(k)};
+  w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
+  w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(!moved&&Math.abs(dy)>4){moved=1;whShow(W,1)}if(!moved)return;
+    // finger up = the next item slides into the middle
+    // W.slow: more finger travel per step, so the list turns slower
+    const P=W.row*(W.slow||1),d=-Math.round(dy/P),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(W.slow||1)));whDraw(W)});
+  const end=e=>{if(y0==null)return;w.classList.remove("drag");y0=null;
+    w._tap=!moved&&e.type==="pointerup";if(!moved)return;// no redraw on a tap: the click needs the same element under the finger
+    W.off=0;whDraw(W);whShow(W,0);if(W.list[W.i]!==W.cur())buzz(1);commit()};
   w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
+  // a plain tap opens the full list; on the click (not on pointerup), so the same tap can't land on the sheet that opens
+  w.addEventListener("click",()=>{if(w._tap){w._tap=false;W.open()}});
   w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
     if(step(e.deltaY>0?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}},{passive:false});
-  w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}})}
-function whDraw(){const w=q("#cg-wheel");if(!w)return;const L=WH.list,lab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
-  w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*WH.row+WH.off}px)">${k?esc(lab(k)):""}</div>`}).join("");
+  w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}
+    else if(e.key==="Enter"||e.key===" "){e.preventDefault();W.open()}})}
+function whDraw(W){W=W||WT;const w=q("#"+W.id);if(!w)return;const L=W.list;
+  w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(W.lab(k)):""}</div>`}).join("");
   // the same list, large, over the middle of the chart while you swipe
-  const o=q("#cg-whov");if(o&&o.classList.contains("on")){const R=42,f=R/WH.row;
-    o.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];const y=d*R+WH.off*f,a=Math.max(0,1-Math.abs(y)/(R*3.2)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
-      return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(lab(k)):""}</div>`}).join("")}}
-function whShow(on){let o=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
+  const o=q("#cg-whov");if(o&&o.classList.contains("on")&&o._w===W){const R=42,f=R/W.row;
+    o.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];const y=d*R+W.off*f,a=Math.max(0,1-Math.abs(y)/(R*3.2)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
+      return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(W.lab(k)):""}</div>`}).join("")}}
+function whShow(W,on){if(typeof W!=="object"){on=W;W=WT}let o=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
   if(!o){o=document.createElement("div");o.id="cg-whov";o.className="cg-whov";o.setAttribute("aria-hidden","true");o.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(o)}
-  clearTimeout(o._t);if(on){o.classList.add("on");whDraw()}else o._t=setTimeout(()=>o.classList.remove("on"),450)}
+  clearTimeout(o._t);if(on){o._w=W;o.classList.toggle("sym",!!W.sym);o.classList.add("on");whDraw(W)}else o._t=setTimeout(()=>o.classList.remove("on"),450)}
+
+/* ---------- coins and watchlists ---------- */
+const wl=()=>S.wls[S.wi]||S.wls[0];
+function setSym(k){if(!k||k===S.sym)return;stopLive();S.sym=k;save();CH.keep=null;CH.fund=null;fundUI();CH.day=null;CH.bars=[];
+  D.sel=null;D.pend=null;D.tool=null;dload();histReset();header();toolbar();drawUI();if(CH.chart)reload()}
+window.chartSym=setSym;
+let ALL=null;// every Binance coin traded against USDT, for the search
+async function allSyms(){if(ALL)return ALL;let err;
+  for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/price`);
+    ALL=j.map(x=>x.symbol).filter(s=>/USDT$/.test(s)&&!/(UP|DOWN|BULL|BEAR)USDT$/.test(s)&&!/^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|EUR|AEUR)USDT$/.test(s));return ALL}catch(e){err=e}}throw err}
+async function tickers(list){if(!list.length)return{};
+  for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(list))}`);
+    const o={};j.forEach(x=>o[x.symbol]={p:+x.lastPrice,c:+x.priceChangePercent/100});return o}catch(e){}}return{}}
+function searchSyms(qy,all){const Q=qy.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(!Q)return[];
+  const byName=Object.entries(NAMES).filter(([,n])=>n.toUpperCase().includes(qy.trim().toUpperCase())).map(([b])=>b+"USDT");
+  const a=all.filter(s=>s.startsWith(Q)),b=all.filter(s=>!s.startsWith(Q)&&s.includes(Q));
+  return[...new Set([...byName.filter(s=>all.includes(s)),...a.sort((x,y)=>x.length-y.length),...b])].slice(0,30)}
+function openWatch(){const body=h2el(`<div class="cg-wl"></div>`);sheet("Watchlists",body);
+  let mode=null,qy="",px={},found=[],delAsk=false;
+  const coin=s=>{const b=s.replace(/USDT$/,"");return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
+  const draw=()=>{const L=wl(),inL=s=>L.s.includes(s);
+    body.innerHTML=`<div class="wl-lists">${S.wls.map((x,i)=>`<button class="wl-ch${i===S.wi?" on":""}" data-wi="${i}">${esc(x.n)}<span>${x.s.length}</span></button>`).join("")}<button class="wl-ch add" data-wact="new">+ New list</button></div>
+      ${mode?`<div class="wl-name"><input class="pk-q" id="cg-wln" type="text" maxlength="30" placeholder="List name" value="${mode==="ren"?esc(L.n):""}" aria-label="List name"><button class="pk-b pri" data-wact="save">${mode==="ren"?"Rename":"Create"}</button><button class="pk-b" data-wact="cancel">Cancel</button></div>`
+        :`<div class="wl-acts"><button class="pk-b" data-wact="ren">Rename</button>${S.wls.length>1?`<button class="pk-b" data-wact="del">${delAsk?"Delete this list?":"Delete list"}</button>`:""}</div>`}
+      <input class="pk-q" id="cg-wlq" type="search" placeholder="Add a coin: search BTC, ETH, Solana…" value="${esc(qy)}" aria-label="Search coins" autocomplete="off">
+      ${qy?`<div class="wl-res">${found.length?found.map(s=>`<button class="pk-i" data-tog="${s}">${coin(s)}<span class="wl-sy"><b>${esc(s)}</b><span>${esc(symName(s))}</span></span><em class="${inL(s)?"":"add"}">${inL(s)?"✓ In list":"+ Add"}</em></button>`).join(""):`<div class="pk-none">${ALL?"No coin matches.":"Loading the coin list…"}</div>`}</div>`:""}
+      <div class="wl-rows">${L.s.length?L.s.map((s,i)=>{const t=px[s];return`<div class="wl-r${s===S.sym?" on":""}"><button class="wl-go" data-go="${s}">${coin(s)}<span class="wl-sy"><b>${esc(s)}</b><span>${esc(symName(s))}</span></span>
+        <span class="wl-p">${t?fp(t.p):""}<i class="${t&&t.c>=0?"u":"d"}">${t?(t.c>=0?"+":"")+(t.c*100).toFixed(2)+"%":""}</i></span></button>
+        <button class="wl-mv" data-up="${i}" aria-label="Move ${esc(s)} up"${i?"":" disabled"}>▲</button><button class="wl-x" data-rm="${s}" aria-label="Remove ${esc(s)}">✕</button></div>`}).join("")
+        :`<div class="pk-none">This list is empty. Search above to add coins.</div>`}</div>
+      <div class="iv-tip">Swipe the coin wheel at the bottom left to step through the selected list.</div>`;
+    const sq=q("#cg-wlq");sq.oninput=()=>{qy=sq.value;find()};
+    const n=q("#cg-wln");if(n){n.onkeydown=e=>{if(e.key==="Enter")act("save")};setTimeout(()=>n.focus(),30)}};
+  const keep=()=>{const a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;draw();if(id){const b=q("#"+id);if(b){b.focus();try{b.setSelectionRange(pos,pos)}catch(e){}}}};
+  const find=async()=>{if(!qy.trim()){found=[];keep();return}try{const all=await allSyms();found=searchSyms(qy,all)}catch(e){found=[]}keep()};
+  const prices=async()=>{const o=await tickers(wl().s);Object.assign(px,o);if(q(".cg-wl")===body)keep()};
+  const act=k=>{const L=wl();
+    if(k==="new"){mode="new"}else if(k==="ren"){mode="ren"}else if(k==="cancel"){mode=null}
+    else if(k==="save"){const v=(q("#cg-wln").value||"").trim().slice(0,30);if(!v)return;if(mode==="new"){S.wls.push({n:v,s:[]});S.wi=S.wls.length-1}else L.n=v;mode=null;save();toolbar()}
+    draw()};
+  body.onclick=e=>{const a=e.target.closest("[data-wact]"),c=e.target.closest("[data-wi]"),g=e.target.closest("[data-go]"),t=e.target.closest("[data-tog]"),r=e.target.closest("[data-rm]"),u=e.target.closest("[data-up]");
+    if(a){const k=a.dataset.wact;if(k==="del"){if(!delAsk){delAsk=true;draw();setTimeout(()=>{if(delAsk){delAsk=false;if(q(".cg-wl")===body)draw()}},3000);return}
+      delAsk=false;const gone=wl().n;S.wls.splice(S.wi,1);S.wi=0;save();toolbar();draw();prices();toast(`${gone} deleted`);return}act(k)}
+    else if(c){S.wi=+c.dataset.wi;mode=null;save();toolbar();draw();prices()}
+    else if(g){closeSheet();setSym(g.dataset.go)}
+    else if(t){const s=t.dataset.tog,L=wl().s,i=L.indexOf(s);if(i>=0)L.splice(i,1);else{L.push(s);toast(`${s} added to ${wl().n}`)}save();toolbar();keep();prices()}
+    else if(r){const L=wl().s,i=L.indexOf(r.dataset.rm);if(i>=0)L.splice(i,1);save();toolbar();draw()}
+    else if(u){const L=wl().s,i=+u.dataset.up;if(i>0){[L[i-1],L[i]]=[L[i],L[i-1]];save();toolbar();draw()}}};
+  draw();prices();allSyms().catch(()=>{})}
+
+/* ---------- Watchlist tab: the selected list with prices; tap a coin to chart it ---------- */
+const WV={on:false,px:{},tm:null};
+const wvCoin=s=>{const b=s.replace(/USDT$/,"");return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
+function wvDraw(){const el=q("#wv");if(!el)return;const W=wl();
+  el.innerHTML=`<div class="wv-h"><h2>Watchlist</h2><button class="chip wv-edit">Edit lists</button></div>
+<div class="wv-tabs">${S.wls.map((w,i)=>`<button class="chip wv-t${i===S.wi?" on":""}" data-i="${i}">${esc(w.n)} <span class="wv-c">${w.s.length}</span></button>`).join("")}<button class="chip wv-new" aria-label="New watchlist">＋ New</button></div>
+<div class="wv-l">${W.s.length?W.s.map(s=>{const t=WV.px[s];return`<button class="stock wv-r${s===S.sym?" cur":""}" data-s="${esc(s)}">${wvCoin(s)}<div class="grow"><div class="sy">${esc(s)}</div><div class="nmx">${esc(symName(s))}</div></div><div class="px">${t?`<span class="wv-p">${fp(t.p)}</span><br><span class="chg ${t.c>=0?"up":"dn"}">${t.c>=0?"+":""}${(t.c*100).toFixed(2)}%</span>`:`<span class="wv-p sub">…</span>`}</div></button>`}).join("")
+  :`<div class="empty">${esc(W.n)} is empty. Add coins below, or tap ☆ on the Chart tab.</div>`}</div>
+<div class="wv-ft"><button class="chip wv-add">＋ Add coins</button>${W.s.length?`<button class="chip wv-ref" aria-label="Refresh prices">↻ Refresh</button>`:""}</div>
+<div class="sub wv-tip">Tap a coin to open its chart. On the Chart tab, swipe the coin name at the bottom left to step through this list.</div>`;
+  const t=el.querySelector(".wv-t.on");if(t)t.scrollIntoView({block:"nearest",inline:"nearest"})}
+async function wvLoad(){const o=await tickers(wl().s);Object.assign(WV.px,o);if(WV.on)wvDraw()}
+function wvOpen(){WV.on=true;wvDraw();wvLoad();clearInterval(WV.tm);WV.tm=setInterval(()=>{if(WV.on&&!document.hidden)wvLoad()},3e4)}
+function wvStop(){WV.on=false;clearInterval(WV.tm);WV.tm=null}
+document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.target))return;
+  const t=e.target.closest(".wv-t");if(t){S.wi=+t.dataset.i;save();toolbar();wvDraw();wvLoad();return}
+  if(e.target.closest(".wv-new")){S.wls.push({n:`Watchlist ${S.wls.length+1}`,s:[]});S.wi=S.wls.length-1;save();toolbar();wvDraw();toast("New list added. Tap Edit lists to rename it.");return}
+  if(e.target.closest(".wv-edit")||e.target.closest(".wv-add")){openWatch();setTimeout(()=>{if(e.target.closest(".wv-add")){const f=q("#cg-wlq");if(f)f.focus()}},60);return}
+  if(e.target.closest(".wv-ref")){wvLoad();return}
+  const r=e.target.closest(".wv-r");if(r){setSym(r.dataset.s);const b=q('nav button[data-v="chart"]');if(b)b.click()}});
+
+/* ---------- undo / redo: indicators, drawings and chart settings ---------- */
+function snapState(){return JSON.stringify({inds:S.inds,draw:CH.draw?CH.draw.list:[],type:S.type,log:!!S.log,inv:!!S.inv},(k,v)=>k[0]==="_"?undefined:v)}
+function rec(){if(HI.mute||!HI.st.length)return;clearTimeout(HI.t);HI.t=setTimeout(recNow,300)}
+function recNow(){clearTimeout(HI.t);HI.t=0;if(HI.mute||!HI.st.length)return;const s=snapState();if(HI.st[HI.i]===s)return;
+  HI.st=HI.st.slice(0,HI.i+1);HI.st.push(s);if(HI.st.length>80)HI.st.shift();HI.i=HI.st.length-1;undoUI()}
+function histReset(){clearTimeout(HI.t);HI.st=[snapState()];HI.i=0;undoUI()}
+function undoUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=HI.i<=0;if(r){r.disabled=HI.i>=HI.st.length-1;r.hidden=r.disabled}}
+function undo(d){if(HI.t)recNow();const j=HI.i+d;if(j<0||j>=HI.st.length)return;HI.i=j;const o=JSON.parse(HI.st[j]);
+  HI.mute=1;try{const v=snapView(),ty=o.type!==S.type;if(CH.chart)clearInds();
+    S.inds=o.inds||[];S.type=o.type;S.log=o.log;S.inv=o.inv;uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;save();
+    D.list=o.draw||[];D.sel=null;D.pend=null;dsave();
+    if(CH.chart&&CH.main){if(ty){mainSeries();drawAll()}buildInds(false);CH.chart.priceScale("right",0).applyOptions(scaleOpts());restoreView(v,true)}
+    toolbar();drawUI();redraw();legend()}finally{HI.mute=0}
+  undoUI();toast(d<0?"Undone":"Redone")}
+
+/* ---------- more: chart type, price column, Cubes, timeframes ---------- */
+function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart",body);
+  const draw=()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide),a=CH.chart&&CH.chart.priceScale("right",0).options().autoScale;
+    body.innerHTML=`<div class="st-g">Chart type</div><div class="mo-row">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
+      <div class="st-g">Price column</div><div class="mo-row"><button class="mo-c${a?" on":""}" data-mo="auto">Auto</button><button class="mo-c${S.log?" on":""}" data-mo="log">Log</button><button class="mo-c${S.inv?" on":""}" data-mo="inv">Invert</button><button class="mo-c" data-mo="reset">Reset chart</button></div>
+      <div class="st-g">Gann</div><div class="mo-row"><button class="mo-c${g?" on":""}" data-mo="gann">◆ Cubes &amp; Squares ${g?"on":"off"}</button>${g?`<button class="mo-c" data-mo="gset">Cubes settings</button>`:""}</div>
+      <div class="st-g">Undo</div><div class="mo-row"><button class="mo-c" data-mo="undo"${HI.i<=0?" disabled":""}>Undo</button><button class="mo-c" data-mo="redo"${HI.i>=HI.st.length-1?" disabled":""}>Redo</button></div>
+      <div class="st-g">Lists</div><div class="mo-row"><button class="mo-c" data-mo="iv">All timeframes and favourites</button><button class="mo-c" data-mo="wl">Watchlists</button></div>`};
+  draw();
+  body.onclick=e=>{const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]");
+    if(t){setType(t.dataset.ty);draw()}
+    else if(m){const k=m.dataset.mo;
+      if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}
+      else if(k==="log"||k==="inv"){S[k]=!S[k];save();toolbar();scaleApply()}
+      else if(k==="reset"){closeSheet();resetView();return}
+      else if(k==="gann"){const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}
+      else if(k==="gset"){const x=S.inds.find(z=>z.id==="gann"&&!z.hide);if(x)openSettings(x.u);return}
+      else if(k==="undo"||k==="redo"){undo(k==="undo"?-1:1)}
+      else if(k==="iv"){openIntervals();return}else if(k==="wl"){openWatch();return}
+      draw()}}}
+// switching Log or Invert refits the price column (a stretched column can't carry over into log)
+function scaleApply(){if(!CH.chart)return;CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});syncAuto();legend()}
+function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
+
 function toolbar(){
-  // the bar shows your starred intervals (and the one in use); the ▾ button lists them all
-  const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
-  q("#cg-tf").innerHTML=shown.map(t=>`<button data-k="${t.k}" class="${t.k===S.tf?"on":""}${S.fav.includes(t.k)?"":" tmp"}">${t.l}</button>`).join("")
-    +`<button class="tf-more" id="cg-tfm" aria-label="All intervals" title="All intervals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
-  q("#cg-tf").querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>setTf(b.dataset.k));
-  q("#cg-tfm").onclick=openIntervals;
-  wheel(shown);
-  {const w=q("#cg-tf"),on=w.querySelector("button.on");if(on&&w.scrollWidth>w.clientWidth){const r=on.offsetLeft+on.offsetWidth+30-w.clientWidth;if(r>w.scrollLeft||on.offsetLeft<w.scrollLeft)w.scrollLeft=Math.max(0,r)}}
-  const ty=q("#cg-type");ty.innerHTML=TYPES.map(([k,n])=>`<option value="${k}" ${k===S.type?"selected":""}>${n}</option>`).join("");
-  ty.onchange=()=>{const v=snapView();S.type=ty.value;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))};
+  // timeframe wheel: your starred timeframes (and the one in use); coin wheel: the selected watchlist (and the coin in use)
+  const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);wheel(WT,shown.map(t=>t.k));
+  const L=wl().s.slice();if(!L.includes(S.sym))L.unshift(S.sym);wheel(WS,L);
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
-  q("#cg-fx").onclick=openPicker;
-  const g=S.inds.find(x=>x.id==="gann"&&!x.hide);q("#cg-gann").classList.toggle("on",!!g);
-  q("#cg-gann").onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")};
-  // switching Log or Invert refits the price column (a stretched column can't carry over into log)
-  const sc=()=>{CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});syncAuto();legend()};
-  q("#cg-log").classList.toggle("on",!!S.log);q("#cg-log").onclick=()=>{S.log=!S.log;save();toolbar();sc()};
-  q("#cg-inv").classList.toggle("on",!!S.inv);q("#cg-inv").onclick=()=>{S.inv=!S.inv;save();toolbar();sc()};
-  q("#cg-auto").onclick=()=>{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()};
-  q("#cg-reset").onclick=resetView;
+  q("#cg-fx").onclick=openPicker;q("#cg-more").onclick=openMore;
+  q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
+  const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
+    gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
+  q("#cg-reset").onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=openWatch;
+  // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
+  const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
+    if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
+    else{S[k]=!S[k];save();toolbar();scaleApply();toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
+  // ☆ adds the coin in use to the selected watchlist (★ when it's in it; tap again to take it out)
+  const st=q("#cg-star");if(st){const L=wl(),inL=L.s.includes(S.sym);st.textContent=inL?"★":"☆";st.classList.toggle("on",inL);
+    st.setAttribute("aria-label",(inL?"Remove from ":"Add to ")+"watchlist "+L.n);st.title=(inL?"In ":"Add to ")+L.n;
+    st.onclick=()=>{const L=wl(),i=L.s.indexOf(S.sym);if(i>=0)L.s.splice(i,1);else L.s.push(S.sym);save();toolbar();toast(i>=0?`Removed from ${L.n}`:`Added to ${L.n}`)}}const wb=q("#cg-wlb");if(wb)wb.onclick=openWatch;symHead();
   syncAuto()}
 
 /* ---------- full screen ---------- */
@@ -512,9 +658,12 @@ const DTOOLS=[
 const DCOL=["#2962ff","#f23645","#089981","#ff9800","#9c27b0","#111111","#ffffff"];
 const FIB=[0,.236,.382,.5,.618,.786,1];
 const D={list:[],tool:null,pend:null,sel:null,hide:false,magnet:false,drag:null};CH.draw=D;
-try{D.list=JSON.parse(localStorage.getItem("cg-draw")||"[]")}catch(e){}
+// drawings are kept per coin: "cg-draw" for BTCUSDT (as before), "cg-draw:SYMBOL" for the others
+const dkey=()=>sym()==="BTCUSDT"?"cg-draw":"cg-draw:"+sym();
+function dload(){D.list=[];try{D.list=JSON.parse(localStorage.getItem(dkey())||"[]")}catch(e){}if(!Array.isArray(D.list))D.list=[]}
+dload();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
-const dsave=()=>{try{localStorage.setItem("cg-draw",JSON.stringify(D.list))}catch(e){}};
+const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}rec()};
 const shift=()=>tf().sec<86400?tzOff():0;
 function tToL(at){// absolute time -> fractional bar index on the current chart
   const b=CH.bars,n=b.length;if(!n)return null;const t=at+shift(),s=tf().sec;
@@ -661,7 +810,7 @@ function create(){
   CH.chart=L.createChart(el,{autoSize:true,
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
     crosshair:{mode:L.CrosshairMode.Normal},
-    rightPriceScale:{scaleMargins:{top:.12,bottom:.2},...scaleOpts()},
+    rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:7},
     handleScroll:{vertTouchDrag:false},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
@@ -676,12 +825,12 @@ function create(){
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
-  toolbar();initDraw()}
+  toolbar();initDraw();histReset()}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
 async function reload(){
-  const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;status("Loading BTC candles…");
+  const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;status(`Loading ${base()} candles…`);
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
-  try{const b=await loadBars();if(g!==CH.gen)return;CH.bars=b;status("");const k=CH.keep;CH.keep=null;drawAll();buildInds(false);
+  try{const b=await loadBars();if(g!==CH.gen)return;CH.bars=b;status("");const k=CH.keep;CH.keep=null;CH.main.applyOptions({priceFormat:pxFmt()});drawAll();buildInds(false);
     const to=k&&!k.end?tToL(k.rt):null,w=k?Math.max(10,k.lr.to-k.lr.from):0;
     if(to!=null&&to>w*.5&&to<CH.bars.length-2)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to});else CH.chart.timeScale().scrollToRealTime();
     const last=CH.bars[CH.bars.length-1].close;
@@ -701,7 +850,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
     const f=b[0].time;CH.bars=CH.bars.filter(x=>x.time<f).concat(b);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
-window.chartView=v=>v==="chart"?open():CH.on&&close();
+window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
 })();

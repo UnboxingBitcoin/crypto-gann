@@ -13,9 +13,9 @@
 <meta name="apple-mobile-web-app-title" content="Crypto Gann">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
-<body>
+<body data-v="coins">
 <div class="wrap">
   <div class="hdr row between">
     <div class="brand"><img id="brand-logo" src="logo.svg" alt=""><div><h1>Crypto Gann</h1><div class="sub" id="hdr-sub">Loading…</div></div></div>
@@ -29,39 +29,45 @@
     <div class="section"><div class="row between"><h2>Bitcoin</h2><span class="sub">USD · live</span></div><div id="coins"><div class="empty">Loading…</div></div></div>
     <div class="section"><h2>Pivot windows ahead</h2><div class="sub" style="margin-bottom:6px">Next Gann time windows for every coin, soonest first.</div><div id="c-wins"><div class="empty">Loading…</div></div></div>
   </section>
+  <section class="view" id="v-watch">
+    <div class="section wv" id="wv"><div class="empty">Loading…</div></div>
+  </section>
   <section class="view" id="v-chart">
     <div class="cg-card" id="cg-card">
       <div class="cg-top">
-        <div class="cg-sym"><b>BTCUSDT</b><span>Bitcoin / TetherUS</span></div>
-        <div class="cg-px" id="cg-px"></div>
+        <button class="cg-tick" id="cg-tick" aria-label="Open watchlists"><span class="cg-logo" id="cg-logo" data-b="BTC">₿</span><span class="cg-tk"><span class="cg-nm" id="cg-nm">Bitcoin / TetherUS</span><span class="cg-px" id="cg-px"></span><span class="cg-fr" id="cg-fr" hidden></span></span></button>
+        <button class="cg-ib cg-star" id="cg-star" aria-label="Add to watchlist">☆</button>
         <span class="cg-live" id="cg-live" title="Live"></span>
-        <button class="cg-ib" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
+        <button class="cg-ib cg-gn" id="cg-gann" aria-label="Gann Cubes and Squares" title="Gann Cubes &amp; Squares">◆</button>
+        <button class="cg-ib" id="cg-reset" aria-label="Reset chart" title="Reset the chart: fit prices, default zoom, latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
         <button class="cg-ib" id="cg-full" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
       <div class="cg-plot">
         <div id="cg-chart"></div>
         <div class="cg-legend" id="cg-legend"></div>
         <div class="cg-dtools" id="cg-dtools"></div>
+        <div class="cg-sc" id="cg-sc" role="group" aria-label="Price column"><button data-sc="auto" title="Fit the price column to the candles">Auto</button><button data-sc="log" title="Log scale">Log</button><button data-sc="inv" title="Invert the price column">Invert</button></div>
+        <div class="cg-ur" id="cg-ur"><button class="cg-urb" id="cg-undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="cg-urb" id="cg-redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div>
         <div class="cg-dsel" id="cg-dsel"></div>
         <div class="cg-hint" id="cg-hint"></div>
         <div class="cg-status" id="cg-status">Loading chart…</div>
         <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
       </div>
-      <div class="cg-tools">
-        <div class="cg-bar cg-bar1">
-          <div class="cg-tf" id="cg-tf"></div>
-          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Swipe up or down to change timeframe" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
-          <div class="cg-right"><button class="cg-tg" id="cg-gann">◆ Cubes</button></div>
+      <div class="cg-tvb" id="cg-tvb">
+        <div class="tvb-pill tvb-l">
+          <button class="tvb-lg cg-logo" id="cg-wlb" data-b="BTC" aria-label="Watchlists" title="Watchlists">₿</button>
+          <div class="cg-wheel cg-symw" id="cg-symw" role="listbox" aria-label="Coin: swipe up or down to change, tap for watchlists" tabindex="0"><div class="wh-in"></div></div>
+          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Timeframe: swipe up or down to change, tap for all timeframes and to add a custom interval" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
         </div>
-        <div class="cg-bar cg-bar2">
-          <select class="cg-type" id="cg-type" aria-label="Chart type"></select>
-          <span class="cg-sep"></span>
-          <button class="cg-tg cg-fx" id="cg-fx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg><span class="lbl">Indicators</span><span class="cg-n" id="cg-n"></span></button>
-          <div class="cg-scale"><button class="cg-tg cg-rs" id="cg-reset" title="Reset the chart: fit prices, default zoom, latest bar" aria-label="Reset chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="lbl">Reset</span></button><button class="cg-tg" id="cg-auto" title="Fit the price column to the chart">Auto</button><button class="cg-tg" id="cg-log">Log</button><button class="cg-tg" id="cg-inv" title="Flip the price column upside down">Invert</button></div>
+        <span class="tvb-gap"></span>
+        <div class="tvb-pill tvb-r">
+          <button class="tvb-b" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/><path d="M3 22c3-1 5 1 8 0"/></svg></button>
+          <button class="tvb-b" id="cg-fx" aria-label="Indicators" title="Indicators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l5-6 4 4 6-7 5 5"/><path d="M2 19l5-5 4 3 6-6 5 4"/></svg><span class="cg-n" id="cg-n"></span></button>
+          <button class="tvb-b" id="cg-more" aria-label="Chart type, price column, Cubes and lists" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
         </div>
       </div>
     </div>
-    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Auto puts it back, and Reset puts the whole chart back. The pencil opens drawing tools: tap a tool, then tap the chart. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
+    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; ↺ at the top puts the whole chart back. At the bottom, swipe the coin or the timeframe up and down to change it, or tap it for the full list (the timeframe list is also where you add a custom interval). Tap the coin badge for your watchlists; ☆ at the top adds the coin to the selected list. Auto, Log and Invert sit at the bottom right of the chart. Under the price is the coin's futures funding rate. The pencil opens drawing tools with undo and redo under them, and ••• holds chart type, Log, Invert, Cubes, undo and redo. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
   </section>
   <section class="view" id="v-crypto">
     <div class="section"><div class="row between"><h2>Blockchains</h2><span class="sub" id="ch-asof"></span></div>
@@ -93,11 +99,12 @@
   <div class="foot">Not investment advice. Levels are mechanical Gann calculations. Chain and lending data: Blockworks. Chart: TradingView Lightweight Charts™.</div>
 </div>
 <nav><div class="in">
-  <button data-v="coins" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM11 6v2m0 8v2"/></svg>Bitcoin</button>
-  <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg>Chart</button>
-  <button data-v="crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M12 12 20 7.4M12 12v9.2M12 12 4 7.4"/></svg>Crypto</button>
-  <button data-v="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Time</button>
-  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
+  <button data-v="coins" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM11 6v2m0 8v2"/></svg><span>Bitcoin</span></button>
+  <button data-v="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Watchlist</span></button>
+  <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg><span>Chart</span></button>
+  <button data-v="crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M12 12 20 7.4M12 12v9.2M12 12 4 7.4"/></svg><span>Crypto</span></button>
+  <button data-v="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Time</span></button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
 </div></nav>
 <div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
 <script>
@@ -257,7 +264,7 @@ function openChain(id){
 $("#sheet-bg").onclick=e=>{if(e.target.id==="sheet-bg")closeSheet()};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
-  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));window.scrollTo(0,0);
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));document.body.dataset.v=b.dataset.v;window.scrollTo(0,0);
   if(window.chartView)chartView(b.dataset.v)});
 const THEMES=[["pista","Pista","#cfe8b0"],["butter","Butter","#ffe8a3"],["sky","Sky","#bfe3ff"],["bubblegum","Bubblegum","#ffc9e0"],["lilac","Lilac","#d9ccff"],["night","Night","#121a0f"],["mono","Mono","linear-gradient(135deg,#ffffff 50%,#000000 50%)"],["noir","Noir","#000000"]];
 function applyTheme(t){
@@ -279,6 +286,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
-<script src="chart.js?v=18"></script>
+<script src="chart.js?v=22"></script>
 </body>
 </html>

@@ -2,16 +2,29 @@
 
 Every UI problem raised so far, the rule that fixes it, and what to check before publishing.
 Check on three sizes each time: phone (390x844 and 411x860), iPad (820x1180 and 1180x820), desktop (1440x900).
-Last updated: 13 Dec 2026 (PR 16).
+Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything carried over from India Gann).
 
 ## Rules
 
 ### Layout and toolbars
-1. **Timeframes and tools sit at the bottom of the chart**, not above it (raised Dec 13). Row 1: favourite timeframes, the wheel, Cubes. Row 2: chart type, Indicators, Reset, Auto, Log, Invert.
-   - Check: nothing wraps or spills past the card edge at 360, 390 and 430 px wide.
-2. **The timeframe strip scrolls sideways on phones and its edges fade**, so a cut-off item reads as "more this way", not as broken.
-3. **Timeframe wheel is centred on phones**, loops (smallest comes after biggest and back), and sits at the left of the bar on desktop.
+1. **The bottom bar is two rounded pills, like TradingView's iPhone app** (raised Dec 13 with two TradingView screenshots; replaces the two rows of PR 5 to PR 16). Left pill: coin badge, coin wheel, timeframe wheel. Right pill: pencil (drawing tools), indicators (with a count badge), ••• (more). There is no horizontal timeframe strip. The wheels show the item in use, with the item above and below faint (as on India Gann), and no highlight behind them; the big rolling list shows over the chart while you swipe. Chart type, Cubes settings, undo, redo and the full lists live in the ••• sheet.
+   - Check: both pills fit on one row with nothing spilling past the card edge at 360, 390 and 430 px wide, and long coin names don't push the timeframe out.
+2. **The ticker sits at the top of the chart like TradingView's:** coin badge, "Bitcoin / TetherUS", then the price and the 24h change in green or red. Tapping it opens the watchlists, and so does the coin badge in the left pill. Under 440 px only the percentage shows, so the line never cuts off. The top row also holds ☆ (add or remove the coin from the selected watchlist), the live dot, ◆ Cubes on/off, ↺ Reset and full screen, because those were asked for as one tap. Under the price: the funding rate of the coin's perpetual future (Binance, Bybit as backup), with time to the next funding; under 380 px only the rate shows.
+3. **Both wheels loop** (last comes before first and back), **swipe up or down to step, and a plain tap opens the full list** (coin wheel: watchlists; timeframe wheel: all timeframes, favourites and adding a custom interval). A custom interval you add goes straight onto the timeframe wheel. The tap opens on the click, not on finger-up, so the same tap can't land on the sheet that opens.
 4. **Every tap target is at least 26 px**, 36 px or more for anything used often.
+4a. **Auto, Log and Invert sit on the chart itself, bottom right** (raised Dec 13: "I need these 3 buttons right on the main page"), and also stay in the ••• sheet. The one in use is blue.
+4b. **On Auto the candles keep space above and below**: about a fifth of the height empty on top, and a gap above the volume bars.
+4c. **The Chart tab has no site header**, so the chart gets the room. The bottom menu is flat, full width, icon over label, with the open tab's icon in a dark tile. A Watchlist tab sits next to Chart: the selected list with price and 24h change, list chips, Edit lists, + Add coins, Refresh; tapping a coin opens its chart.
+4d. **The timeframe wheel moves slower than the finger on phones**: 20% slower on Android, 40% slower on iPhone and iPad (raised Dec 13: too fast). The coin wheel is unchanged.
+4e. **Zoom (pinch and mouse wheel) and dragging the price column are 40% faster** than the chart library's own speed (raised Dec 13: too slow). Done with two small changes in vendor/lightweight-charts.standalone.production.js, driven by `self.__lwcZoom` and `self.__lwcScale` at the top of chart.js. Keep those two changes if the library is ever updated.
+
+### Coins and watchlists
+18. **Several named watchlists of Binance USDT coins.** Create, rename, delete (asks once), add from a search (by symbol or name), remove, move up. The coin wheel steps through the selected list; the coin in use joins the wheel even when it isn't in the list.
+19. **Everything follows the coin in use:** candles, live feed, 24h change, legend, ticker, page title. Prices of small coins get more decimals (0.3472, 0.000012) instead of showing 0.00.
+20. **Drawings are kept per coin**, and undo history starts fresh on each coin.
+
+### Undo and redo
+21. **Undo and redo cover indicators (add, remove, settings), drawings, chart type, Log and Invert.** Timeframe and coin changes are not undo steps. While the drawing tools are open, a round undo button sits under the tool column (redo appears beside it once there is something to redo); undo and redo are also in the ••• sheet. They grey out when there is nothing to undo or redo. The bar for a selected drawing sits above the undo button, never on top of it.
 
 ### Chart view
 5. **The view stays put when changing timeframe or toggling Cubes** (raised Dec 13). Reset brings back the default zoom, fitted prices and the latest bar.
@@ -31,17 +44,24 @@ Last updated: 13 Dec 2026 (PR 16).
 15. **A sheet closes from a tap outside only when the finger also went down outside it.** A sheet that moves under the finger (keyboard opening, layout change) must never close itself.
 
 ### Feedback while swiping
-16. **The wheel shows a big rolling timeframe list over the chart while you swipe**, which follows your finger and fades out when you let go. Size (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px.
+16. **Both wheels show a big rolling list over the chart while you swipe**, which follows your finger and fades out when you let go. Timeframes (raised Dec 13, 20% smaller than first built): selected row 32 px, other rows 24 px, row spacing 42 px, highlight band 120x45 px. Coins: selected 27 px, others 20 px, band 220 px wide.
 17. **Haptic tick on each wheel step.** Android: vibration. iPhone: works on iOS 18 or later in Safari, mainly when the finger lands or lifts, because iPhone only allows it on a real tap. iPad: no web haptics at all, because iPads have no vibration motor.
 
 ## Check before every publish
-- [ ] Phone, iPad portrait, iPad landscape and desktop screenshots of: chart, indicator list, indicator list with keyboard, indicator settings, intervals, drawing tools, full screen.
+- [ ] Phone, iPad portrait, iPad landscape and desktop screenshots of: chart, indicator list, indicator list with keyboard, indicator settings, intervals, watchlists, watchlist search, the ••• sheet, drawing tools, full screen.
 - [ ] No sideways scrolling of the page or inside any sheet.
 - [ ] No button or field off the screen edge.
 - [ ] Every text field stays above the keyboard, also when the browser does not report the keyboard.
 - [ ] Tapping a field in a sheet never closes the sheet.
 - [ ] RSI reads 0 to 100 in Normal and Log mode and in full screen.
 - [ ] Timeframe change and Cubes toggle keep the view.
-- [ ] Wheel: swipe up and down, tap top and bottom, loop at both ends, rolling list shows and fades.
+- [ ] Both wheels: swipe up and down, loop at both ends, rolling list shows and fades, a tap opens the list.
+- [ ] Switch coin: candles, ticker, legend and drawings all change; a small coin shows real decimals.
+- [ ] Undo and redo: add an indicator, draw a line, undo both, redo both, with a drawing selected too.
+- [ ] Add a custom interval from the timeframe wheel: it shows on the wheel.
+- [ ] Auto, Log and Invert on the chart switch and light up; ☆ adds and removes the coin.
+- [ ] Funding rate shows for BTC, ETH and a small coin, and fits at 360 px.
+- [ ] Watchlist tab: prices load, tapping a coin opens its chart; the header is hidden on Chart only.
+- [ ] Pinch, mouse wheel and price-column drag feel faster than the library's default.
 - [ ] No errors in the browser console.
 - [ ] chart.js?v and style.css?v bumped in index.html, so phones load the new files (the site can be cached for up to 10 minutes after publishing).
