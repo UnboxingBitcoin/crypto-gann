@@ -175,8 +175,10 @@ function fmtFor(m){// series price format for a lower panel, by the size of its 
 function compute(inst,B){const d=DEF(inst.id);inst._r=null;if(!d||!d.calc)return;try{inst._r=d.calc(B,instP(inst))}catch(e){console.warn("indicator",inst.id,e)}}
 function plotData(pl,from=0){const o=[];for(let i=from;i<pl.d.length;i++){const v=pl.d[i],t=tAt(i);
   if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||"#26a69a"});else o.push({time:t,value:v})}return o}
-function clearInds(){
-  for(const inst of S.inds){(inst._s||[]).forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});inst._s=null;inst._pane=null}
+function clearInds(){// removes every indicator line that is on the chart, also those of indicators already taken out of the list
+  // (a removed EMA or other line on the main chart used to stay there, because only listed indicators were cleared)
+  const all=new Set([...(CH.indS||[]),...S.inds.flatMap(x=>x._s||[])]);all.forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});CH.indS=[];
+  for(const inst of S.inds){inst._s=null;inst._pane=null}
   if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
@@ -200,6 +202,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
     if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!inst.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
+  CH.indS=S.inds.flatMap(x=>x._s||[]);
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneScales()}
 function paneScales(){// a lower panel's price column stays where the user stretched it (saved per indicator); double-tap or Reset fits it again
@@ -666,8 +669,8 @@ const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()
 const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
-// a soft tick sound on each wheel step, at 20% volume (Web Audio; browsers only allow it after a first tap on the page)
-const SND={ctx:null,buf:null,vol:.2};
+// a soft tick sound on each wheel step, at 5% volume (Dec 13: 20% was too loud, made a quarter of it) (Web Audio; browsers only allow it after a first tap on the page)
+const SND={ctx:null,buf:null,vol:.05};
 function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.02),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2600*t)*.75+(Math.random()*2-1)*.25)*Math.exp(-t*300)}SND.buf=b}
   if(SND.ctx.state!=="running")SND.ctx.resume().catch(()=>{})}catch(e){}}
@@ -1078,6 +1081,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
+window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
 window.__cgRange=(p=0)=>{try{const r=CH.chart.priceScale("right",p).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
