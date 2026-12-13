@@ -335,3 +335,7 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 .cg-scale .cg-rs{min-width:30px;min-height:30px;justify-content:center}
 .cg-legend .lg-b{width:28px;height:26px}
 @media (max-width:370px){.cg-scale .cg-rs{min-width:26px}.cg-type{max-width:100px}}
+/* while typing in a sheet on a touch screen: the sheet sits in the top half, which the keyboard never covers */
+.cg-sheet.kb{align-items:flex-start;padding-top:env(safe-area-inset-top)}
+.cg-sheet.kb .cg-sh{max-height:min(50svh,calc(var(--vvh,100svh) - 10px));border-radius:0 0 16px 16px}
+@media (min-width:700px){.cg-sheet.kb .cg-sh{margin-top:16px;border-radius:14px}}
