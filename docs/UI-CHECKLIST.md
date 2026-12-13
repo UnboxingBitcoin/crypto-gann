@@ -78,7 +78,7 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - [ ] Pinch, mouse wheel and price-column drag feel faster than the library's default.
 - [ ] Full screen on an iPhone: the pills sit just above the home bar with no empty strip; the list button opens the watchlists.
 - [ ] The site opens on the chart in full screen; leaving full screen shows the menu; a link ending in #site opens the old start page.
-- [ ] Android app (user agent has CryptoGannApp), full screen: 46 px under the pills so the wheels swipe above the system's swipe-up strip (raised Dec 14).
+- [ ] Full screen on touch devices (Android app and the mobile webpage): 46 px under the pills, or the home-bar area plus 14 px if bigger, so the wheels swipe above the system's swipe-up strip (raised Dec 14). Desktop keeps 18 px.
 - [ ] No bar above the chart: legend line shows the funding (tap opens the list); ◆ and full screen work from beside Auto, Log, Invert; nothing overlaps at 360, 390, 820 px and on desktop.
 - [ ] Two timeframe wheels (Dec 13 night): the first runs up to 1M, the second 3D and longer, so 3D, 1W and 1M are on both; the one you turned last is in use and the other is dimmed; swiping either switches the chart.
 - [ ] Full screen: no gap between the left and right pills, the timeframe wheels are wider and their labels bigger; BTCUSDT isn't cut at 320, 360 and 390 px.

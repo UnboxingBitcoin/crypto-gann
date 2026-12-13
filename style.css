@@ -578,3 +578,5 @@ body[data-v=chart] .cg-card.full #cg-chart{height:100%}
 .cg-sc #cg-gann{order:0;margin:0}
 /* Android app, full screen: the system's swipe-up strip covers the bottom of the page (raised Dec 14), so the pills sit higher */
 html.cg-app .cg-card.full .cg-tvb{padding-bottom:max(46px,calc(env(safe-area-inset-bottom) + 14px))}
+/* the mobile webpage too (raised Dec 14: "Do it for webpage too, on mobile"): phones and tablets (touch), full screen */
+@media (pointer:coarse){.cg-card.full .cg-tvb{padding-bottom:max(46px,calc(env(safe-area-inset-bottom) + 14px))}}
