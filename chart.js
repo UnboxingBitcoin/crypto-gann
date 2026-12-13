@@ -3,7 +3,7 @@
    time the tab opens, with indicators.js (the indicator maths). Prices: Binance
    BTCUSDT spot candles (no key), Coinbase BTC-USD as backup. */
 (()=>{
-const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=2";
+const LIB="vendor/lightweight-charts.standalone.production.js",INDJS="indicators.js?v=3";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB="https://api.exchange.coinbase.com/products/BTC-USD/candles";
@@ -33,11 +33,26 @@ if(!Array.isArray(S.inds)){// first visit, or settings from the first version of
   S.inds=a;delete S.ind}
 const save=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}};
 
-const CH={chart:null,main:null,bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
+const CH={chart:null,main:null,lock:[],bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
 window.CH=CH;
 const q=s=>document.querySelector(s);
-const tf=()=>TFS.find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d");
 if(!Array.isArray(S.fav))S.fav=FAV0.slice();
+if(!Array.isArray(S.cust))S.cust=[];
+S.inds.forEach(i=>{if(i.id==="gann"&&i.c&&i.c[1]==="#00897b")i.c[1]=null});// secondary cube is light cyan now
+/* custom intervals: a number and a unit (m, h, d, w, M). Each is fetched as the largest Binance interval that fits into it evenly, then grouped. */
+const UNITS={m:["Minutes","minute",6e4,999],h:["Hours","hour",36e5,999],d:["Days","day",864e5,365],w:["Weeks","week",6048e5,52],M:["Months","month",0,24]};
+const BNI=[["1m",6e4],["3m",18e4],["5m",3e5],["15m",9e5],["30m",18e5],["1h",36e5],["2h",72e5],["4h",144e5],["6h",216e5],["8h",288e5],["12h",432e5],["1d",864e5]];
+const CBG=[60,300,900,3600,21600,86400];
+function mkTf(k){const m=/^(\d{1,3})([mhdwM])$/.exec(k||"");if(!m)return null;const n=+m[1],u=m[2],U=UNITS[u];if(!n||n>U[3])return null;
+  const lab=n+(u==="m"?"m":u.toUpperCase());
+  if(u==="w")return{k,l:lab,sec:604800*n,b:"1w",n:n>1?n:undefined,cb:86400,g:{wk:n},c:1};
+  if(u==="M")return{k,l:lab,sec:2592000*n,b:"1M",n:n>1?n:undefined,cb:86400,g:{mo:n},c:1};
+  const T=n*U[2],[b,bm]=BNI.filter(([,x])=>T%x===0).pop(),c=CBG.filter(x=>T/1000%x===0).pop();
+  return{k,l:lab,sec:T/1000,b,n:T/bm>1?T/bm:undefined,cb:c,g:{ms:T},c:1}}
+const unitOf=t=>t.k.replace(/\d+/,"");
+function allTfs(){const a=TFS.slice();S.cust.forEach(k=>{if(!a.some(t=>t.k===k)){const t=mkTf(k);if(t)a.push(t)}});
+  const o="mhdwM";return a.sort((x,y)=>o.indexOf(unitOf(x))-o.indexOf(unitOf(y))||x.sec-y.sec)}
+const tf=()=>allTfs().find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d");
 const tzOff=()=>-new Date().getTimezoneOffset()*60;
 // Intraday bars are shown in local time (like TradingView); daily and longer stay on UTC dates.
 const toT=(ms,t)=>Math.floor(ms/1000)+(t.sec<86400?tzOff():0);
@@ -69,7 +84,9 @@ function built(t){// Binance has no such interval: build it from smaller bars (t
   const b=aggregate(CH.raw,t);return CH.done||b.length<3?b:b.slice(1)}
 async function loadBars(){
   const t=tf();CH.raw=null;
-  try{const b=await bnKlines(t,"limit=1000");CH.src="Binance";if(t.n){CH.raw=b;return built(t)}return b}
+  try{const b=await bnKlines(t,"limit=1000");CH.src="Binance";if(t.n){CH.raw=b;let p=0;const g=CH.gen;
+      while(t.n>3&&built(t).length<150&&p++<6&&CH.raw.length){const o=await bnKlines(t,"limit=1000&endTime="+(CH.raw[0].ot-1));if(g!==CH.gen)return[];if(!o.length){CH.done=true;break}CH.raw=o.concat(CH.raw)}
+      return built(t)}return b}
   catch(e){const b=await cbKlines(t);CH.src="Coinbase";return b}}
 async function loadOlder(){
   if(CH.loading||CH.done||CH.src!=="Binance"||!CH.bars.length||CH.bars.length>=MAX_BARS)return;
@@ -117,7 +134,7 @@ let uid=Math.max(0,...S.inds.map(x=>x.u||0))+1;
 function instP(inst){const d=DEF(inst.id),p={};(d?.params||[]).forEach(x=>p[x.k]=inst.p&&inst.p[x.k]!=null?inst.p[x.k]:x.v);return p}
 function instC(inst,i){const d=DEF(inst.id);return(inst.c&&inst.c[i])||(d?.colors||[])[i]||BLUE}
 function instName(inst,full){const d=DEF(inst.id);if(!d)return inst.id;if(full)return d.name;
-  const p=instP(inst),v=(d.params||[]).filter(x=>!x.b&&!x.opts).map(x=>p[x.k]);
+  const p=instP(inst),v=(d.params||[]).filter(x=>!x.b&&!x.opts&&!x.h).map(x=>p[x.k]);
   if(p.src&&p.src!=="close")v.push(p.src);return(d.short||d.name)+(v.length?" "+v.join(" "):"")}
 function bArr(){const b=CH.bars;return{o:b.map(x=>x.open),h:b.map(x=>x.high),l:b.map(x=>x.low),c:b.map(x=>x.close),v:b.map(x=>x.volume),ot:b.map(x=>x.ot),t:b.map(x=>x.time),sec:tf().sec}}
 const tAt=i=>{const b=CH.bars;return i<b.length?b[i].time:b[b.length-1].time+(i-b.length+1)*tf().sec};
@@ -133,7 +150,7 @@ function clearInds(){
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
   if(!CH.chart||!CH.main||!window.IND)return;const v=keep?snapView():null;const L=LightweightCharts,c=colors();
-  clearInds();let pane=0;const B=CH.bars.length?bArr():null;
+  clearInds();CH.lock=[];let pane=0;const B=CH.bars.length?bArr():null;
   for(const inst of S.inds){const d=DEF(inst.id);if(!d||inst.hide)continue;
     if(d.id==="vol"){const s=CH.chart.addSeries(L.HistogramSeries,{priceScaleId:"vol",priceFormat:{type:"custom",minMove:.01,formatter:fv},lastValueVisible:false,priceLineVisible:false},0);
       CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.82,bottom:0}});inst._s=[s];inst._pane=0;continue}
@@ -148,16 +165,21 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       else if(pl.t==="dots")s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:1.6,lastValueVisible:false},pi);
       else s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineWidth:pl.w||(pi?1.5:1.5),lineStyle:pl.ls||0},pi);
       ser.push(s)});
-    if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:false}));
+    if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
+    if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,scaleMargins:d.range?{top:.1,bottom:.06}:{top:.25,bottom:.08}});
+    if(pi&&d.range)CH.lock.push(pi);
     inst._s=ser}
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false)}
+function fitPanes(){// main chart on top, each lower panel the same height
+  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const each=innerWidth<700?135:150,H=el.clientHeight;
+  const h=Math.max(70,Math.min(each,Math.floor(H*.55/(ps.length-1)))),h0=Math.max(120,H-(ps.length-1)*(h+1));
+  if(Math.abs(ps[0].getHeight()-h0)<2&&ps.slice(1).every(p=>Math.abs(p.getHeight()-h)<2))return;
+  if(ps[0].setStretchFactor){ps[0].setStretchFactor(h0);for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(h)}else{ps[0].setHeight(h0);for(let i=1;i<ps.length;i++)ps[i].setHeight(h)}}
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
-  const each=innerWidth<700?112:120;el.style.setProperty("--cgx",full?"0px":Math.min(n,3)*each+"px");
-  requestAnimationFrame(()=>{if(!CH.chart)return;const ps=CH.chart.panes(),H=el.clientHeight;if(ps.length<2){cb&&cb();return legend()}
-    const h=Math.max(70,Math.min(each,Math.floor(H*.55/(ps.length-1))));
-    for(let i=1;i<ps.length;i++)ps[i].setHeight(h);cb&&cb();
-    requestAnimationFrame(()=>legend())})}
+  const each=innerWidth<700?135:150,H0=el.clientHeight;el.style.setProperty("--cgx",full?"0px":Math.min(n,3)*each+"px");CH.fitAt=Date.now();
+  requestAnimationFrame(()=>{if(!CH.chart)return;fitPanes();cb&&cb();requestAnimationFrame(()=>{fitPanes();legend()})})}
 function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=bArr();
   for(const inst of S.inds){if(!inst._s)continue;
     if(inst.id==="vol"){inst._s[0].setData(volData(CH.bars));continue}
@@ -193,8 +215,15 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   r["Primary cube −1"]=cb(e);r["Primary cube +1"]=cb(e+1);
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
-const gOp=p=>Math.max(.05,Math.min(1,(+p.op||25)/100));
+const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||25)/100))};// primary 40%, secondary 30%, tertiary 20% by default
 function hexA(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+class BandPrim{// shaded zone between two levels of an oscillator (RSI 30 to 70 and the like)
+  constructor(b,col){this.b=b;this.col=col;const self=this;this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
+  attached(x){this.series=x.series}detached(){this.series=null}
+  paneViews(){return[this.pv]}
+  draw(t){const s=this.series;if(!s)return;const a=s.priceToCoordinate(this.b[0]),b=s.priceToCoordinate(this.b[1]);if(a==null||b==null)return;
+    t.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr})=>{const y0=Math.round(Math.min(a,b)*vr),y1=Math.round(Math.max(a,b)*vr);
+      x.fillStyle=hexA(this.col,colors().dark?.13:.09);x.fillRect(0,y0,m.width,y1-y0)})}}
 class GannPrim{
   constructor(){this.lv=[];const self=this;
     this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})};}
@@ -204,16 +233,18 @@ class GannPrim{
     if(a==null||b==null)return[null,null];return[Math.max(1e-9,Math.min(a,b)),Math.max(a,b)]}
   updateAllViews(){if(!this.inst)return;const[lo,hi]=this.range();this.lv=gannLevels(this.inst,lo,hi);
     const p=instP(this.inst),s=this.series,show=p.lab&&!p.whole;
-    const op=gOp(p),ink=colors().ink;this.av=show?this.lv.map(l=>{const col=instC(this.inst,l.ci);return{coordinate:()=>s.priceToCoordinate(l.p)??-100,text:()=>fp(l.p),textColor:()=>ink,backColor:()=>hexA(col,op),visible:()=>true,tickVisible:()=>false}}):[]}
+    const ink=colors().ink;this.av=show?this.lv.map(l=>{const col=instC(this.inst,l.ci),op=gOp(p,l.ci);return{coordinate:()=>s.priceToCoordinate(l.p)??-100,text:()=>fp(l.p),textColor:()=>ink,backColor:()=>hexA(col,op),visible:()=>true,tickVisible:()=>false}}):[]}
   paneViews(){return[this.pv]}
   priceAxisViews(){return this.av||[]}
-  draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst),op=gOp(p);
-    target.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{
-      x.font="600 10px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";x.textBaseline="bottom";
-      for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null||y<-2||y>m.height+2)continue;const col=instC(inst,l.ci),st=GSTY[l.ci];
-        x.strokeStyle=col;x.lineWidth=st.w;x.setLineDash(st.d);x.globalAlpha=op;x.beginPath();const Y=Math.round(y)+(st.w%2?.5:0);x.moveTo(0,Y);x.lineTo(m.width,Y);x.stroke();
-        if(p.lab){x.setLineDash([]);x.globalAlpha=Math.min(1,op*1.6);x.fillStyle=col;x.fillText(l.lab,7,Y-2)}}
-      x.setLineDash([]);x.globalAlpha=1})}
+  draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst);
+    // thin solid lines for every level: one screen pixel, drawn on the device pixel grid so they stay crisp
+    target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
+      const w=Math.max(1,Math.round(vr));x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";x.setLineDash([]);
+      for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
+        const col=instC(inst,l.ci),op=gOp(p,l.ci);
+        x.globalAlpha=op;x.fillStyle=col;x.fillRect(0,Y-Math.floor(w/2),m.width,w);
+        if(p.lab){x.globalAlpha=Math.min(1,op*1.8);x.fillText(l.lab,Math.round(7*hr),Y-Math.round(2*vr))}}
+      x.globalAlpha=1})}
 }
 
 function drawAll(){if(!CH.chart)return;
@@ -350,23 +381,40 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
 /* ---------- toolbar ---------- */
-function setTf(k){if(S.tf===k||!TFS.some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;save();toolbar();reload()}
-const TGR=[["Minutes",t=>t.sec<3600],["Hours",t=>t.sec>=3600&&t.sec<86400],["Days",t=>t.sec>=86400&&t.sec<604800],["Weeks",t=>t.sec>=604800&&t.sec<2592000],["Months",t=>t.sec>=2592000]];
+function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;save();toolbar();reload()}
+const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Intervals",body);
-  const draw=()=>{body.innerHTML=`<div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe bar.</div>`+TGR.map(([g,f])=>`<div class="st-g">${g}</div>`+TFS.filter(f).map(t=>{const fav=S.fav.includes(t.k);
-    return`<div class="iv-r${t.k===S.tf?" on":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}</span></button><button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe bar" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")).join("")};
+  let fresh=null,un="m",nv="";
+  const draw=()=>{const all=allTfs();
+    body.innerHTML=`<div class="iv-add"><div class="iv-at">Add custom interval</div><div class="iv-f"><input id="cg-ivn" type="number" inputmode="numeric" min="1" max="${UNITS[un][3]}" step="1" placeholder="Number" value="${esc(nv)}" aria-label="Number">
+      <select id="cg-ivu" aria-label="Unit">${Object.entries(UNITS).map(([u,U])=>`<option value="${u}"${u===un?" selected":""}>${U[0].toLowerCase()}</option>`).join("")}</select><button class="iv-ab" data-addiv="1">Add</button></div><div class="iv-err" id="cg-iverr"></div></div>
+      <div class="iv-tip">Tap an interval to use it. Tap the star to keep it on the timeframe bar.</div>`
+    +TGR.map(([g,f])=>{const ts=all.filter(f);return`<div class="st-g">${g}</div>`+ts.map(t=>{const fav=S.fav.includes(t.k);
+    return`<div class="iv-r${t.k===S.tf?" on":""}${t.k===fresh?" new":""}"><button class="iv-n" data-go="${t.k}">${t.l}<span>${ivName(t)}${t.c?" · custom":""}</span></button>${t.c?`<button class="iv-x" data-delk="${t.k}" aria-label="Delete ${ivName(t)}">✕</button>`:""}<button class="iv-s${fav?" on":""}" data-star="${t.k}" aria-label="${fav?"Remove from":"Add to"} the timeframe bar" aria-pressed="${fav}">${fav?"★":"☆"}</button></div>`}).join("")}).join("");
+    const ni=q("#cg-ivn"),us=q("#cg-ivu");ni.oninput=()=>nv=ni.value;us.onchange=()=>{un=us.value;ni.max=UNITS[un][3]};
+    ni.onkeydown=e=>{if(e.key==="Enter")add()};
+    if(fresh){const r=body.querySelector(".iv-r.new");if(r)r.scrollIntoView({block:"nearest"})}};
+  const add=()=>{const n=Math.floor(+q("#cg-ivn").value),u=q("#cg-ivu").value,U=UNITS[u],err=q("#cg-iverr");
+    if(!n||n<1||n>U[3]){err.textContent=`Type a whole number from 1 to ${U[3]}.`;return}
+    const k=n+u,have=allTfs().find(t=>t.k===k);
+    if(have){fresh=k;nv="";draw();q("#cg-iverr").textContent=`${have.l} is already in the list.`;return}
+    S.cust.push(k);save();fresh=k;nv="";draw();q("#cg-iverr").textContent=`${mkTf(k).l} added. Tap its star to put it on the timeframe bar.`};
   draw();
-  body.onclick=e=>{const a=e.target.closest("[data-go]"),b=e.target.closest("[data-star]");
-    if(a){closeSheet();setTf(a.dataset.go)}
+  body.onclick=e=>{const a=e.target.closest("[data-go]"),b=e.target.closest("[data-star]"),x=e.target.closest("[data-delk]");
+    if(e.target.closest("[data-addiv]"))add();
+    else if(x){const k=x.dataset.delk;S.cust=S.cust.filter(c=>c!==k);const i=S.fav.indexOf(k);if(i>=0)S.fav.splice(i,1);if(!S.fav.length)S.fav=FAV0.slice();
+      save();if(S.tf===k){S.tf="1d";CH.keep=null;toolbar();reload()}else toolbar();draw()}
+    else if(a){closeSheet();setTf(a.dataset.go)}
     else if(b){const k=b.dataset.star,i=S.fav.indexOf(k);if(i>=0){if(S.fav.length>1)S.fav.splice(i,1)}else S.fav.push(k);save();toolbar();draw()}}}
 function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
   const w={m:"minute",h:"hour",d:"day",w:"week",M:"month"}[u]||"";return`${n} ${w}${n>1?"s":""}`}
 function syncAuto(){if(!CH.chart)return;
+  (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
     if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
 function toolbar(){
   // the bar shows your starred intervals (and the one in use); the ▾ button lists them all
-  const shown=TFS.filter(t=>S.fav.includes(t.k)||t.k===S.tf);
+  const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
   q("#cg-tf").innerHTML=shown.map(t=>`<button data-k="${t.k}" class="${t.k===S.tf?"on":""}${S.fav.includes(t.k)?"":" tmp"}">${t.l}</button>`).join("")
     +`<button class="tf-more" id="cg-tfm" aria-label="All intervals" title="All intervals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
   q("#cg-tf").querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>setTf(b.dataset.k));
@@ -572,7 +620,7 @@ function create(){
   // after a drag on the price column (or a panel divider) the Auto button and panel legends follow
   const after=()=>setTimeout(()=>{syncAuto();legend()},60);
   ["pointerup","touchend","wheel","dblclick"].forEach(ev=>el.addEventListener(ev,after,{passive:true}));
-  new ResizeObserver(()=>requestAnimationFrame(()=>legend())).observe(el);
+  new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
   q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
   toolbar();initDraw()}
