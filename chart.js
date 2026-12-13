@@ -598,7 +598,7 @@ function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScal
 function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
   CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
-  ts.applyOptions({barSpacing:7,rightOffset:24});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
+  ts.applyOptions({barSpacing:7,rightOffset:14});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
 /* ---------- lifecycle ---------- */
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
 function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolve();
@@ -609,7 +609,7 @@ function create(){
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.12,bottom:.2},...scaleOpts()},
-    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:24,barSpacing:7},
+    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:7},
     handleScroll:{vertTouchDrag:false},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   mainSeries();chartTheme();
