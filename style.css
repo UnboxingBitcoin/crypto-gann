@@ -302,3 +302,12 @@ body.cg-sheet-on{overflow:hidden}
 .ma-r input[type=number]{width:72px}
 .ma-r span{flex:0 0 auto;min-width:0}
 .ma-r input[type=number]{flex:1}
+
+/* timeframe wheel */
+.cg-wheel{position:relative;flex:none;width:44px;height:40px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;border-radius:8px;background:var(--tv-bg);outline:none}
+.cg-wheel:focus-visible{box-shadow:0 0 0 2px var(--tv)}
+.cg-wheel .wh-in{position:absolute;inset:0;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.cg-wheel .wh-r{position:absolute;left:0;right:0;top:50%;margin-top:-8px;height:16px;line-height:16px;text-align:center;font-size:10.5px;font-weight:600;color:var(--muted);transition:transform .15s ease}
+.cg-wheel .wh-r.on{font-size:13px;color:var(--tv);font-weight:700}
+.cg-wheel.drag .wh-r{transition:none}
+@media (min-width:900px){.cg-wheel{order:0;height:34px}}
