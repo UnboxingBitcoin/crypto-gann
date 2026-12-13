@@ -418,6 +418,25 @@ function syncAuto(){if(!CH.chart)return;
   (CH.lock||[]).forEach(i=>{try{const ps=CH.chart.priceScale("right",i);if(!ps.options().autoScale)ps.applyOptions({autoScale:true})}catch(e){}});
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
     if(p==null||!isFinite(p))CH.chart.priceScale("right",0).applyOptions({autoScale:true})}const a=CH.chart.priceScale("right",0).options().autoScale;q("#cg-auto").classList.toggle("on",!!a)}
+// timeframe wheel: swipe up or down (or use the mouse wheel / arrow keys) to step through the starred timeframes, like TradingView's phone app
+const WH={list:[],i:0,off:0,row:16};
+function wheel(shown){const w=q("#cg-wheel");if(!w)return;WH.list=shown.map(t=>t.k);WH.i=Math.max(0,WH.list.indexOf(S.tf));WH.off=0;whDraw();
+  if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
+  const step=d=>{const n=Math.min(WH.list.length-1,Math.max(0,WH.i+d));if(n===WH.i)return false;WH.i=n;WH.off=0;whDraw();return true};
+  const commit=()=>{const k=WH.list[WH.i];if(k&&k!==S.tf)setTf(k)};
+  w.addEventListener("pointerdown",e=>{y0=e.clientY;i0=WH.i;moved=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
+  w.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0;if(Math.abs(dy)>3)moved=1;
+    // finger up = the next (longer) timeframe slides into the middle
+    let n=i0-Math.round(dy/WH.row);n=Math.min(WH.list.length-1,Math.max(0,n));WH.i=n;WH.off=Math.max(-WH.row,Math.min(WH.row,dy+(n-i0)*WH.row));whDraw()});
+  const end=e=>{if(y0==null)return;w.classList.remove("drag");
+    if(!moved){const r=w.getBoundingClientRect(),y=e.clientY-r.top;if(y<r.height/3)step(-1);else if(y>r.height*2/3)step(1)}
+    y0=null;WH.off=0;whDraw();commit()};
+  w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
+  w.addEventListener("wheel",e=>{e.preventDefault();if(Math.abs(e.deltaY)<2)return;const now=Date.now();if(now-(w._wt||0)<120)return;w._wt=now;
+    if(step(e.deltaY>0?1:-1)){clearTimeout(t);t=setTimeout(commit,260)}},{passive:false});
+  w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1)){clearTimeout(t);t=setTimeout(commit,260)}}})}
+function whDraw(){const w=q("#cg-wheel");if(!w)return;const L=WH.list,i=WH.i,lab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
+  w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L[i+d];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*WH.row+WH.off}px)">${k?esc(lab(k)):""}</div>`}).join("")}
 function toolbar(){
   // the bar shows your starred intervals (and the one in use); the ▾ button lists them all
   const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);
@@ -425,6 +444,7 @@ function toolbar(){
     +`<button class="tf-more" id="cg-tfm" aria-label="All intervals" title="All intervals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
   q("#cg-tf").querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>setTf(b.dataset.k));
   q("#cg-tfm").onclick=openIntervals;
+  wheel(shown);
   {const w=q("#cg-tf"),on=w.querySelector("button.on");if(on&&w.scrollWidth>w.clientWidth){const r=on.offsetLeft+on.offsetWidth+30-w.clientWidth;if(r>w.scrollLeft||on.offsetLeft<w.scrollLeft)w.scrollLeft=Math.max(0,r)}}
   const ty=q("#cg-type");ty.innerHTML=TYPES.map(([k,n])=>`<option value="${k}" ${k===S.type?"selected":""}>${n}</option>`).join("");
   ty.onchange=()=>{const v=snapView();S.type=ty.value;save();mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))};
