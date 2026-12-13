@@ -311,3 +311,9 @@ body.cg-sheet-on{overflow:hidden}
 .cg-wheel .wh-r.on{font-size:13px;color:var(--tv);font-weight:700}
 .cg-wheel.drag .wh-r{transition:none}
 @media (min-width:900px){.cg-wheel{order:0;height:34px}}
+
+/* wheel in the middle of the timeframe row on phones; loop + haptics */
+.cg-wheel .wh-hap{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:0;top:0}
+.cg-right{display:flex;justify-content:flex-end;flex:none}
+@media (max-width:899px){.cg-bar1 .cg-tf{flex:1 1 0}.cg-bar1 .cg-right{flex:1 1 0;min-width:0}.cg-bar1 #cg-gann{margin-left:auto}.cg-bar1 .cg-wheel{margin:0 4px}}
+@media (min-width:900px){.cg-right{display:contents}}

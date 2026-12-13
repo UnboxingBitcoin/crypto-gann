@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Crypto Gann">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div class="wrap">
@@ -49,9 +49,9 @@
       </div>
       <div class="cg-tools">
         <div class="cg-bar cg-bar1">
-          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Swipe up or down to change timeframe" tabindex="0"><div class="wh-in"></div></div>
           <div class="cg-tf" id="cg-tf"></div>
-          <button class="cg-tg" id="cg-gann">◆ Cubes</button>
+          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Swipe up or down to change timeframe" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
+          <div class="cg-right"><button class="cg-tg" id="cg-gann">◆ Cubes</button></div>
         </div>
         <div class="cg-bar cg-bar2">
           <select class="cg-type" id="cg-type" aria-label="Chart type"></select>
@@ -279,6 +279,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
-<script src="chart.js?v=14"></script>
+<script src="chart.js?v=15"></script>
 </body>
 </html>
