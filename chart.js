@@ -65,7 +65,7 @@ const symLab=k=>{const a=SPEC[api(k)]?SPEC[api(k)].lab:api(k);return cpy(k)?a+" 
 // Full-history charts, read from daily files that the site's daily build writes to the data branch (scripts/build_history.py).
 // BTCHIST: Bitcoin in US dollars every day since July 2010, with today's live Binance BTCUSDT candle on top (daily and larger timeframes;
 // smaller ones use Binance as usual). IBIT: the iShares Bitcoin Trust ETF, daily bars refreshed after the US close.
-const SPEC={BTCHIST:{lab:"BTC ALL",nm:"Bitcoin full history · USD since 2010",b:"BTC",file:"h/btc.json",live:"BTCUSDT"},
+const SPEC={BTCHIST:{lab:"BTC ALL",nm:"Bitcoin full history (USD)",b:"BTC",file:"h/btc.json",live:"BTCUSDT"},
   IBIT:{lab:"IBIT",nm:"iShares Bitcoin Trust ETF · daily",b:"IBIT",file:"h/ibit.json",live:null}};
 const spec=(k=S.sym)=>SPEC[api(k)]||null,lgB=k=>{const p=spec(k);return p?p.b:api(k).replace(/USDT$/,"")};
 const sym=()=>{const p=spec();return p?p.live||api(S.sym):api(S.sym)},base=()=>sym().replace(/(USDT|USDC|FDUSD|BUSD)$/,"");
