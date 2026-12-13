@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Crypto Gann">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body data-v="coins">
 <div class="wrap">
@@ -37,6 +37,7 @@
       <div class="cg-top">
         <button class="cg-tick" id="cg-tick" aria-label="Open watchlists"><span class="cg-logo" id="cg-logo" data-b="BTC">₿</span><span class="cg-tk"><span class="cg-nm" id="cg-nm">Bitcoin / TetherUS</span><span class="cg-px" id="cg-px"></span><span class="cg-fr" id="cg-fr" hidden></span></span></button>
         <button class="cg-ib cg-star" id="cg-star" aria-label="Add to watchlist">☆</button>
+        <div class="cg-dtf" id="cg-dtf" role="group" aria-label="Timeframe"></div>
         <span class="cg-live" id="cg-live" title="Live"></span>
         <button class="cg-ib cg-gn" id="cg-gann" aria-label="Gann Cubes and Squares" title="Gann Cubes &amp; Squares">◆</button>
         <button class="cg-ib" id="cg-reset" aria-label="Reset chart" title="Reset the chart: fit prices, default zoom, latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
@@ -58,6 +59,7 @@
           <button class="tvb-lg cg-logo" id="cg-wlb" data-b="BTC" aria-label="Watchlists" title="Watchlists">₿</button>
           <div class="cg-wheel cg-symw" id="cg-symw" role="listbox" aria-label="Coin: swipe up or down to change, tap for watchlists" tabindex="0"><div class="wh-in"></div></div>
           <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Timeframe: swipe up or down to change, tap for all timeframes and to add a custom interval" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
+          <div class="cg-wheel cg-wheel2" id="cg-wheel2" role="listbox" aria-label="Weekly and longer timeframes: swipe up or down to change, tap for all timeframes" tabindex="0"><div class="wh-in"></div></div>
         </div>
         <span class="tvb-gap"></span>
         <div class="tvb-pill tvb-r">
@@ -287,6 +289,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
-<script src="chart.js?v=24"></script>
+<script src="chart.js?v=25"></script>
 </body>
 </html>

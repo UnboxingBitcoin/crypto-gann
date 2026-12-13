@@ -509,3 +509,56 @@ body[data-v=chart] .cg-card.full #cg-chart{height:100%}
 .cg-tvb{padding-top:8px;padding-bottom:18px}
 .cg-tvb .cg-wheel{height:54px}
 .cg-card.full .cg-tvb{padding-bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px))}
+/* colour palette with opacity (raised Dec 13: 50-70 colours like TradingView, with an opacity bar) */
+.cp-sw{flex:none;width:38px;height:28px;padding:0;border:1px solid var(--tv-line);border-radius:6px;cursor:pointer;background:linear-gradient(var(--c),var(--c)),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/8px 8px}
+.cp-pop{position:fixed;z-index:80;width:min(300px,calc(100vw - 16px));padding:12px;border-radius:12px;background:var(--card,#fff);color:var(--ink);box-shadow:0 6px 28px rgba(0,0,0,.22);border:1px solid var(--tv-line)}
+.cp-g{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.cp-c{aspect-ratio:1;min-width:0;padding:0;border:1px solid rgba(0,0,0,.12);border-radius:4px;background:var(--c);cursor:pointer}
+.cp-c.cp-gap{margin-bottom:8px}
+.cp-c.on{outline:2px solid var(--ink);outline-offset:2px}
+.cp-mine{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--tv-line)}
+.cp-mine .cp-c{width:26px}
+.cp-add{position:relative;width:26px;height:26px;display:grid;place-items:center;font-size:22px;line-height:1;border-radius:4px;cursor:pointer;color:var(--ink)}
+.cp-add input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.cp-ol{font-size:12.5px;color:var(--muted);margin:12px 0 4px}
+.cp-op{display:flex;align-items:center;gap:8px}
+.cp-op input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:14px;border-radius:7px;background:linear-gradient(90deg,transparent,var(--c)),repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/8px 8px;border:1px solid var(--tv-line)}
+.cp-op input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #000}
+.cp-op input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #000}
+.cp-op input[type=number]{width:56px;font-size:15px;padding:5px 6px;border:1px solid var(--tv-line);border-radius:7px;background:transparent;color:var(--ink);text-align:right}
+.cp-op i{font-style:normal;font-size:14px;margin-left:-4px}
+/* lower-panel legend: invert and fold buttons */
+.cg-plg .lg-inv{font-size:13px}
+.cg-plg .lg-inv.on{color:var(--tv,#2962ff);font-weight:700}
+.cg-plg .lg-fold span{margin-left:3px;font-weight:600}
+/* the rolling list while swiping a wheel: black, not blue (raised Dec 13) */
+.cg-whov .whov-r.on{color:var(--ink)}
+.cg-whov .whov-band{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.cg-wheel{-webkit-tap-highlight-color:transparent}
+.cg-wheel .wh-r.on,.cg-wheel.drag .wh-r.on{color:var(--ink)}
+/* Dec 13 evening: a second timeframe wheel for weekly and longer; the one not in use is dimmed */
+.cg-tvb .cg-wheel.idle .wh-r.on{color:var(--muted);opacity:.75}
+.cg-tvb .cg-wheel.idle .wh-r:not(.on){opacity:.25}
+.cg-tvb #cg-wheel,.cg-tvb #cg-wheel2{width:48px}
+@media (max-width:440px){.tvb-l .tvb-lg{display:none}.tvb-l{padding-left:8px;gap:2px}.tvb-r .tvb-b{width:32px}.cg-tvb #cg-wheel,.cg-tvb #cg-wheel2{width:42px}.cg-tvb .cg-symw{width:92px}.cg-tvb .cg-wheel .wh-r.on{font-size:16.5px}}
+@media (max-width:370px){.cg-tvb #cg-wheel,.cg-tvb #cg-wheel2{width:34px}.cg-tvb .cg-symw{width:76px}.cg-tvb .cg-wheel .wh-r.on{font-size:15px}.tvb-r .tvb-b{width:32px}}
+@media (max-width:330px){.cg-tvb .cg-symw{width:70px}.cg-tvb #cg-wheel,.cg-tvb #cg-wheel2{width:34px}.tvb-r .tvb-b{width:29px}.cg-tvb .cg-wheel .wh-r.on{font-size:13.5px}}
+/* full screen: no gap between the left pill and the right one; the timeframe wheels take the room and get bigger */
+.cg-card.full .tvb-gap{display:none}
+.cg-card.full .tvb-l{flex:1 1 auto;min-width:0}
+.cg-card.full .cg-tvb #cg-wheel,.cg-card.full .cg-tvb #cg-wheel2{flex:1 1 0;width:auto;min-width:36px}
+.cg-card.full .cg-tvb #cg-wheel .wh-r,.cg-card.full .cg-tvb #cg-wheel2 .wh-r{text-align:center}
+.cg-card.full .cg-tvb #cg-wheel .wh-r.on,.cg-card.full .cg-tvb #cg-wheel2 .wh-r.on{font-size:19px}
+/* desktop (mouse and a wide screen): timeframes as buttons at the top left, no timeframe wheels */
+.cg-dtf{display:none}
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+  .cg-dtf{display:flex;align-items:center;gap:1px;margin:0 6px 0 8px;padding-left:8px;border-left:1px solid var(--tv-line);flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .cg-dtf::-webkit-scrollbar{display:none}
+  .cg-dtf button{font-size:13.5px;font-weight:600;padding:6px 9px;border-radius:6px;color:var(--ink);white-space:nowrap;flex:none}
+  .cg-dtf button:hover{background:var(--tv-hov)}
+  .cg-dtf button.on{color:var(--tv);background:var(--tv-bg)}
+  .cg-dtf .dtf-m{padding:6px 5px;color:var(--muted)}.cg-dtf .dtf-m svg{width:16px;height:16px;display:block}
+  .cg-tvb #cg-wheel,.cg-tvb #cg-wheel2{display:none}
+  .cg-top .cg-tick{flex:0 1 auto}.cg-top .cg-dtf{margin-right:auto}
+  .cg-card.full .tvb-gap{display:block}.cg-card.full .tvb-l{flex:0 1 auto}
+}

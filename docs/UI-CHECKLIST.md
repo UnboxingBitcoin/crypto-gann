@@ -77,5 +77,14 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - [ ] Watchlist tab: prices load, tapping a coin opens its chart; the header is hidden on Chart only.
 - [ ] Pinch, mouse wheel and price-column drag feel faster than the library's default.
 - [ ] Full screen on an iPhone: the pills sit just above the home bar with no empty strip; the list button opens the watchlists.
+- [ ] The site opens on the chart in full screen; leaving full screen shows the menu; a link ending in #site opens the old start page.
+- [ ] Two timeframe wheels: the first runs up to 3D, the second 1W and longer; the one not in use is dimmed; swiping either switches the chart.
+- [ ] Full screen: no gap between the left and right pills, the timeframe wheels are wider and their labels bigger; BTCUSDT isn't cut at 320, 360 and 390 px.
+- [ ] Desktop (mouse, 900 px and wider): starred timeframes as buttons at the top left, no timeframe wheels; scrolling on the price column squeezes or stretches it, in Log too.
+- [ ] Watchlists: "+ Another BTCUSDT chart" adds BTCUSDT 2 with its own drawings; prices still load in the lists.
+- [ ] Lower indicator panels: ⇅ inverts that panel, ⌃ folds it to a chip, and both stay after a reload.
+- [ ] Colour buttons open the 80-colour palette with + for custom colours and an Opacity bar.
+- [ ] Wheels show dark ink, never blue, while turning.
+- [ ] Funding list: 1 Day to 1 Year are the current rate carried over that time, matching CoinGlass's tabs.
 - [ ] No errors in the browser console.
 - [ ] chart.js?v and style.css?v bumped in index.html, so phones load the new files (the site can be cached for up to 10 minutes after publishing).

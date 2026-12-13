@@ -4,8 +4,8 @@
    BTCUSDT spot candles (no key), Coinbase BTC-USD as backup. */
 (()=>{
 // The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
-self.__lwcZoom=1.4;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=4";
+self.__lwcZoom=2.1;self.__lwcScale=1.4;
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=6";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -56,12 +56,15 @@ window.CH=CH;
 const q=s=>document.querySelector(s);
 if(!Array.isArray(S.fav))S.fav=FAV0.slice();
 if(!Array.isArray(S.cust))S.cust=[];
-if(typeof S.sym!=="string"||!/^[A-Z0-9]{2,20}$/.test(S.sym))S.sym="BTCUSDT";
+if(typeof S.sym!=="string"||!/^[A-Z0-9]{2,20}(\.\d{1,2})?$/.test(S.sym))S.sym="BTCUSDT";
 if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Crypto",s:["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","DOGEUSDT"]}];
 if(!(S.wi>=0&&S.wi<S.wls.length))S.wi=0;
-const sym=()=>S.sym,base=()=>S.sym.replace(/(USDT|USDC|FDUSD|BUSD)$/,"");
+// Extra charts of the same coin: "BTCUSDT.2", "BTCUSDT.3"… use the same prices but keep their own drawings and price-column settings.
+const api=k=>String(k).split(".")[0],cpy=k=>String(k).split(".")[1]||"";
+const symLab=k=>cpy(k)?api(k)+" "+cpy(k):api(k),symShort=k=>cpy(k)?api(k).replace(/(USDT|USDC|FDUSD|BUSD)$/,"")+" "+cpy(k):k;
+const sym=()=>api(S.sym),base=()=>sym().replace(/(USDT|USDC|FDUSD|BUSD)$/,"");
 const NAMES={BTC:"Bitcoin",ETH:"Ethereum",SOL:"Solana",BNB:"BNB",XRP:"XRP",DOGE:"Dogecoin",ADA:"Cardano",TRX:"TRON",AVAX:"Avalanche",LINK:"Chainlink",DOT:"Polkadot",LTC:"Litecoin",BCH:"Bitcoin Cash",SHIB:"Shiba Inu",TON:"Toncoin",SUI:"Sui",NEAR:"NEAR",PEPE:"Pepe",UNI:"Uniswap",APT:"Aptos",ARB:"Arbitrum",OP:"Optimism",POL:"Polygon",ATOM:"Cosmos",XLM:"Stellar",ETC:"Ethereum Classic",FIL:"Filecoin",HBAR:"Hedera",ICP:"Internet Computer",INJ:"Injective",AAVE:"Aave",ALGO:"Algorand",TAO:"Bittensor",RENDER:"Render",WIF:"dogwifhat",ENA:"Ethena",SEI:"Sei",TIA:"Celestia",FET:"Artificial Superintelligence",PAXG:"PAX Gold",WLD:"Worldcoin",XMR:"Monero",ZEC:"Zcash"};
-const symName=s=>{const b=s.replace(/(USDT|USDC|FDUSD|BUSD)$/,""),q=s.slice(b.length);return`${NAMES[b]||b} / ${q==="USDT"?"TetherUS":q}`};
+const symName=s0=>{const s=api(s0),n=cpy(s0)?` · chart ${cpy(s0)}`:"";const b=s.replace(/(USDT|USDC|FDUSD|BUSD)$/,""),q=s.slice(b.length);return`${NAMES[b]||b} / ${q==="USDT"?"TetherUS":q}${n}`};
 S.inds.forEach(i=>{if(i.id==="gann"&&i.c&&i.c[1]==="#00897b")i.c[1]=null;if((i.id==="ema"||i.id==="sma")&&i.p&&i.p.n!=null&&i.p.l1==null){i.p.l1=i.p.n;i.p.o1=true;delete i.p.n}});// secondary cube is light cyan now
 /* custom intervals: a number and a unit (m, h, d, w, M). Each is fetched as the largest Binance interval that fits into it evenly, then grouped. */
 const UNITS={m:["Minutes","minute",6e4,999],h:["Hours","hour",36e5,999],d:["Days","day",864e5,365],w:["Weeks","week",6048e5,52],M:["Months","month",0,24]};
@@ -195,7 +198,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
-    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:false,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!inst.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false);paneScales()}
@@ -244,7 +247,9 @@ function gannLevels(inst,lo,hi){
   [["P","Primary",0,10**0],["S","Secondary",1,10],["T","Tertiary",2,100]].forEach(([k,nm,ci,m])=>{if(!p[k])return;
     if(p.whole&&lo!=null){const D=(last<100?10:1)*m,a=Math.max(1,Math.ceil(Math.cbrt(lo*D)-1e-9)),z=Math.floor(Math.cbrt(hi*D)+1e-9);
       if(z-a<=70){for(let n=a;n<=z;n++)out.push({p:n**3/D,ci,lab:`${short[nm]} ${n}³`});return}}
-    near(ci,nm+" cube",x=>short[nm]+" "+x.split(" ").pop())});
+    // near the price: n cube lines above and n below (primary 2, secondary 3, tertiary 4 unless changed in settings)
+    const D=(last<100?10:1)*m,c=Math.floor(Math.cbrt(last*D)+1e-9),N=Math.max(1,Math.min(12,+p["n"+k]||[2,2,4][ci]));
+    for(let j=1;j<=N;j++){const lo=c-j+1,up=c+j;if(lo>0)out.push({p:lo**3/D,ci,lab:`${short[nm]} −${j}`});out.push({p:up**3/D,ci,lab:`${short[nm]} +${j}`})}});
   if(p.SQ)near(3,"Square",x=>"Sq "+x.split(" ").pop());
   if(p.S9)near(4,"Sq9 ",x=>"Sq9 "+x.split(" ").pop());
   if(p.S12)near(5,"Sq12 ",x=>"Sq12 "+x.split(" ").pop());
@@ -337,7 +342,7 @@ function feed(b,t){// one live bar of the fetched interval
   const a=aggregate(r.slice(i),t);if(a.length)pushLive(a[0])}
 function setLive(ok){const d=q("#cg-live");if(d)d.classList.toggle("on",!!ok)}
 /* ---------- funding: Binance's 1-year funding on the chart, every big futures exchange on a tap ----------
-   "1 Year" adds up every funding payment of the last 365 days, the way CoinGlass shows it (Current is the latest rate).
+   "1 Year" is the current rate carried over a year, the way CoinGlass's Funding Rate page shows it (Current is the latest rate).
    Each exchange's public API is read straight from the browser; an exchange that doesn't answer is left out of the list.
    Colours follow CoinGlass: red when longs pay (positive), green when shorts pay (negative). */
 const DAY=864e5,FP=[["cur","Current"],["d1","1 Day"],["d7","7 Day"],["d30","30 Day"],["y1","1 Year"]];
@@ -384,8 +389,7 @@ const FX=[
  {n:"dYdX",dex:1,hist:async(b,f)=>{let e="",o=[];for(let i=0;i<10;i++){const l=(await getJSON(`https://indexer.dydx.trade/v4/historicalFunding/${b}-USD?limit=1000${e}`)).historicalFunding||[];
    if(!l.length)break;o=o.concat(l.map(x=>[Date.parse(x.effectiveAt),+x.rate]));const t=Date.parse(l[l.length-1].effectiveAt);if(l.length<1000||t<=f)break;e=`&effectiveBeforeOrAt=${new Date(t-1).toISOString()}`}return o},
   cur:async b=>num((await getJSON(`https://indexer.dydx.trade/v4/perpetualMarkets?ticker=${b}-USD`)).markets?.[`${b}-USD`]?.nextFundingRate)},
- {n:"Deribit",sum:async(b,from)=>{const i=b==="BTC"||b==="ETH"?`${b}-PERPETUAL`:`${b}_USDC-PERPETUAL`;
-   return num((await getJSON(`https://www.deribit.com/api/v2/public/get_funding_rate_value?instrument_name=${i}&start_timestamp=${from}&end_timestamp=${Date.now()}`)).result)},
+ {n:"Deribit",ih:8,
   cur:async b=>{const i=b==="BTC"||b==="ETH"?`${b}-PERPETUAL`:`${b}_USDC-PERPETUAL`;return num((await getJSON(`https://www.deribit.com/api/v2/public/ticker?instrument_name=${i}`)).result?.funding_8h)}},
  {n:"BitMEX",hist:async(b,f)=>{let o=[];for(let p=0;p<4;p++){const l=await getJSON(`https://www.bitmex.com/api/v1/funding?symbol=${XB(b)}USD&count=500&start=${p*500}&startTime=${new Date(f).toISOString()}`);
    if(!l.length)break;o=o.concat(l.map(x=>[Date.parse(x.timestamp),+x.fundingRate]));if(l.length<500)break}return o},
@@ -394,17 +398,22 @@ const FX=[
    return l.map(x=>[Date.parse(x.timestamp),+x.relativeFundingRate]).filter(x=>x[0]>=f)}},
 ];
 const fbase=()=>base().replace(/^1000+/,"").toUpperCase();
-function fsum(rows,now){const o={};for(const[k,w]of Object.entries(FCUT)){let s=0,n=0;for(const[t,r]of rows)if(t>now-w&&t<=now&&isFinite(r)){s+=r;n++}o[k]=n?s:null}return o}
-async function fxRow(x,b){const now=Date.now(),from=now-365*DAY,row={n:x.n,dex:!!x.dex};
+// CoinGlass's 1 Day / 7 Day / 30 Day / 1 Year columns are the current rate carried over that time:
+// rate × payments per day × days (Binance BTC pays every 8 hours, so 1 Year = rate × 3 × 365; Hyperliquid pays hourly).
+// The payment interval is read from the exchange's last few payments.
+function fiv(rows){const t=rows.map(a=>a[0]).slice(-12),g=[];for(let i=1;i<t.length;i++){const d=(t[i]-t[i-1])/36e5;if(d>.4&&d<25)g.push(d)}
+  if(!g.length)return null;g.sort((a,b)=>a-b);return Math.max(1,Math.round(g[g.length>>1]))}
+async function fxRow(x,b){const now=Date.now(),row={n:x.n,dex:!!x.dex};
   const to=p=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error("slow")),20000))]);
-  const [h,c]=await Promise.allSettled([to(x.sum?Promise.all(Object.values(FCUT).map(w=>x.sum(b,now-w))):x.hist(b,from)),x.cur?to(x.cur(b)):Promise.resolve(null)]);
-  if(h.status==="fulfilled"){if(x.sum){Object.keys(FCUT).forEach((k,i)=>row[k]=h.value[i])}
-    else{const l=h.value.filter(a=>isFinite(a[0])&&isFinite(a[1])).sort((a,b)=>a[0]-b[0]),u=new Map(l.map(a=>[a[0],a[1]])),rows=[...u];Object.assign(row,fsum(rows,now));
-      if(rows.length){row.since=rows[0][0];row.last=rows[rows.length-1][1]}}}
-  row.cur=c.status==="fulfilled"&&c.value!=null?c.value:row.last??null;
-  return Object.values(FCUT).some((_,i)=>row[Object.keys(FCUT)[i]]!=null)||row.cur!=null?row:null}
+  const [h,c]=await Promise.allSettled([x.hist?to(x.hist(b,now-3*DAY)):Promise.resolve([]),x.cur?to(x.cur(b)):Promise.resolve(null)]);
+  let rows=[];if(h.status==="fulfilled"&&Array.isArray(h.value)){const l=h.value.filter(a=>isFinite(a[0])&&isFinite(a[1])).sort((a,b)=>a[0]-b[0]);rows=[...new Map(l.map(a=>[a[0],a[1]]))]}
+  row.cur=c.status==="fulfilled"&&c.value!=null?c.value:rows.length?rows[rows.length-1][1]:null;
+  if(row.cur==null)return null;
+  row.ih=x.ih||fiv(rows)||8;const perDay=24/row.ih;
+  for(const[k,w]of Object.entries(FCUT))row[k]=row.cur*perDay*(w/DAY);
+  return row}
 const FC={};// coin → {at, rows}
-const fkey=b=>"cgf-"+b;
+const fkey=b=>"cgf2-"+b;// cgf2: values worked out the CoinGlass way (old cgf- values were history sums)
 function fload(b){if(FC[b])return FC[b];try{const v=JSON.parse(localStorage.getItem(fkey(b))||"null");if(v)FC[b]=v}catch(e){}return FC[b]}
 function fstore(b,v){FC[b]=v;try{localStorage.setItem(fkey(b),JSON.stringify(v))}catch(e){}}
 // the chart's label: Binance's 1-year funding for this coin (Bybit if Binance doesn't answer), checked again every hour
@@ -423,11 +432,10 @@ async function openFunding(){const b=fbase(),body=document.createElement("div");
   const draw=()=>{const sh=FX.map(x=>rows.find(r=>r&&r.n===x.n)).filter(Boolean);
     body.innerHTML=`<div class="fr-tabs" role="tablist">${FP.map(([k,l])=>`<button role="tab" data-fp="${k}" class="${k===per?"on":""}" aria-selected="${k===per}">${l}</button>`).join("")}</div>
     <div class="fr-h"><span>Exchange</span><span>${FP.find(p=>p[0]===per)[1]}</span></div>
-    ${sh.map(r=>{const v=r[per],part=per!=="cur"&&r.since&&r.since>Date.now()-FCUT[per]+2*DAY;return`<div class="fr-r"><span class="fr-n">${esc(r.n)}${r.dex?'<em>DEX</em>':""}</span><b class="${fcls(v)}">${fpc(v)}${part&&v!=null?"*":""}</b></div>`}).join("")}
+    ${sh.map(r=>{const v=r[per];return`<div class="fr-r"><span class="fr-n">${esc(r.n)}${r.dex?'<em>DEX</em>':""}${r.ih&&r.ih!==8?`<em>${r.ih}h</em>`:""}</span><b class="${fcls(v)}">${fpc(v)}</b></div>`}).join("")}
     ${busy?`<div class="fr-note">Loading ${left} more exchange${left===1?"":"s"}…</div>`:""}
     ${!busy&&sh.length<FX.length?`<div class="fr-note">${FX.length-sh.length} of ${FX.length} exchanges didn't answer from this browser${b!=="BTC"?" or don't list "+esc(b):""}.</div>`:""}
-    ${sh.some(r=>per!=="cur"&&r.since&&r.since>Date.now()-FCUT[per]+2*DAY)?`<div class="fr-note">* only the history the exchange shares (OKX keeps about 3 months).</div>`:""}
-    <div class="fr-note">Current is the latest rate. The others add up every funding payment in that time. Red: longs pay. Green: shorts pay.</div>`};
+    <div class="fr-note">Current is the latest rate. 1 Day to 1 Year show what that rate adds up to over that time, the same way CoinGlass shows it (most pay every 8 hours; 1h or 4h marks the others). Red: longs pay. Green: shorts pay.</div>`};
   body.onclick=e=>{const t=e.target.closest("[data-fp]");if(t){per=t.dataset.fp;S.frP=per;quiet();draw()}};
   sheet(`Funding rates · ${b} perpetuals`,body);draw();if(fresh)return;
   await Promise.all(FX.map(async x=>{let r=null;try{r=await fxRow(x,b)}catch(e){}left--;if(r)rows.push(r);if(body.isConnected)draw()}));
@@ -445,12 +453,16 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instC(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
+  if(inst._pane){const up='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',dn='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    // each lower panel: ⌃ folds its row to the name, ⇅ turns its scale upside down
+    if(inst.fold)return`<div class="lg-r" data-u="${inst.u}"><button class="lg-b lg-fold" data-pfold="${inst.u}" aria-label="Show ${esc(instName(inst))}">${dn}<span>${esc(instName(inst))}</span></button>${inst.inv?'<span class="inv">Inverted</span>':""}</div>`;
+    return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}<button class="lg-b lg-inv${inst.inv?" on":""}" data-pinv="${inst.u}" aria-label="Invert ${esc(instName(inst))}" aria-pressed="${!!inst.inv}">⇅</button>${gear}<button class="lg-b lg-fold" data-pfold="${inst.u}" aria-label="Fold ${esc(instName(inst))}">${up}</button></div>`}
   return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}</div>`}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  let h=`<div class="lg1"><b>${esc(sym())}</b> · ${tf().l} · ${CH.src||""}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  let h=`<div class="lg1"><b>${esc(symLab(S.sym))}</b> · ${tf().l} · ${CH.src||""}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
     :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
@@ -461,7 +473,7 @@ function legend(p){
   for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
     let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
     const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=(top+4)+"px";d.innerHTML=indRow(inst,i);plot.appendChild(d)}}
-function symHead(){const n=q("#cg-nm");if(n)n.textContent=symName(sym());const b=base();
+function symHead(){const n=q("#cg-nm");if(n)n.textContent=symName(S.sym);const b=base();
   ["#cg-logo","#cg-wlb"].forEach(s=>{const l=q(s);if(l){l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}})}
 function header(){symHead();const el=q("#cg-px");if(!el)return;if(!CH.bars.length){el.innerHTML="";return}const b=CH.bars[CH.bars.length-1];
   const c=CH.day?.chg,a=CH.day?.abs,cls=c==null?"":c>=0?"u":"d",sg=c>=0?"+":"";
@@ -474,6 +486,9 @@ function foldLegend(){// the arrow under the indicator list folds it up to "⌄ 
   else{done();const b=q("#cg-legend .lg-ind");if(b&&b.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){b.style.overflow="hidden";b.animate([{height:"18px",opacity:.2},{height:b.offsetHeight+"px",opacity:1}],{duration:180,easing:"ease-out"}).onfinish=()=>b.style.overflow=""}}}
 q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.closest("[data-set]"),d=e.target.closest("[data-del]");
   if(e.target.closest("[data-fold]")){e.stopPropagation();foldLegend();return}
+  const pf=e.target.closest("[data-pfold]"),pv=e.target.closest("[data-pinv]");
+  if(pf){e.stopPropagation();const x=S.inds.find(z=>z.u===+pf.dataset.pfold);if(x){x.fold=!x.fold;quiet();legend()}return}
+  if(pv){e.stopPropagation();const x=S.inds.find(z=>z.u===+pv.dataset.pinv);if(x){x.inv=!x.inv;save();if(x._pane)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!x.inv})}catch(_){}legend();toast(x.inv?instName(x)+" inverted":instName(x)+" back to normal")}return}
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
 
 /* ---------- indicator list & settings (sheet) ---------- */
@@ -508,7 +523,7 @@ document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.close
   w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
 document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
   setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
-function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
+function closeSheet(){closePal();const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
 let pickQ="";
@@ -531,37 +546,78 @@ function openPicker(){
   renderPicker();if(innerWidth>=700)inp.focus()}
 function toast(t){let el=q(".cg-toast");if(!el){el=document.createElement("div");el.className="cg-toast";document.body.appendChild(el)}
   el.textContent=t;el.classList.add("on");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("on"),1400)}
+/* ---------- colour palette with opacity, like TradingView (80 colours, a + for your own, an opacity bar) ---------- */
+const PAL=[["#ffffff","#d1d4dc","#b2b5be","#9598a1","#787b86","#5d606b","#434651","#2a2e39","#131722","#000000"],
+  ["#f23645","#ff9800","#ffeb3b","#4caf50","#089981","#00bcd4","#2962ff","#673ab7","#9c27b0","#e91e63"],
+  ["#fccbcd","#ffe0b2","#fff9c4","#c8e6c9","#ace5dc","#b2ebf2","#bbd9fb","#d1c4e9","#e1bee7","#f8bbd0"],
+  ["#faa1a4","#ffcc80","#fff59d","#a5d6a7","#70ccbd","#80deea","#90bff9","#b39ddb","#ce93d8","#f48fb1"],
+  ["#f77c80","#ffb74d","#fff176","#81c784","#42bda8","#4dd0e1","#5b9cf6","#9575cd","#ba68c8","#f06292"],
+  ["#f7525f","#ffa726","#ffee58","#66bb6a","#22ab94","#26c6da","#3179f5","#7e57c2","#ab47bc","#ec407a"],
+  ["#b22833","#f57c00","#fbc02d","#388e3c","#056656","#0097a7","#1848cc","#512da8","#7b1fa2","#c2185b"],
+  ["#801922","#e65100","#f57f17","#1b5e20","#00332a","#006064","#0c3299","#311b92","#4a148c","#880e4f"]];
+function cParse(c){c=String(c||"").trim();let m=/^#([0-9a-f]{6})$/i.exec(c);if(m)return{h:"#"+m[1].toLowerCase(),a:1};
+  m=/^#([0-9a-f]{3})$/i.exec(c);if(m)return{h:"#"+m[1].split("").map(x=>x+x).join("").toLowerCase(),a:1};
+  m=/rgba?\(([^)]+)\)/i.exec(c);if(m){const v=m[1].split(",").map(x=>parseFloat(x));return{h:"#"+v.slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,"0")).join(""),a:v[3]==null?1:v[3]}}
+  return{h:"#2962ff",a:1}}
+const cJoin=(h,a)=>a>=.995?h:hexA(h,+a.toFixed(2));
+const swatch=(ci,col,lab)=>`<button type="button" class="cp-sw" data-cp="${ci}" aria-label="${esc(lab||"Colour")}" style="--c:${col}"></button>`;
+function openPal(btn,cur,op,done){// op: the opacity to show (0 to 1); done(hex, opacity)
+  closePal();const host=btn.closest(".cg-sheet")||document.body;let{h}=cParse(cur);let a=op;
+  const mine=(()=>{try{return JSON.parse(localStorage.getItem("cg-mycol")||"[]")}catch(e){return[]}})();
+  const el=document.createElement("div");el.className="cp-pop";el.setAttribute("role","dialog");el.setAttribute("aria-label","Colour");
+  const draw=()=>{el.innerHTML=`<div class="cp-g">${PAL.map((r,ri)=>r.map(c=>`<button type="button" class="cp-c${c===h?" on":""}${ri===1?" cp-gap":""}" data-col="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("")).join("")}</div>
+    <div class="cp-mine">${mine.map(c=>`<button type="button" class="cp-c${c===h?" on":""}" data-col="${c}" style="--c:${c}" aria-label="${c}"></button>`).join("")}<label class="cp-add" aria-label="Add your own colour">+<input type="color" value="${h}"></label></div>
+    <div class="cp-ol">Opacity</div><div class="cp-op"><input type="range" min="0" max="100" step="1" value="${Math.round(a*100)}" style="--c:${h}" aria-label="Opacity"><input type="number" min="0" max="100" step="1" inputmode="numeric" value="${Math.round(a*100)}" aria-label="Opacity percent"><i>%</i></div>`};
+  draw();host.appendChild(el);
+  const place=()=>{const r=btn.getBoundingClientRect(),w=el.offsetWidth,H=el.offsetHeight,vh=window.visualViewport?.height||innerHeight;
+    let x=Math.min(Math.max(8,r.right-w),innerWidth-w-8),y=r.bottom+6;if(y+H>vh-8)y=Math.max(8,r.top-H-6);el.style.left=x+"px";el.style.top=y+"px"};place();
+  const send=()=>{btn.style.setProperty("--c",cJoin(h,a));done(h,a)};
+  el.addEventListener("click",e=>{const c=e.target.closest("[data-col]");if(!c)return;e.preventDefault();h=c.dataset.col;send();el.querySelectorAll(".cp-c").forEach(x=>x.classList.toggle("on",x.dataset.col===h));el.querySelector("input[type=range]").style.setProperty("--c",h)});
+  el.addEventListener("input",e=>{const t=e.target;
+    if(t.type==="color"){h=t.value.toLowerCase();send()}
+    else if(t.type==="range"||t.type==="number"){let v=parseFloat(t.value);if(isNaN(v))return;v=Math.max(0,Math.min(100,v));a=v/100;el.querySelectorAll(".cp-op input").forEach(x=>{if(x!==t)x.value=Math.round(v)});send()}});
+  el.addEventListener("change",e=>{if(e.target.type==="color"){const c=e.target.value.toLowerCase();if(!PAL.flat().includes(c)&&!mine.includes(c)){mine.unshift(c);mine.length=Math.min(mine.length,9);try{localStorage.setItem("cg-mycol",JSON.stringify(mine))}catch(_){}draw();place()}}});
+  setTimeout(()=>{PALX.off=e=>{if(!el.contains(e.target)&&e.target!==btn)closePal()};document.addEventListener("pointerdown",PALX.off,true)},0);PALX.el=el}
+const PALX={el:null,off:null};
+function closePal(){if(PALX.el){PALX.el.remove();PALX.el=null}if(PALX.off){document.removeEventListener("pointerdown",PALX.off,true);PALX.off=null}}
 const wSel=(ci,cur)=>`<select class="st-w" data-w="${ci}" aria-label="Line thickness">${[1,1.5,2,3,4].map(v=>`<option value="${v}" ${v==cur?"selected":""}>${v} px</option>`).join("")}</select>`;
 function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id);if(!d)return;
   inst.p=inst.p||{};inst.c=inst.c||[];const p=instP(inst);let h="";
   if(d.id==="gann"){
-    h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span><input type="color" data-c="${ci}" value="${instC(inst,ci)}" aria-label="${d.cnames[ci]} colour"></label>`).join("");
+    h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${swatch(ci,cJoin(cParse(instC(inst,ci)).h,gOp(p,Math.min(ci,3))),d.cnames[ci]+" colour")}</label>`).join("");
     h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
   }else{
-    if(d.multi){const p2=instP(inst);h+=`<div class="st-g">Lines</div>`+Array.from({length:d.multi},(_,i)=>`<div class="st-r ma-r"><input type="checkbox" data-k="o${i+1}" ${p2["o"+(i+1)]?"checked":""} aria-label="Show line ${i+1}"><span>${d.short}</span><input type="number" inputmode="numeric" data-k="l${i+1}" value="${p2["l"+(i+1)]}" min="1" max="2000" step="1" aria-label="Line ${i+1} length"><input type="color" data-c="${i}" value="${instC(inst,i)}" aria-label="Line ${i+1} colour">${wSel(i,instW(inst,i,1.5))}</div>`).join("")}
+    if(d.multi){const p2=instP(inst);h+=`<div class="st-g">Lines</div>`+Array.from({length:d.multi},(_,i)=>`<div class="st-r ma-r"><input type="checkbox" data-k="o${i+1}" ${p2["o"+(i+1)]?"checked":""} aria-label="Show line ${i+1}"><span>${d.short}</span><input type="number" inputmode="numeric" data-k="l${i+1}" value="${p2["l"+(i+1)]}" min="1" max="2000" step="1" aria-label="Line ${i+1} length">${swatch(i,instC(inst,i),"Line "+(i+1)+" colour")}${wSel(i,instW(inst,i,1.5))}</div>`).join("")}
     const ps0=d.multi?d.params.filter(x=>x.ma==null):d.params;
     if(ps0.length)h+=`<div class="st-g">Inputs</div>`+ps0.map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`
       :x.opts?`<label class="st-r"><span>${esc(x.l)}</span><select data-k="${x.k}">${x.opts.map(o=>`<option ${o===p[x.k]?"selected":""}>${o}</option>`).join("")}</select></label>`
       :`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
     const pl=(inst._r?inst._r.plots:[]).map((x,k)=>({n:x.n,ci:x.ci??k,t:x.t,w:x.w})).filter(x=>x.t!=="hist");const seen=new Set();
     const cs=d.multi?[]:pl.filter(x=>!seen.has(x.ci)&&seen.add(x.ci));
-    if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<label class="st-r"><span>${esc(x.n)}</span><input type="color" data-c="${x.ci}" value="${instC(inst,x.ci)}">${wSel(x.ci,instW(inst,x.ci,x.w))}</label>`).join("");
+    if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<label class="st-r"><span>${esc(x.n)}</span>${swatch(x.ci,instC(inst,x.ci),x.n+" colour")}${wSel(x.ci,instW(inst,x.ci,x.w))}</label>`).join("");
   }
+  if(d.group==="pane")h+=`<div class="st-g">Scale</div><label class="st-r"><input type="checkbox" data-inv ${inst.inv?"checked":""}><span>Invert scale (upside down)</span></label>`;
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
   const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
   let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();if(d.id==="gann")gannAttach();else buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
   body.oninput=body.onchange=e=>{const el=e.target;
     if(el.dataset.k){const x=d.params.find(z=>z.k===el.dataset.k);let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:parseFloat(el.value);
       if(typeof v==="number"){if(isNaN(v))return;v=Math.min(x.max,Math.max(x.min,v))}inst.p[el.dataset.k]=v;apply()}
+    if(el.dataset.inv!=null){inst.inv=el.checked;apply();return}
     if(el.dataset.c){inst.c[+el.dataset.c]=el.value;apply()}
     if(el.dataset.w){inst.w=inst.w||[];inst.w[+el.dataset.w]=parseFloat(el.value);apply()}};
-  body.onclick=e=>{const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
+  body.onclick=e=>{const sw=e.target.closest(".cp-sw");
+    if(sw){e.preventDefault();const ci=+sw.dataset.cp;
+      if(d.id==="gann"){const ok=["opP","opS","opT","op"][Math.min(ci,3)];openPal(sw,instC(inst,ci),gOp(p,Math.min(ci,3)),(hx,al)=>{inst.c[ci]=hx;inst.p[ok]=Math.max(5,Math.round(al*100));const n=body.querySelector(`[data-k="${ok}"]`);if(n)n.value=inst.p[ok];apply()})}
+      else{const c0=cParse(instC(inst,ci));openPal(sw,c0.h,c0.a,(hx,al)=>{inst.c[ci]=cJoin(hx,al);apply()})}
+      return}
+    const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
     if(k==="reset"){inst.p={};inst.c=[];inst.w=[];changed(inst.id);openSettings(u)}
     else if(k==="hide"){inst.hide=!inst.hide;changed(inst.id);closeSheet()}
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
 /* ---------- toolbar ---------- */
-function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;save();toolbar();reload()}
+function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;if(isHi(k))S.tfHi=k;else S.tfLo=k;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Timeframes",body);
   let fresh=null,un="m",nv="";
@@ -601,8 +657,13 @@ function syncAuto(){if(!CH.chart)return;
 // the timeframe wheel turns slower under the finger: 40% slower on iPhone and iPad, 20% slower on Android (the user found it too fast)
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),ANDR=/Android/i.test(navigator.userAgent);
 const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
-const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""},cur:()=>S.tf,go:k=>setTf(k),open:()=>openIntervals()};
-const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:k=>k,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
+// Two timeframe wheels: up to 3D on the first, weekly and longer on the second (the user's split). The wheel not in use is dimmed
+// and keeps showing the last timeframe you used from its range.
+const WEEK=604800,tfSec=k=>{const t=allTfs().find(z=>z.k===k);return t?t.sec:0},isHi=k=>tfSec(k)>=WEEK;
+const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
+const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>!isHi(S.tf)?S.tf:(S.tfLo&&!isHi(S.tfLo)?S.tfLo:"1d"),go:k=>setTf(k),open:()=>openIntervals()};
+const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>isHi(S.tf)?S.tf:(S.tfHi&&isHi(S.tfHi)?S.tfHi:"1w"),go:k=>setTf(k),open:()=>openIntervals()};
+const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
 function buzz(){// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
@@ -610,7 +671,7 @@ function buzz(){// a light tick on each step: vibration on Android; on iPhone (i
 function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=Math.max(0,W.list.indexOf(W.cur()));W.off=0;whDraw(W);
   if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
   const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)whShow(W,1);W.i=whMod(W,W.i+d);W.off=0;whDraw(W);buzz();if(pop)whShow(W,0);return true};
-  const commit=()=>{const k=W.list[W.i];if(k&&k!==W.cur())W.go(k)};
+  const now=()=>W.now?W.now():W.cur(),commit=()=>{const k=W.list[W.i];if(k&&k!==now())W.go(k)};
   w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
   w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(!moved&&Math.abs(dy)>4){moved=1;whShow(W,1)}if(!moved)return;
     // finger up = the next item slides into the middle
@@ -618,7 +679,7 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
     const P=W.row*(W.slow||1),d=-Math.round(dy/P),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(W.slow||1)));whDraw(W)});
   const end=e=>{if(y0==null)return;w.classList.remove("drag");y0=null;
     w._tap=!moved&&e.type==="pointerup";if(!moved)return;// no redraw on a tap: the click needs the same element under the finger
-    W.off=0;whDraw(W);whShow(W,0);if(W.list[W.i]!==W.cur())buzz(1);commit()};
+    W.off=0;whDraw(W);whShow(W,0);if(W.list[W.i]!==now())buzz(1);commit()};
   w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
   // a plain tap opens the full list; on the click (not on pointerup), so the same tap can't land on the sheet that opens
   w.addEventListener("click",()=>{if(w._tap){w._tap=false;W.open()}});
@@ -645,25 +706,25 @@ let ALL=null;// every Binance coin traded against USDT, for the search
 async function allSyms(){if(ALL)return ALL;let err;
   for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/price`);
     ALL=j.map(x=>x.symbol).filter(s=>/USDT$/.test(s)&&!/(UP|DOWN|BULL|BEAR)USDT$/.test(s)&&!/^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|EUR|AEUR)USDT$/.test(s));return ALL}catch(e){err=e}}throw err}
-async function tickers(list){if(!list.length)return{};
+async function tickers(list0){const list=[...new Set(list0.map(api))];if(!list.length)return{};
   for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(list))}`);
-    const o={};j.forEach(x=>o[x.symbol]={p:+x.lastPrice,c:+x.priceChangePercent/100});return o}catch(e){}}return{}}
+    const o={};j.forEach(x=>o[x.symbol]={p:+x.lastPrice,c:+x.priceChangePercent/100});list0.forEach(k=>{if(o[api(k)])o[k]=o[api(k)]});return o}catch(e){}}return{}}
 function searchSyms(qy,all){const Q=qy.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(!Q)return[];
   const byName=Object.entries(NAMES).filter(([,n])=>n.toUpperCase().includes(qy.trim().toUpperCase())).map(([b])=>b+"USDT");
   const a=all.filter(s=>s.startsWith(Q)),b=all.filter(s=>!s.startsWith(Q)&&s.includes(Q));
   return[...new Set([...byName.filter(s=>all.includes(s)),...a.sort((x,y)=>x.length-y.length),...b])].slice(0,30)}
 function openWatch(){const body=h2el(`<div class="cg-wl"></div>`);sheet("Watchlists",body);
   let mode=null,qy="",px={},found=[],delAsk=false;
-  const coin=s=>{const b=s.replace(/USDT$/,"");return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
+  const coin=s=>{const b=api(s).replace(/USDT$/,"");return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
   const draw=()=>{const L=wl(),inL=s=>L.s.includes(s);
     body.innerHTML=`<div class="wl-lists">${S.wls.map((x,i)=>`<button class="wl-ch${i===S.wi?" on":""}" data-wi="${i}">${esc(x.n)}<span>${x.s.length}</span></button>`).join("")}<button class="wl-ch add" data-wact="new">+ New list</button></div>
       ${mode?`<div class="wl-name"><input class="pk-q" id="cg-wln" type="text" maxlength="30" placeholder="List name" value="${mode==="ren"?esc(L.n):""}" aria-label="List name"><button class="pk-b pri" data-wact="save">${mode==="ren"?"Rename":"Create"}</button><button class="pk-b" data-wact="cancel">Cancel</button></div>`
-        :`<div class="wl-acts"><button class="pk-b" data-wact="ren">Rename</button>${S.wls.length>1?`<button class="pk-b" data-wact="del">${delAsk?"Delete this list?":"Delete list"}</button>`:""}</div>`}
+        :`<div class="wl-acts"><button class="pk-b" data-wact="ren">Rename</button><button class="pk-b" data-wact="copy">+ Another ${esc(api(S.sym))} chart</button>${S.wls.length>1?`<button class="pk-b" data-wact="del">${delAsk?"Delete this list?":"Delete list"}</button>`:""}</div>`}
       <input class="pk-q" id="cg-wlq" type="search" placeholder="Add a coin: search BTC, ETH, Solana…" value="${esc(qy)}" aria-label="Search coins" autocomplete="off">
       ${qy?`<div class="wl-res">${found.length?found.map(s=>`<button class="pk-i" data-tog="${s}">${coin(s)}<span class="wl-sy"><b>${esc(s)}</b><span>${esc(symName(s))}</span></span><em class="${inL(s)?"":"add"}">${inL(s)?"✓ In list":"+ Add"}</em></button>`).join(""):`<div class="pk-none">${ALL?"No coin matches.":"Loading the coin list…"}</div>`}</div>`:""}
-      <div class="wl-rows">${L.s.length?L.s.map((s,i)=>{const t=px[s];return`<div class="wl-r${s===S.sym?" on":""}"><button class="wl-go" data-go="${s}">${coin(s)}<span class="wl-sy"><b>${esc(s)}</b><span>${esc(symName(s))}</span></span>
+      <div class="wl-rows">${L.s.length?L.s.map((s,i)=>{const t=px[s];return`<div class="wl-r${s===S.sym?" on":""}"><button class="wl-go" data-go="${s}">${coin(s)}<span class="wl-sy"><b>${esc(symLab(s))}</b><span>${esc(symName(s))}</span></span>
         <span class="wl-p">${t?fp(t.p):""}<i class="${t&&t.c>=0?"u":"d"}">${t?(t.c>=0?"+":"")+(t.c*100).toFixed(2)+"%":""}</i></span></button>
-        <button class="wl-mv" data-up="${i}" aria-label="Move ${esc(s)} up"${i?"":" disabled"}>▲</button><button class="wl-x" data-rm="${s}" aria-label="Remove ${esc(s)}">✕</button></div>`}).join("")
+        <button class="wl-mv" data-up="${i}" aria-label="Move ${esc(s)} up"${i?"":" disabled"}>▲</button><button class="wl-x" data-rm="${s}" aria-label="Remove ${esc(symLab(s))}">✕</button></div>`}).join("")
         :`<div class="pk-none">This list is empty. Search above to add coins.</div>`}</div>
       <div class="iv-tip">Swipe the coin wheel at the bottom left to step through the selected list.</div>`;
     const sq=q("#cg-wlq");sq.oninput=()=>{qy=sq.value;find()};
@@ -672,6 +733,9 @@ function openWatch(){const body=h2el(`<div class="cg-wl"></div>`);sheet("Watchli
   const find=async()=>{if(!qy.trim()){found=[];keep();return}try{const all=await allSyms();found=searchSyms(qy,all)}catch(e){found=[]}keep()};
   const prices=async()=>{const o=await tickers(wl().s);Object.assign(px,o);if(q(".cg-wl")===body)keep()};
   const act=k=>{const L=wl();
+    if(k==="copy"){// a new chart of the coin in use, with its own drawings
+      const a=api(S.sym),used=new Set(S.wls.flatMap(x=>x.s).concat(S.sym));let n=2;while(used.has(a+"."+n)&&n<99)n++;const k2=a+"."+n;
+      if(!L.s.includes(S.sym))L.s.push(S.sym);L.s.splice(L.s.indexOf(S.sym)+1,0,k2);save();closeSheet();setSym(k2);toast(`${symLab(k2)} added to ${L.n}: draw on it separately`);return}
     if(k==="new"){mode="new"}else if(k==="ren"){mode="ren"}else if(k==="cancel"){mode=null}
     else if(k==="save"){const v=(q("#cg-wln").value||"").trim().slice(0,30);if(!v)return;if(mode==="new"){S.wls.push({n:v,s:[]});S.wi=S.wls.length-1}else L.n=v;mode=null;save();toolbar()}
     draw()};
@@ -687,11 +751,11 @@ function openWatch(){const body=h2el(`<div class="cg-wl"></div>`);sheet("Watchli
 
 /* ---------- Watchlist tab: the selected list with prices; tap a coin to chart it ---------- */
 const WV={on:false,px:{},tm:null};
-const wvCoin=s=>{const b=s.replace(/USDT$/,"");return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
+const wvCoin=s=>{const b=api(s).replace(/USDT$/,"");return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
 function wvDraw(){const el=q("#wv");if(!el)return;const W=wl();
   el.innerHTML=`<div class="wv-h"><h2>Watchlist</h2><button class="chip wv-edit">Edit lists</button></div>
 <div class="wv-tabs">${S.wls.map((w,i)=>`<button class="chip wv-t${i===S.wi?" on":""}" data-i="${i}">${esc(w.n)} <span class="wv-c">${w.s.length}</span></button>`).join("")}<button class="chip wv-new" aria-label="New watchlist">＋ New</button></div>
-<div class="wv-l">${W.s.length?W.s.map(s=>{const t=WV.px[s];return`<button class="stock wv-r${s===S.sym?" cur":""}" data-s="${esc(s)}">${wvCoin(s)}<div class="grow"><div class="sy">${esc(s)}</div><div class="nmx">${esc(symName(s))}</div></div><div class="px">${t?`<span class="wv-p">${fp(t.p)}</span><br><span class="chg ${t.c>=0?"up":"dn"}">${t.c>=0?"+":""}${(t.c*100).toFixed(2)}%</span>`:`<span class="wv-p sub">…</span>`}</div></button>`}).join("")
+<div class="wv-l">${W.s.length?W.s.map(s=>{const t=WV.px[s];return`<button class="stock wv-r${s===S.sym?" cur":""}" data-s="${esc(s)}">${wvCoin(s)}<div class="grow"><div class="sy">${esc(symLab(s))}</div><div class="nmx">${esc(symName(s))}</div></div><div class="px">${t?`<span class="wv-p">${fp(t.p)}</span><br><span class="chg ${t.c>=0?"up":"dn"}">${t.c>=0?"+":""}${(t.c*100).toFixed(2)}%</span>`:`<span class="wv-p sub">…</span>`}</div></button>`}).join("")
   :`<div class="empty">${esc(W.n)} is empty. Add coins below, or tap ☆ on the Chart tab.</div>`}</div>
 <div class="wv-ft"><button class="chip wv-add">＋ Add coins</button>${W.s.length?`<button class="chip wv-ref" aria-label="Refresh prices">↻ Refresh</button>`:""}</div>
 <div class="sub wv-tip">Tap a coin to open its chart. On the Chart tab, swipe the coin name at the bottom left to step through this list.</div>`;
@@ -747,7 +811,16 @@ function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(!
 
 function toolbar(){
   // timeframe wheel: your starred timeframes (and the one in use); coin wheel: the selected watchlist (and the coin in use)
-  const shown=allTfs().filter(t=>S.fav.includes(t.k)||t.k===S.tf);wheel(WT,shown.map(t=>t.k));
+  const A=allTfs(),shown=A.filter(t=>S.fav.includes(t.k)||t.k===S.tf);
+  let lo=shown.filter(t=>t.sec<WEEK),hi=shown.filter(t=>t.sec>=WEEK);
+  if(lo.length<2)lo=A.filter(t=>t.sec<WEEK&&(FAV0.includes(t.k)||t.k===WT.cur()));// nothing starred below a week: the usual ones
+  if(hi.length<2)hi=A.filter(t=>t.sec>=WEEK&&(!t.c||t.k===S.tf||S.fav.includes(t.k)));// fewer than two starred: every built-in weekly and longer
+  if(!lo.some(t=>t.k===WT.cur()))lo.push(A.find(t=>t.k===WT.cur())||A[0]);if(!hi.some(t=>t.k===WT2.cur()))hi.push(A.find(t=>t.k===WT2.cur())||A[A.length-1]);
+  const so=(a,b)=>a.sec-b.sec;wheel(WT,lo.sort(so).map(t=>t.k));wheel(WT2,hi.sort(so).map(t=>t.k));
+  // desktop: the starred timeframes as buttons at the top left (no wheels), like TradingView on a computer
+  const dt=q("#cg-dtf");if(dt){dt.innerHTML=shown.map(t=>`<button data-tf="${t.k}" class="${t.k===S.tf?"on":""}">${esc(t.l)}</button>`).join("")+`<button class="dtf-m" data-tf="+" aria-label="All timeframes" title="All timeframes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
+    dt.onclick=e=>{const b=e.target.closest("[data-tf]");if(!b)return;if(b.dataset.tf==="+")openIntervals();else setTf(b.dataset.tf)}}
+  const H=isHi(S.tf),w1=q("#cg-wheel"),w2=q("#cg-wheel2");if(w1)w1.classList.toggle("idle",H);if(w2)w2.classList.toggle("idle",!H);
   const L=wl().s.slice();if(!L.includes(S.sym))L.unshift(S.sym);wheel(WS,L);
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
   q("#cg-fx").onclick=openPicker;q("#cg-more").onclick=openMore;
@@ -791,7 +864,7 @@ const DCOL=["#2962ff","#f23645","#089981","#ff9800","#9c27b0","#111111","#ffffff
 const FIB=[0,.236,.382,.5,.618,.786,1];
 const D={list:[],tool:null,pend:null,sel:null,hide:false,magnet:false,drag:null};CH.draw=D;
 // drawings are kept per coin: "cg-draw" for BTCUSDT (as before), "cg-draw:SYMBOL" for the others
-const dkey=()=>sym()==="BTCUSDT"?"cg-draw":"cg-draw:"+sym();
+const dkey=()=>S.sym==="BTCUSDT"?"cg-draw":"cg-draw:"+S.sym;
 function dload(){D.list=[];try{D.list=JSON.parse(localStorage.getItem(dkey())||"[]")}catch(e){}if(!Array.isArray(D.list))D.list=[]}
 dload();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
@@ -914,6 +987,15 @@ function initDraw(){
     CH.chart.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:q("#cg-card").classList.contains("full")},handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true},mouseWheel:true,pinch:true}});
     if(g.moved){D.dragged=true;setTimeout(()=>D.dragged=false,350);dsave()}};
   el.addEventListener("pointerup",end,{capture:true});el.addEventListener("pointercancel",end,{capture:true});
+  // mouse wheel or trackpad over the price column: stretch or squeeze the prices (the chart with it), like TradingView.
+  // Done as a short drag on the column, so it works the same in Log mode. Wheel up stretches, wheel down squeezes.
+  el.addEventListener("wheel",e=>{if(!CH.chart||D.drag)return;const r=el.getBoundingClientRect(),pw=CH.chart.priceScale("right").width(),ph=CH.chart.paneSize(0).height;
+    const x=e.clientX,y=e.clientY;if(x<r.right-pw||x>r.right||y<r.top||y>r.top+ph)return;
+    e.preventDefault();e.stopPropagation();const t=document.elementFromPoint(x,y);if(!t)return;
+    let dy=e.deltaMode===1?e.deltaY*16:e.deltaY;dy=Math.max(-60,Math.min(60,dy*.5));if(Math.abs(dy)<.5)return;
+    const doc=document.documentElement,mk=(k,yy,on)=>new MouseEvent(k,{bubbles:true,cancelable:true,clientX:x,clientY:yy,screenX:x,screenY:yy,button:0,buttons:on?1:0,view:window});
+    t.dispatchEvent(mk("mousedown",y,1));doc.dispatchEvent(mk("mousemove",y+dy,1));doc.dispatchEvent(mk("mouseup",y+dy,0));
+    clearTimeout(el._ws);el._ws=setTimeout(syncAuto,120)},{capture:true,passive:false});
   document.addEventListener("keydown",e=>{if((e.key==="Delete"||e.key==="Backspace")&&D.sel&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)){D.list=D.list.filter(d=>d.id!==D.sel);D.sel=null;dsave();drawUI();redraw()}
     if(e.key==="Escape"&&(D.tool||D.sel)){setTool(null);D.sel=null;drawUI()}});
   drawUI()}
@@ -933,7 +1015,7 @@ function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
   CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
   S.inds.forEach(i=>delete i.sc);quiet();
-  ts.applyOptions({barSpacing:7,rightOffset:14});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
+  ts.applyOptions({barSpacing:7,rightOffset:18});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
 /* ---------- lifecycle ---------- */
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
 function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolve();
@@ -944,7 +1026,7 @@ function create(){
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
-    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:7},
+    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:18,barSpacing:7},
     handleScroll:{vertTouchDrag:false},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   mainSeries();chartTheme();
@@ -987,6 +1069,10 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
+window.__cgRange=()=>{try{const r=CH.chart.priceScale("right",0).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
+// the site opens straight on the chart, in full screen (the user's ask). Leaving full screen shows the menu and the other tabs.
+// A link ending in #site opens the old start page instead.
+(()=>{if(location.hash==="#site")return;const b=q('nav button[data-v="chart"]');if(!b)return;b.click();setFull(true)})();
 })();
