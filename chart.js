@@ -167,18 +167,18 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
-    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,scaleMargins:d.range?{top:.1,bottom:.06}:{top:.25,bottom:.08}});
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     if(pi&&d.range)CH.lock.push(pi);
     inst._s=ser}
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
   attachDraw();sizePanes(v&&(()=>restoreView({...v,auto:true},true)));fillInds(false)}
 function fitPanes(){// main chart on top, each lower panel the same height
-  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const each=innerWidth<700?135:150,H=el.clientHeight;
+  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const each=innerWidth<700?180:200,H=el.clientHeight;
   const h=Math.max(70,Math.min(each,Math.floor(H*.55/(ps.length-1)))),h0=Math.max(120,H-(ps.length-1)*(h+1));
   if(Math.abs(ps[0].getHeight()-h0)<2&&ps.slice(1).every(p=>Math.abs(p.getHeight()-h)<2))return;
   if(ps[0].setStretchFactor){ps[0].setStretchFactor(h0);for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(h)}else{ps[0].setHeight(h0);for(let i=1;i<ps.length;i++)ps[i].setHeight(h)}}
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
-  const each=innerWidth<700?135:150,H0=el.clientHeight;el.style.setProperty("--cgx",full?"0px":Math.min(n,3)*each+"px");CH.fitAt=Date.now();
+  const each=innerWidth<700?180:200,H0=el.clientHeight;el.style.setProperty("--cgx",full?"0px":Math.min(n,3)*each+"px");CH.fitAt=Date.now();
   requestAnimationFrame(()=>{if(!CH.chart)return;fitPanes();cb&&cb();requestAnimationFrame(()=>{fitPanes();legend()})})}
 function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=bArr();
   for(const inst of S.inds){if(!inst._s)continue;
