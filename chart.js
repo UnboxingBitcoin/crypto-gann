@@ -332,7 +332,9 @@ function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x
   if(x.id==="gann")S.gannP={p:x.p,c:x.c};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
-  w.querySelector(".cg-sh-b").append(...[body].flat());w.onclick=e=>{if(e.target===w||e.target.closest(".cg-x"))closeSheet()};
+  w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
+  // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
+  w.onclick=e=>{if((e.target===w&&downOut)||e.target.closest(".cg-x"))closeSheet()};
   document.body.appendChild(w);document.body.classList.add("cg-sheet-on");vvFit();return w}
 // keep sheets inside the part of the screen the on-screen keyboard leaves free
 function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
@@ -340,6 +342,14 @@ function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
   w.style.setProperty("--vvt",Math.max(0,v.offsetTop)+"px");w.style.setProperty("--vvh",v.height+"px");
   const a=document.activeElement;if(a&&w.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&v.height<innerHeight*.85)requestAnimationFrame(()=>a.scrollIntoView({block:"nearest"}))}
 if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit)}
+// Typing on a touch screen: lift the sheet to the top half, whatever the browser reports about the keyboard.
+// Some Android browsers and app wrappers (WebView) never report the keyboard, so measuring it alone is not enough.
+const isTyping=e=>e&&/^(INPUT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|color|range|button|submit)$/.test(e.type);
+const coarse=()=>matchMedia("(pointer:coarse)").matches;
+document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w||!isTyping(e.target)||!coarse())return;
+  w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
+document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
+  setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
 function closeSheet(){const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on")}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
