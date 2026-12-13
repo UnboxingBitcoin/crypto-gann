@@ -57,7 +57,7 @@ jobs:
       - name: Put the outputs on the android-build branch
         if: always()
         run: |
-          cd out
+          mkdir -p out && cd out
           echo "${GITHUB_SHA}" > source-commit.txt
           git init -q -b android-build
           git config user.name "gann-bot"

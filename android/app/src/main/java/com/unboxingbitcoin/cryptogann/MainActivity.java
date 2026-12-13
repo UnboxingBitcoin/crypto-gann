@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setImmersive(boolean on) {
+    private void setChartFullScreen(boolean on) {
         if (on == immersive) return;
         immersive = on;
         Window w = getWindow();
@@ -297,6 +297,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void setFull(boolean on) { ui.post(() -> setImmersive(on)); }
+        public void setFull(boolean on) { ui.post(() -> setChartFullScreen(on)); }
     }
 }
