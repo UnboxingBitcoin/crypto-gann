@@ -69,6 +69,8 @@ try:
         if "1 received" in sh("shell", "ping", "-c", "1", "-W", "2", "8.8.8.8"): break
         time.sleep(1)
     step("emulator online", "1 received" in sh("shell", "ping", "-c", "1", "-W", "2", "8.8.8.8"))
+    # skip Android's one-time "Viewing full screen" tip, which would swallow the back key
+    sh("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     sh("install", "-r", "-g", APK, check=True)
     sh("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
     time.sleep(6)
