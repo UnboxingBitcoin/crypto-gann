@@ -1,0 +1,44 @@
+--------- beginning of main
+12-13 11:54:05.938  4473  4499 D EGL_emulation: app_time_stats: avg=2016.44ms min=2016.44ms max=2016.44ms count=1
+12-13 11:54:06.951  4473  4499 D EGL_emulation: app_time_stats: avg=72.35ms min=14.34ms max=692.66ms count=14
+12-13 11:54:07.004  4534  4556 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-13 11:54:07.005  4534  4556 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-13 11:54:07.010  4473  4473 I CGApp   : fullscreen true
+12-13 11:54:07.016  4473  4704 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=com.unboxingbitcoin.cryptogann
+12-13 11:54:07.016  4473  4473 I CGApp   : insets 0 0 0 0
+12-13 11:54:07.035  4473  4473 I CGApp   : insets 0 0 0 0
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.153   562   829 W IPCThreadState: Sending oneway calls to frozen process.
+12-13 11:54:08.154  1212  2406 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-13 11:54:08.154  1212  2406 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-13 11:54:08.155  3325  3364 I BugleRcsEngine: Connected state: [1], networkType: [WIFI] [CONTEXT thread_id=65 ]
+12-13 11:54:08.156  3325  3433 I BugleRcsEngine: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference [CONTEXT log_prefix="RcsEngineImpl[DUAL_REG]:[370ddc75-b8f9]>Handler" thread_id=69 ]
+12-13 11:54:08.157  3325  3433 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=69 ]
+--------- beginning of kernel
+12-13 11:54:09.159     0     0 I logd    : logdr: UID=2000 GID=2000 PID=4706 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-13 11:54:09.070  4711  4711 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-13 11:54:09.070  4711  4711 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-13 11:54:09.075   150   150 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-13 11:54:09.075  4711  4712 I Gralloc4: mapper 4.x is not supported
+12-13 11:54:09.220     0     0 I servicemanager: Caller(pid=4711,uid=2000,sid=u:r:shell:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-13 11:54:09.125  1322  1322 I NativeLibHelper: NativeLibHelper.loadLibrary():162 Loaded native library:integrated_shared_object (result=true)
+12-13 11:54:09.127  1322  1322 I StylusModule: StylusModule.onUpdateToolType():770 Update tool type = 0
+--------- beginning of system
+12-13 11:54:09.129   562   582 D AutofillManagerService: onBackKeyPressed()
+12-13 11:54:09.135  4473  4473 I CGApp   : fullscreen false
+12-13 11:54:09.145  4473  4473 I CGApp   : insets 0 24 0 24
+12-13 11:54:09.157  4473  4499 D EGL_emulation: app_time_stats: avg=244.26ms min=5.93ms max=1250.40ms count=9
+12-13 11:54:09.162  4473  4473 I CGApp   : insets 0 24 0 24
+12-13 11:54:11.310     0     0 I logd    : logdr: UID=2000 GID=2000 PID=4720 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-13 11:54:11.217  4725  4725 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-13 11:54:11.217  4725  4725 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-13 11:54:11.223   150   150 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-13 11:54:11.223  4725  4726 I Gralloc4: mapper 4.x is not supported
+12-13 11:54:11.368     0     0 I servicemanager: Caller(pid=4725,uid=2000,sid=u:r:shell:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-13 11:54:11.418     0     0 I logd    : logdr: UID=2000 GID=2000 PID=4727 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns

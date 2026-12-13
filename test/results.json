@@ -1,0 +1,72 @@
+{
+ "steps": [
+  {
+   "step": "emulator online",
+   "ok": false
+  },
+  {
+   "step": "app process running",
+   "ok": true,
+   "pid": "4473"
+  },
+  {
+   "step": "webview page found",
+   "ok": true,
+   "pages": [
+    "https://unboxingbitcoin.github.io/crypto-gann/"
+   ],
+   "socket": "webview_devtools_remote_4473"
+  },
+  {
+   "step": "site loaded in app, bridge injected",
+   "ok": true,
+   "url": "https://unboxingbitcoin.github.io/crypto-gann/",
+   "ua": "Mozilla/5.0 (Linux; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.219 Mobile Safari/537.36 CryptoGannApp/1.1"
+  },
+  {
+   "step": "chart tab shows a live price",
+   "ok": true,
+   "price": "47,696.26-0.02% 24h",
+   "status": ""
+  },
+  {
+   "step": "price after 12 s",
+   "ok": true,
+   "price": "47,709.30-0.02% 24h",
+   "live_dot": "cg-live on rgb(38, 166, 154)",
+   "changed": true
+  },
+  {
+   "step": "swipe on timeframe wheel changes timeframe",
+   "ok": true,
+   "before": "1H 4H 1D 1W 1M",
+   "after": "4H 1D 1W 1M 1m",
+   "at": [
+    160,
+    320
+   ]
+  },
+  {
+   "step": "wheel step vibrates through the app",
+   "ok": true,
+   "calls": 2
+  },
+  {
+   "step": "chart still has a price after timeframe change",
+   "ok": true
+  },
+  {
+   "step": "full screen button",
+   "ok": true,
+   "immersive": true
+  },
+  {
+   "step": "back button leaves full screen, app stays open",
+   "ok": true,
+   "bars_back": true
+  }
+ ],
+ "errors": [],
+ "console": [],
+ "passed": false
+}

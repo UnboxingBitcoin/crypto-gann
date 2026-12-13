@@ -1,0 +1,9 @@
+--------- beginning of main
+12-13 11:54:07.004  4534  4556 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-13 11:54:07.005  4534  4556 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-13 11:54:07.010  4473  4473 I CGApp   : fullscreen true
+12-13 11:54:07.016  4473  4473 I CGApp   : insets 0 0 0 0
+12-13 11:54:07.035  4473  4473 I CGApp   : insets 0 0 0 0
+12-13 11:54:09.135  4473  4473 I CGApp   : fullscreen false
+12-13 11:54:09.145  4473  4473 I CGApp   : insets 0 24 0 24
+12-13 11:54:09.162  4473  4473 I CGApp   : insets 0 24 0 24
