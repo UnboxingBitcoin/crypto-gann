@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Crypto Gann">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div class="wrap">
@@ -279,6 +279,6 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
-<script src="chart.js?v=16"></script>
+<script src="chart.js?v=17"></script>
 </body>
 </html>

@@ -321,10 +321,10 @@ body.cg-sheet-on{overflow:hidden}
 /* big rolling timeframe list over the chart while the wheel moves */
 .cg-whov{position:absolute;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .25s ease;background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .cg-whov.on{opacity:1;transition:opacity .12s ease}
-.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:150px;height:56px;margin:-28px 0 0 -75px;border-radius:14px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:120px;height:45px;margin:-22.5px 0 0 -60px;border-radius:11px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
 .cg-whov .whov-in{position:absolute;left:0;right:0;top:50%;height:0}
-.cg-whov .whov-r{position:absolute;left:0;right:0;top:-26px;height:52px;line-height:52px;text-align:center;font-size:30px;font-weight:700;color:var(--muted);letter-spacing:.5px}
-.cg-whov .whov-r.on{color:var(--tv);font-size:40px}
+.cg-whov .whov-r{position:absolute;left:0;right:0;top:-21px;height:42px;line-height:42px;text-align:center;font-size:24px;font-weight:700;color:var(--muted);letter-spacing:.5px}
+.cg-whov .whov-r.on{color:var(--tv);font-size:32px}
 /* a toast must not cover a sheet's rows: while a sheet is open it shows at the top */
 body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
 /* the timeframe strip scrolls sideways: fade its edges so a cut-off item reads as "more this way" */

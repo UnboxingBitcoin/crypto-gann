@@ -448,7 +448,7 @@ function wheel(shown){const w=q("#cg-wheel");if(!w)return;WH.list=shown.map(t=>t
 function whDraw(){const w=q("#cg-wheel");if(!w)return;const L=WH.list,lab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
   w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*WH.row+WH.off}px)">${k?esc(lab(k)):""}</div>`}).join("");
   // the same list, large, over the middle of the chart while you swipe
-  const o=q("#cg-whov");if(o&&o.classList.contains("on")){const R=52,f=R/WH.row;
+  const o=q("#cg-whov");if(o&&o.classList.contains("on")){const R=42,f=R/WH.row;
     o.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[whMod(WH.i+d)];const y=d*R+WH.off*f,a=Math.max(0,1-Math.abs(y)/(R*3.2)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
       return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(lab(k)):""}</div>`}).join("")}}
 function whShow(on){let o=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
