@@ -31,6 +31,7 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 ### Chart view
 5. **The view stays put when changing timeframe or toggling Cubes** (raised Dec 13). Reset brings back the default zoom, fitted prices and the latest bar.
 6. **Empty space right of the latest candle is 14 bars** on every timeframe (raised twice: 4x was too much).
+   - **Future dates on the time axis** (Dec 14): 500 empty bars after the latest candle, so dates show to the right and the chart scrolls into the future; drawings can be placed there. India counts trading sessions only (9:15 to 15:30, Mon to Fri; holidays not known ahead). A new candle moves the view on when the latest candle is in sight.
 7. **Log applies to the price panel only; Invert flips the price and every indicator panel together** (Dec 14: user asked for one Invert button for the chart and all indicators). Indicator panels stay on a Normal scale (Log was leaking into RSI and squashing it into a thin strip). There is no separate ⇅ or Invert scale setting per panel any more; an old per-panel setting is kept in storage but ignored.
 8. **Range indicators like RSI fill their panel 0 to 100**, with 3% margin top and bottom and the 30 to 70 zone shaded. Panels are 180 px on phones and 200 px on bigger screens.
 9. **Gann Cubes & Squares lines are thin and solid:** primary 40%, secondary light cyan 30%, tertiary 20%. Line thickness and opacity are settings.

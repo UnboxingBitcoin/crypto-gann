@@ -191,7 +191,10 @@ function instName(inst,full){const d=DEF(inst.id);if(!d)return inst.id;if(full)r
   const p=instP(inst),v=(d.params||[]).filter(x=>!x.b&&!x.opts&&!x.h).map(x=>p[x.k]);
   if(p.src&&p.src!=="close")v.push(p.src);return(d.short||d.name)+(v.length?" "+v.join(" "):"")}
 function bArr(){const b=CH.bars;return{o:b.map(x=>x.open),h:b.map(x=>x.high),l:b.map(x=>x.low),c:b.map(x=>x.close),v:b.map(x=>x.volume),ot:b.map(x=>x.ot),t:b.map(x=>x.time),sec:tf().sec}}
-const tAt=i=>{const b=CH.bars;return i<b.length?b[i].time:b[b.length-1].time+(i-b.length+1)*tf().sec};
+// time k bars after the latest candle: the empty future bars on the axis (CH.ft), then evenly spaced past them
+function ftAt(k){const b=CH.bars,f=CH.ft||[],L=b[b.length-1].time;if(k<=0)return L+k*tf().sec;if(k<=f.length)return f[k-1];
+  const i=Math.floor(k);if(i!==k){const a=ftAt(i),c=ftAt(i+1);return a+(k-i)*(c-a)}return(f.length?f[f.length-1]:L)+(k-f.length)*tf().sec}
+const tAt=i=>{const b=CH.bars;return i<b.length?b[i].time:ftAt(i-b.length+1)};
 function fmtFor(m){// series price format for a lower panel, by the size of its values
   if(m>=1e5)return{type:"custom",minMove:1,formatter:fv};
   const d=m>=1?2:m>=.01?4:6;return{type:"custom",minMove:10**-d,formatter:v=>nf(d).format(v)}}
@@ -332,14 +335,28 @@ class GannPrim{
 
 function drawAll(){if(!CH.chart)return;
   CH.byTime=new Map(CH.bars.map((b,i)=>[b.time,i]));
-  CH.main.setData(mainData());fillInds();legend();redraw()}
+  CH.main.setData(mainData());setFut();fillInds();legend();redraw()}
+/* ---------- future dates on the time axis: empty bars after the latest candle ---------- */
+const FUT=500,FUT_END=Date.UTC(2100,0,1)/1000;
+function addMo(t,n){const d=new Date(t*1000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes())/1000}
+function futTimes(){const b=CH.bars;if(!b.length)return[];const t0=b[b.length-1].time,g=tf().g||{},s=tf().sec,out=[];
+  if(CH.dly&&s<86400)return out;// daily-only file shown on a smaller timeframe
+  for(let i=1,t=t0;i<=FUT;i++){t=g.mo?addMo(t0,g.mo*i):t0+s*i;if(t>FUT_END)break;out.push({time:t})}
+  return out}
+function setFut(){const f=futTimes();CH.ft=f.map(x=>x.time);if(!CH.fut)return;try{CH.fut.setData(f)}catch(e){}}
+// latest candle 18 bars from the right edge, at the zoom in use (w = bars across the screen)
+function toLatest(w){if(!CH.chart||!CH.bars.length)return;const ts=CH.chart.timeScale(),n=CH.bars.length-1;
+  if(!w){const r=ts.getVisibleLogicalRange();w=r?r.to-r.from:ts.width()/ts.options().barSpacing}
+  ts.setVisibleLogicalRange({from:n+18-w,to:n+18})}
 function pushLive(b){// b: one bar from the live feed
   const a=CH.bars,l=a[a.length-1];if(!l||b.time<l.time)return;
-  const isNew=b.time>l.time;if(isNew){a.push(b);CH.byTime.set(b.time,a.length-1)}else a[a.length-1]=b;
+  const isNew=b.time>l.time;let lr=null;if(isNew){lr=CH.chart.timeScale().getVisibleLogicalRange();a.push(b);CH.byTime.set(b.time,a.length-1)}else a[a.length-1]=b;
   if(S.type==="line"||S.type==="area")CH.main.update({time:b.time,value:b.close});
   else if(S.type==="ha"){const p=a.length>1?heikin(a.slice(-60)):[];CH.main.update(p[p.length-1])}
   else CH.main.update({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close});
   const v=S.inds.find(x=>x.id==="vol"&&x._s);if(v)v._s[0].update(volData([b])[0]);
+  if(isNew){setFut();// the view moves on with a new candle when the latest candle was in sight
+    const g=lr?lr.to-(a.length-2):null;if(g!=null&&g>=-1&&g<FUT)try{CH.chart.timeScale().setVisibleLogicalRange({from:lr.from+1,to:lr.to+1})}catch(e){}}
   if(S.inds.some(x=>x._s&&x.id!=="vol"))tickInds(isNew);
   if(!CH.lf)CH.lf=requestAnimationFrame(()=>{CH.lf=0;if(!CH.hover)legend();header()})}// once per frame, however many ticks arrive
 
@@ -953,11 +970,12 @@ const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e
 const shift=()=>tf().sec<86400?tzOff():0;
 function tToL(at){// absolute time -> fractional bar index on the current chart
   const b=CH.bars,n=b.length;if(!n)return null;const t=at+shift(),s=tf().sec;
-  if(t<=b[0].time)return(t-b[0].time)/s;if(t>=b[n-1].time)return n-1+(t-b[n-1].time)/s;
+  if(t<=b[0].time)return(t-b[0].time)/s;
+  if(t>=b[n-1].time){const f=CH.ft||[];let p=b[n-1].time;for(let k=0;k<f.length;k++){if(t<=f[k])return n-1+k+(t-p)/(f[k]-p);p=f[k]}return n-1+f.length+(t-p)/s}
   let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(b[m].time<=t)lo=m;else hi=m}
   return lo+(t-b[lo].time)/(b[hi].time-b[lo].time)}
 function lToT(l){const b=CH.bars,n=b.length,s=tf().sec;let t;
-  if(l<=0)t=b[0].time+l*s;else if(l>=n-1)t=b[n-1].time+(l-n+1)*s;else{const i=Math.floor(l);t=b[i].time+(l-i)*(b[i+1].time-b[i].time)}
+  if(l<=0)t=b[0].time+l*s;else if(l>=n-1)t=ftAt(l-n+1);else{const i=Math.floor(l);t=b[i].time+(l-i)*(b[i+1].time-b[i].time)}
   return Math.round(t-shift())}
 const xOf=pt=>{const l=tToL(pt.t);return l==null?null:CH.chart.timeScale().logicalToCoordinate(l)};
 const yOf=pt=>CH.main.priceToCoordinate(pt.p);
@@ -1101,7 +1119,7 @@ function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
   CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
   S.inds.forEach(i=>delete i.sc);quiet();
-  ts.applyOptions({barSpacing:7,rightOffset:18});ts.scrollToRealTime();sizePanes();syncAuto();toast("Chart reset")}
+  ts.applyOptions({barSpacing:7});toLatest(ts.width()/7);sizePanes();syncAuto();toast("Chart reset")}
 /* ---------- lifecycle ---------- */
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
 function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolve();
@@ -1112,9 +1130,10 @@ function create(){
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
-    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:18,barSpacing:7},
+    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7},
     handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
+  CH.fut=CH.chart.addSeries(L.LineSeries,{color:"rgba(0,0,0,0)",lineVisible:false,pointMarkersVisible:false,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});// holds only empty future bars, so the time axis shows dates to the right
   mainSeries();chartTheme();
   CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p);if(window.cgAlerts)cgAlerts.cross(p)});
   CH.chart.subscribeClick(p=>{if(window.cgAlerts)cgAlerts.tap(p)});
@@ -1128,7 +1147,7 @@ function create(){
   ["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{CH.pd=1},{passive:true,capture:true}));
   ["pointerup","mouseup","touchend","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>{if(CH.pd){CH.pd=0;after()}},{passive:true,capture:true}));
   new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
-  q("#cg-latest").onclick=()=>CH.chart.timeScale().scrollToRealTime();
+  q("#cg-latest").onclick=()=>toLatest();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
   toolbar();initDraw();histReset()}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
@@ -1175,7 +1194,7 @@ async function reload(force){
     // last candle on screen: it stays at the same spot, with the same zoom; looking back in history: the same dates stay in view
     if(k&&k.end){const e=CH.bars.length-1+k.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-w,to:e})}
     else if(mid!=null&&mid>=0&&mid<CH.bars.length-2){const m=Math.max(mid,w/2-1);CH.chart.timeScale().setVisibleLogicalRange({from:m-w/2,to:m+w/2})}// same date in the middle; if this timeframe doesn't go back that far, the latest candles (below)
-    else CH.chart.timeScale().scrollToRealTime();
+    else toLatest();
     // the price column keeps the same top and bottom prices on a timeframe change, Auto or not (Dec 14: "I don't want it to scale
     // vertically. I want it to stay as it was before I changed the time frame"); tap Auto to fit the new candles
     const same=k&&k.pr&&isFinite(k.pr.from)&&isFinite(k.pr.to)&&(k.end||(mid!=null&&mid>=0&&mid<CH.bars.length-2));
@@ -1209,6 +1228,7 @@ window.CG={S,quiet,toast,sheet,h2el,esc,
       if(tf0&&tf1!==tf0&&allTfs().some(t=>t.k===tf1)){S.tf=tf0;setTf(tf1)}}
     toolbar();histReset();try{legend();header()}catch(e){}if(WV.on){wvDraw();wvLoad()}}};
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
+window.__cgSetTf=k=>setTf(k);window.__cgPush=b=>pushLive(b);// for tests
 window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
 window.__cgKey=()=>CH.key+":"+CH.bars.length;
 window.__cgLast=(g,w)=>{const ts=CH.chart.timeScale(),n=CH.bars.length-1;if(g!=null){ts.setVisibleLogicalRange({from:n+g-w,to:n+g})}const r=ts.getVisibleLogicalRange();return{x:Math.round(ts.logicalToCoordinate(n)),bs:+ts.options().barSpacing.toFixed(2),mid:new Date(lToT((r.from+r.to)/2)*1000).toISOString().slice(0,10),n:CH.bars.length}};
