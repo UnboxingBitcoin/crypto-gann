@@ -47,18 +47,23 @@ function keepAll(){clearTimeout(KEEP.t);KEEP.t=setTimeout(async()=>{try{const o=
   keepDB().then(db=>new Promise(ok=>{const r=db.transaction("kv").objectStore("kv").get("all");r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)})).then(v=>{
     if(!v||!v.o||!v.o["cg-chart"]||localStorage.getItem("cg-chart"))return;
     for(const k in v.o)if(localStorage.getItem(k)==null)localStorage.setItem(k,v.o[k]);sessionStorage.setItem("cg-kept","1");location.reload()}).catch(()=>{})})();
-const quiet=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}keepAll()};// save without an undo step
+const quiet=()=>{try{localStorage.setItem("cg-chart",JSON.stringify(S,(k,v)=>k[0]==="_"?undefined:v))}catch(e){}keepAll();if(window.cgSync)cgSync.touch()};// save without an undo step
 const save=()=>{quiet();rec()};
 try{if(localStorage.getItem("cg-chart"))keepAll()}catch(e){}
 
 const CH={chart:null,main:null,lock:[],bars:[],src:"",ws:null,poll:null,loading:false,done:false,gen:0,day:null};
 window.CH=CH;
 const q=s=>document.querySelector(s);
+function norm(){
+if(!Array.isArray(S.inds))S.inds=[];
 if(!Array.isArray(S.fav))S.fav=FAV0.slice();
 if(!Array.isArray(S.cust))S.cust=[];
 if(typeof S.sym!=="string"||!/^[A-Z0-9]{2,20}(\.\d{1,2})?$/.test(S.sym))S.sym="BTCUSDT";
 if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Crypto",s:["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","DOGEUSDT"]}];
-if(!(S.wi>=0&&S.wi<S.wls.length))S.wi=0;
+S.wls=S.wls.filter(w=>w&&typeof w==="object");if(!S.wls.length)S.wls=[{n:"Crypto",s:["BTCUSDT"]}];
+S.wls.forEach(w=>{if(!Array.isArray(w.s))w.s=[];w.n=String(w.n||"Watchlist")});
+if(!(S.wi>=0&&S.wi<S.wls.length))S.wi=0}
+norm();
 // Extra charts of the same coin: "BTCUSDT.2", "BTCUSDT.3"… use the same prices but keep their own drawings and price-column settings.
 const api=k=>String(k).split(".")[0],cpy=k=>String(k).split(".")[1]||"";
 const symLab=k=>{const a=SPEC[api(k)]?SPEC[api(k)].lab:api(k);return cpy(k)?a+" "+cpy(k):a},symShort=k=>SPEC[api(k)]?symLab(k):cpy(k)?api(k).replace(/(USDT|USDC|FDUSD|BUSD)$/,"")+" "+cpy(k):k;
@@ -844,7 +849,8 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
       <div class="st-g">Price column</div><div class="mo-row"><button class="mo-c${a?" on":""}" data-mo="auto">Auto</button><button class="mo-c${S.log?" on":""}" data-mo="log">Log</button><button class="mo-c${S.inv?" on":""}" data-mo="inv">Invert</button><button class="mo-c" data-mo="reset">Reset chart</button></div>
       <div class="st-g">Gann</div><div class="mo-row"><button class="mo-c${g?" on":""}" data-mo="gann">◆ Cubes &amp; Squares ${g?"on":"off"}</button>${g?`<button class="mo-c" data-mo="gset">Cubes settings</button>`:""}</div>
       <div class="st-g">Undo</div><div class="mo-row"><button class="mo-c" data-mo="undo"${HI.i<=0?" disabled":""}>Undo</button><button class="mo-c" data-mo="redo"${HI.i>=HI.st.length-1?" disabled":""}>Redo</button></div>
-      <div class="st-g">Lists</div><div class="mo-row"><button class="mo-c" data-mo="iv">All timeframes and favourites</button><button class="mo-c" data-mo="wl">Watchlists</button></div>`};
+      <div class="st-g">Lists</div><div class="mo-row"><button class="mo-c" data-mo="iv">All timeframes and favourites</button><button class="mo-c" data-mo="wl">Watchlists</button></div>
+      <div class="st-g">Account</div><div class="mo-row"><button class="mo-c" data-mo="nostr">${window.cgSync?esc(cgSync.label()):"Nostr sign-in"}</button></div>`};
   draw();
   body.onclick=e=>{const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]");
     if(t){setType(t.dataset.ty);draw()}
@@ -856,6 +862,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
       else if(k==="gset"){const x=S.inds.find(z=>z.id==="gann"&&!z.hide);if(x)openSettings(x.u);return}
       else if(k==="undo"||k==="redo"){undo(k==="undo"?-1:1)}
       else if(k==="iv"){openIntervals();return}else if(k==="wl"){openWatch();return}
+      else if(k==="nostr"){if(window.cgSync)cgSync.open();return}
       draw()}}}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
 function scaleApply(){if(!CH.chart)return;CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});
@@ -927,7 +934,7 @@ const dkey=()=>S.sym==="BTCUSDT"?"cg-draw":"cg-draw:"+S.sym;
 function dload(){D.list=[];try{D.list=JSON.parse(localStorage.getItem(dkey())||"[]")}catch(e){}if(!Array.isArray(D.list))D.list=[]}
 dload();
 try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag})}catch(e){}
-const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}keepAll();rec()};
+const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}keepAll();rec();if(window.cgSync)cgSync.touchD(dkey())};
 const shift=()=>tf().sec<86400?tzOff():0;
 function tToL(at){// absolute time -> fractional bar index on the current chart
   const b=CH.bars,n=b.length;if(!n)return null;const t=at+shift(),s=tf().sec;
@@ -1176,6 +1183,14 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
     const f=b[0].time;CH.bars=CH.bars.filter(x=>x.time<f).concat(b);drawAll();header()}catch(e){}
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
+// for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
+window.CG={S,quiet,toast,sheet,h2el,esc,
+  apply(w,key){if(w==="d"){if(key===dkey()){dload();D.sel=null;D.pend=null;histReset();if(CH.chart){drawUI();redraw()}}return}
+    const tf1=S.tf,tf0=window.CG._tf;norm();uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;
+    if(CH.chart&&CH.main){const v=snapView();HI.mute=1;try{clearInds();mainSeries();drawAll();buildInds(false);
+      CH.chart.priceScale("right",0).applyOptions(scaleOpts());restoreView(v,true)}finally{HI.mute=0}
+      if(tf0&&tf1!==tf0&&allTfs().some(t=>t.k===tf1)){S.tf=tf0;setTf(tf1)}}
+    toolbar();histReset();try{legend();header()}catch(e){}if(WV.on){wvDraw();wvLoad()}}};
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
 window.__cgKey=()=>CH.key+":"+CH.bars.length;
