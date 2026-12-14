@@ -21,7 +21,7 @@ const TFS=[
   {k:"6M",l:"6M",sec:15552000,b:"1M",n:6,cb:86400,g:{mo:6}},{k:"12M",l:"12M",sec:31536000,b:"1M",n:12,cb:86400,g:{mo:12}}];
 const FAV0=["1m","5m","15m","1h","4h","1d","1w","1M"];
 const TYPES=[["candles","Candles"],["hollow","Hollow candles"],["bars","Bars"],["ha","Heikin Ashi"],["line","Line"],["area","Area"]];
-const MAX_BARS=20000;
+const MAX_BARS=20000,JUMP_MAX=75000;// scrolling back loads up to 20,000 candles; jumping to a date seen on another timeframe up to 60,000
 
 const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:"BTCUSDT"};
 const HI={st:[],i:-1,mute:0,t:0};// undo / redo history
@@ -647,7 +647,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
 /* ---------- toolbar ---------- */
-function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=snapView();S.tf=k;if(inLo(k))S.tfLo=k;if(inHi(k))S.tfHi=k;
+function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=CH.fillKeep||snapView();S.tf=k;if(inLo(k))S.tfLo=k;if(inHi(k))S.tfHi=k;
   if(!inLo(k))S.tfW=2;else if(!inHi(k))S.tfW=1;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Timeframes",body);
@@ -1060,7 +1060,7 @@ function initDraw(){
 function snapView(){if(!CH.chart||!CH.main||!CH.bars.length)return null;const ts=CH.chart.timeScale(),ps=CH.chart.priceScale("right",0),lr=ts.getVisibleLogicalRange();if(!lr)return null;
   let pr=null;try{pr=ps.getVisibleRange()}catch(e){}
   const gap=lr.to-(CH.bars.length-1);// bars between the last candle and the right edge
-  return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:gap>=-1,gap,rt:lToT(lr.to)}}
+  return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:gap>=-1,gap,rt:lToT(lr.to),mt:lToT((lr.from+lr.to)/2)}}
 function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScale("right",0);
   if(time)try{CH.chart.timeScale().setVisibleLogicalRange(v.lr)}catch(e){}
   if(!v.auto&&S.log&&!time)ps.applyOptions({autoScale:true});
@@ -1115,8 +1115,16 @@ async function bcFresh(g){// cached candles are on screen: add what's newer
     const v=snapView();
     if(CH.raw){CH.raw=CH.raw.filter(x=>x.ot<b[0].ot).concat(b);CH.bars=built(t)}else CH.bars=CH.bars.filter(x=>x.time<b[0].time).concat(b);
     drawAll();if(v&&v.end){const e=CH.bars.length-1+v.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-(v.lr.to-v.lr.from),to:e})}header();bcSave()}catch(e){}}
+async function fillTo(ms,g){// load older candles until the chart reaches ms (a date you were looking at on another timeframe)
+  const t=tf(),bs=(t.n?t.sec/t.n:t.sec)*1000,first=()=>(CH.raw||CH.bars)[0].ot;
+  while(!CH.done&&first()>ms&&CH.bars.length<JUMP_MAX){
+    const f=first(),pages=Math.min(8,Math.ceil((f-ms)/(1000*bs))+1);
+    const rs=await Promise.all(Array.from({length:pages},(_,i)=>bnKlines(t,"limit=1000&endTime="+(f-1-i*1000*bs)).catch(()=>null)));
+    if(g!==CH.gen||rs.some(x=>!x))return;
+    const m=new Map();rs.forEach(x=>x.forEach(y=>{if(y.ot<f)m.set(y.ot,y)}));if(rs.some(x=>x.length<1000))CH.done=true;if(!m.size){CH.done=true;break}
+    const older=[...m.values()].sort((a,b)=>a.ot-b.ot);if(CH.raw){CH.raw=older.concat(CH.raw);CH.bars=built(t)}else CH.bars=older.concat(CH.bars)}}
 async function reload(force){
-  bcSave();const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
+  bcSave();CH.fillKeep=null;const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
   if(force){BC.delete(key)}else if(!BC.has(key)&&BCP.has(key)){status(`Loading ${base()} candles…`);await BCP.get(key);if(g!==CH.gen)return}
   let c=force?null:BC.get(key);if(c&&c.src!=="Binance"&&Date.now()-c.at>(c.tx?3e5:12e4))c=null;
@@ -1124,11 +1132,19 @@ async function reload(force){
   try{let b;CH.busy=true;
     if(c){CH.raw=c.raw;CH.tx=c.tx;CH.src=c.src;b=c.bars;CH.dly=c.dly;if(c.dly)CH.chart.applyOptions({timeScale:{timeVisible:false}})}
     else{CH.dly=false;b=await loadBars();if(g!==CH.gen)return;CH.dly=!!(CH.tx&&tf().sec<86400)}
-    CH.busy=false;CH.key=key;CH.bars=b;if(c)CH.done=c.done;status("");const k=CH.keep;CH.keep=null;CH.main.applyOptions({priceFormat:pxFmt()});drawAll();buildInds(false);
-    const to=k&&!k.end?tToL(k.rt):null,w=k?Math.max(10,k.lr.to-k.lr.from):0;
+    CH.key=key;CH.bars=b;if(c)CH.done=c.done;const k=CH.keep;CH.keep=null;const w=k?Math.max(10,k.lr.to-k.lr.from):0;
+    // looking back in history: fetch older candles until the same date is on this timeframe too
+    if(k&&!k.end&&k.mt!=null&&CH.src==="Binance"){const ms=(k.mt-w/2*tf().sec)*1000;
+      const t=tf(),need=((CH.raw||CH.bars)[0].ot-ms)/((t.n?t.sec/t.n:t.sec)*1000);
+      if(need>0&&(CH.raw||CH.bars).length+need>JUMP_MAX)k.mt=null;// this timeframe can't reach that far back: show the latest candles
+      else if(need>0){CH.fillKeep=k;status(`Loading ${base()} candles from ${new Date(k.mt*1000).toLocaleDateString("en-IN",{month:"short",year:"numeric"})}…`);
+        await fillTo(ms,g);if(g!==CH.gen)return;CH.fillKeep=null}}
+    CH.busy=false;status("");CH.main.applyOptions({priceFormat:pxFmt()});drawAll();buildInds(false);
+    const mid=k&&!k.end&&k.mt!=null?tToL(k.mt):null;
     // last candle on screen: it stays at the same spot, with the same zoom; looking back in history: the same dates stay in view
     if(k&&k.end){const e=CH.bars.length-1+k.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-w,to:e})}
-    else if(to!=null&&to>w*.5&&to<CH.bars.length-2)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to});else CH.chart.timeScale().scrollToRealTime();
+    else if(mid!=null&&mid<CH.bars.length-2){const m=Math.max(mid,w/2-1);CH.chart.timeScale().setVisibleLogicalRange({from:m-w/2,to:m+w/2})}// same date in the middle (or the oldest candles, if this timeframe doesn't go back that far)
+    else CH.chart.timeScale().scrollToRealTime();
     const last=CH.bars[CH.bars.length-1].close;
     if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
     else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();
@@ -1153,7 +1169,7 @@ function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTo
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
 window.__cgKey=()=>CH.key+":"+CH.bars.length;
-window.__cgLast=(g,w)=>{const ts=CH.chart.timeScale(),n=CH.bars.length-1;if(g!=null){ts.setVisibleLogicalRange({from:n+g-w,to:n+g})}return{x:Math.round(ts.logicalToCoordinate(n)),bs:+ts.options().barSpacing.toFixed(2)}};
+window.__cgLast=(g,w)=>{const ts=CH.chart.timeScale(),n=CH.bars.length-1;if(g!=null){ts.setVisibleLogicalRange({from:n+g-w,to:n+g})}const r=ts.getVisibleLogicalRange();return{x:Math.round(ts.logicalToCoordinate(n)),bs:+ts.options().barSpacing.toFixed(2),mid:new Date(lToT((r.from+r.to)/2)*1000).toISOString().slice(0,10),n:CH.bars.length}};
 window.__cgInfo=()=>({n:CH.bars.length,first:CH.bars[0]?new Date(CH.bars[0].ot).toISOString().slice(0,10):null,lastT:CH.bars.length?new Date(CH.bars[CH.bars.length-1].ot).toISOString().slice(0,10):null,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,src:CH.src,sym:S.sym,tf:S.tf,fund:!!CH.fund,day:CH.day});// for tests
 window.__cgRange=(p=0)=>{try{const r=CH.chart.priceScale("right",p).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload(true)};
