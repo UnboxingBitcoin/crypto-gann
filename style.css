@@ -610,3 +610,20 @@ html.cg-app .cg-card.full .cg-tvb{padding-bottom:6px}
 .ns-relay{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--tv-line)}
 .ns-dot{width:8px;height:8px;border-radius:50%;flex:none}
 .ns-grow{flex:1;min-width:0;overflow:hidden}
+
+/* price alerts: the + on the price column and the bell's sheet */
+.cg-al-plus{position:absolute;z-index:6;width:22px;height:22px;border-radius:6px;border:1px solid var(--tv-line);background:var(--card);color:var(--ink);display:none;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.cg-al-plus.on{display:flex}
+.cg-al-plus svg{width:14px;height:14px}
+.cg-al-plus:hover{background:var(--tv);color:#fff;border-color:var(--tv)}
+@media (pointer:coarse){.cg-al-plus{width:30px;height:30px;margin:-4px 0 0 -8px}.cg-al-plus svg{width:17px;height:17px}}
+.cg-al-n{position:absolute;top:3px;right:2px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--tv);color:#fff;font-size:10px;font-weight:700;line-height:15px;text-align:center}
+.al-row,.al-h{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--tv-line)}
+.al-row .al-p{flex:1;min-width:0;margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.al-d{flex:none;width:64px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.al-dir{flex:none;width:16px;text-align:center;font-size:12px}
+.al-dir.up{color:#089981}.al-dir.down{color:#f23645}
+.al-h b{flex:1;font-variant-numeric:tabular-nums}
+.al-add{margin-top:6px}.al-add .pk-q{flex:1;margin:0}
+.al-status{margin:8px 2px 0;min-height:16px}
+.ns-link:disabled{opacity:.4;cursor:default}
