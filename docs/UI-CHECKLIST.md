@@ -31,7 +31,7 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 ### Chart view
 5. **The view stays put when changing timeframe or toggling Cubes** (raised Dec 13). Reset brings back the default zoom, fitted prices and the latest bar.
 6. **Empty space right of the latest candle is 14 bars** on every timeframe (raised twice: 4x was too much).
-7. **Log and Invert apply to the price panel only.** New indicator panels are forced to Normal and not inverted. (Log was leaking into RSI and squashing it into a thin strip.)
+7. **Log applies to the price panel only; Invert flips the price and every indicator panel together** (Dec 14: user asked for one Invert button for the chart and all indicators). Indicator panels stay on a Normal scale (Log was leaking into RSI and squashing it into a thin strip). There is no separate ⇅ or Invert scale setting per panel any more; an old per-panel setting is kept in storage but ignored.
 8. **Range indicators like RSI fill their panel 0 to 100**, with 3% margin top and bottom and the 30 to 70 zone shaded. Panels are 180 px on phones and 200 px on bigger screens.
 9. **Gann Cubes & Squares lines are thin and solid:** primary 40%, secondary light cyan 30%, tertiary 20%. Line thickness and opacity are settings.
 10. **Log mode never blanks the chart** (it did on 15m and with Cubes, from a stretched price column).
@@ -86,7 +86,7 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - [ ] **Price columns respond on every device, every panel** (broke Dec 13 when the chart started opening in full screen: the touch setting was read before full screen was on, so finger drags on the columns scrolled the page instead). Phone and iPad: a finger drag up or down on the main price column and on the RSI column stretches or squeezes it. Desktop: mouse drag and mouse wheel on the main and RSI columns. Run /tmp/tester/sc.mjs-style checks after any change to full screen, chart options, panels or the wheel handler.
 - [ ] Timeframe and coin wheels play a soft tick at 0.5% volume on each step (Dec 13: 20% was too loud, user asked for a quarter of it, then 10% of that) (Web Audio, starts after the first tap on the page; an iPhone on silent plays no sound), with the vibration tick as before.
 - [ ] Watchlists: "+ Another BTCUSDT chart" adds BTCUSDT 2 with its own drawings; prices still load in the lists.
-- [ ] Lower indicator panels: ⇅ inverts that panel, ⌃ folds it to a chip, and both stay after a reload.
+- [ ] Lower indicator panels: ⌃ folds it to a chip and stays after a reload; no ⇅ button. Invert on the chart flips the price, RSI and MACD together, stays after a reload, and turns all back with one more tap.
 - [ ] Colour buttons open the 80-colour palette with + for custom colours and an Opacity bar.
 - [ ] Wheels show dark ink, never blue, while turning.
 - [ ] Funding list: 1 Day to 1 Year are the current rate carried over that time, matching CoinGlass's tabs.
