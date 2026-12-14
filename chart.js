@@ -489,11 +489,17 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
     if(inst.fold)return`<div class="lg-r" data-u="${inst.u}"><button class="lg-b lg-fold" data-pfold="${inst.u}" aria-label="Show ${esc(instName(inst))}">${dn}<span>${esc(instName(inst))}</span></button></div>`;
     return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}<button class="lg-b lg-fold" data-pfold="${inst.u}" aria-label="Fold ${esc(instName(inst))}">${up}</button></div>`}
   return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}</div>`}
+// the live close rolls its changed digits (Animate UI's sliding number); hovering an older candle shows it plain
+function cRoll(el,b,i,p){const t=fp(b.close),live=i===CH.bars.length-1&&!(p&&p.time!=null),k=S.sym+"|"+S.tf;
+  if(!live||!window.cgMotion)return esc(t);const R=el._roll||(el._roll={});
+  if(R.k!==k){Object.assign(R,{k,t,c:b.close,h:esc(t),at:0});return R.h}
+  if(t===R.t)return Date.now()-R.at<450?R.h:esc(t);// keep a roll on screen until it has finished
+  R.h=cgMotion.roll(R.t,t,b.close>=R.c);R.t=t;R.c=b.close;R.at=Date.now();return R.h}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  let h=`<div class="lg1"><b>${esc(symLab(S.sym))}</b> · ${tf().l} · ${CH.src||""}${frLeg()}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${fp(b.close)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  let h=`<div class="lg1"><b>${esc(symLab(S.sym))}</b> · ${tf().l} · ${CH.src||""}${frLeg()}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
     :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
@@ -537,7 +543,7 @@ function addInd(id){const d=DEF(id);if(!d)return;
   S.inds.push(inst);changed(id);return inst}
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
   if(x.id==="gann")S.gannP={p:x.p,c:x.c};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
-function sheet(title,body,wide){closeSheet();const w=document.createElement("div");w.className="cg-sheet";
+function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const w=document.createElement("div");w.className="cg-sheet"+(re?" re":"");
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
   // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
@@ -557,7 +563,12 @@ document.addEventListener("focusin",e=>{const w=e.target.closest&&e.target.close
   w.classList.add("kb");const f=e.target;setTimeout(()=>{f.scrollIntoView({block:"nearest"});vvFit()},60);setTimeout(()=>f.scrollIntoView({block:"nearest"}),400)});
 document.addEventListener("focusout",e=>{const w=e.target.closest&&e.target.closest(".cg-sheet");if(!w)return;
   setTimeout(()=>{if(!isTyping(document.activeElement)||!w.contains(document.activeElement))w.classList.remove("kb")},400)});
-function closeSheet(){closePal();const w=q(".cg-sheet");if(w)w.remove();document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
+// a sheet that closes slides away as a copy that no code finds any more (class cg-sgh); one sheet replacing another swaps at once
+function dropSheet(now){document.querySelectorAll(".cg-sgh").forEach(g=>g.remove());const w=q(".cg-sheet");if(!w)return;
+  if(now||!window.cgMotion||cgMotion.still()){w.remove();return}
+  w.classList.replace("cg-sheet","cg-sgh");w.classList.remove("re");w.setAttribute("aria-hidden","true");w.inert=true;
+  const done=()=>w.remove();w.addEventListener("animationend",e=>{if(e.target===w.firstElementChild)done()});setTimeout(done,320)}
+function closeSheet(now){closePal();dropSheet(now===true);document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
 let pickQ="";
