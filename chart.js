@@ -892,8 +892,13 @@ function toolbar(){
   syncAuto()}
 
 /* ---------- full screen ---------- */
+// Dec 14: on phones and tablets in full screen, Auto/Log/Invert/Cubes/full screen sit in their own row at the very bottom and the
+// wheels sit above it, so swiping a wheel stays clear of the phone's home swipe ("put the auto login invert button below and wheel thing ... above")
+function placeSc(){const card=q("#cg-card"),sc=q("#cg-sc"),plot=card&&card.querySelector(".cg-plot");if(!sc||!plot)return;
+  const low=card.classList.contains("full")&&(coarse()||document.documentElement.classList.contains("cg-app"));
+  if(low){if(sc.parentNode!==card)card.appendChild(sc)}else if(sc.parentNode!==plot)plot.insertBefore(sc,q("#cg-ur"))}
 function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=card.classList.contains("full");if(was===on)return;
-  card.classList.toggle("full",on);document.body.classList.toggle("chart-full",on);
+  card.classList.toggle("full",on);document.body.classList.toggle("chart-full",on);placeSc();
   q("#cg-full").innerHTML=on?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   q("#cg-full").setAttribute("aria-label",on?"Exit full screen":"Full screen");
   if(CH.chart){CH.chart.applyOptions({handleScroll:{vertTouchDrag:on}});sizePanes()}
