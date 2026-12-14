@@ -1143,7 +1143,7 @@ async function reload(force){
     const mid=k&&!k.end&&k.mt!=null?tToL(k.mt):null;
     // last candle on screen: it stays at the same spot, with the same zoom; looking back in history: the same dates stay in view
     if(k&&k.end){const e=CH.bars.length-1+k.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-w,to:e})}
-    else if(mid!=null&&mid<CH.bars.length-2){const m=Math.max(mid,w/2-1);CH.chart.timeScale().setVisibleLogicalRange({from:m-w/2,to:m+w/2})}// same date in the middle (or the oldest candles, if this timeframe doesn't go back that far)
+    else if(mid!=null&&mid>=0&&mid<CH.bars.length-2){const m=Math.max(mid,w/2-1);CH.chart.timeScale().setVisibleLogicalRange({from:m-w/2,to:m+w/2})}// same date in the middle; if this timeframe doesn't go back that far, the latest candles (below)
     else CH.chart.timeScale().scrollToRealTime();
     const last=CH.bars[CH.bars.length-1].close;
     if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
