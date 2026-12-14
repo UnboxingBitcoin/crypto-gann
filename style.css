@@ -215,13 +215,13 @@ body.chart-full nav{display:none}
 .cg-legend .lg-b:hover{background:var(--tv-hov);color:var(--ink)}
 .cg-legend .inv{color:var(--tv);font-weight:700}
 .cg-plg{top:0;right:76px}
-.cg-sheet{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;
+:is(.cg-sheet,.cg-sgh){position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif;
   --tv:#2962ff;--tv-bg:rgba(41,98,255,.12);--tv-hov:rgba(0,0,0,.05);--tv-line:rgba(0,0,0,.1)}
-html[data-theme=night] .cg-sheet,html[data-theme=noir] .cg-sheet{--tv:#6e95ff;--tv-bg:rgba(110,149,255,.18);--tv-hov:rgba(255,255,255,.07);--tv-line:rgba(255,255,255,.13)}
-html[data-theme=mono] .cg-sheet{--tv:#000}html[data-theme=noir] .cg-sheet{--tv:#fff}
+html[data-theme=night] :is(.cg-sheet,.cg-sgh),html[data-theme=noir] :is(.cg-sheet,.cg-sgh){--tv:#6e95ff;--tv-bg:rgba(110,149,255,.18);--tv-hov:rgba(255,255,255,.07);--tv-line:rgba(255,255,255,.13)}
+html[data-theme=mono] :is(.cg-sheet,.cg-sgh){--tv:#000}html[data-theme=noir] :is(.cg-sheet,.cg-sgh){--tv:#fff}
 .cg-sh{background:var(--card);color:var(--ink);width:100%;max-width:440px;max-height:min(82svh,calc(var(--vvh,100svh) - 10px));border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding-bottom:env(safe-area-inset-bottom)}
 .cg-sh.wide{max-width:560px}
-@media (min-width:700px){.cg-sheet{align-items:center}.cg-sh{border-radius:14px;max-height:min(80svh,calc(var(--vvh,100svh) - 20px))}}
+@media (min-width:700px){:is(.cg-sheet,.cg-sgh){align-items:center}.cg-sh{border-radius:14px;max-height:min(80svh,calc(var(--vvh,100svh) - 20px))}}
 .cg-sh-h{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 8px 16px;border-bottom:1px solid var(--tv-line)}
 .cg-sh-h b{font-size:16px}
 .cg-sh-b{overflow:auto;padding:8px 12px 14px;-webkit-overflow-scrolling:touch}
@@ -336,9 +336,9 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 .cg-legend .lg-b{width:28px;height:26px}
 @media (max-width:370px){.cg-scale .cg-rs{min-width:26px}.cg-type{max-width:100px}}
 /* while typing in a sheet on a touch screen: the sheet sits in the top half, which the keyboard never covers */
-.cg-sheet.kb{align-items:flex-start;padding-top:env(safe-area-inset-top)}
-.cg-sheet.kb .cg-sh{max-height:min(50svh,calc(var(--vvh,100svh) - 10px));border-radius:0 0 16px 16px}
-@media (min-width:700px){.cg-sheet.kb .cg-sh{margin-top:16px;border-radius:14px}}
+:is(.cg-sheet,.cg-sgh).kb{align-items:flex-start;padding-top:env(safe-area-inset-top)}
+:is(.cg-sheet,.cg-sgh).kb .cg-sh{max-height:min(50svh,calc(var(--vvh,100svh) - 10px));border-radius:0 0 16px 16px}
+@media (min-width:700px){:is(.cg-sheet,.cg-sgh).kb .cg-sh{margin-top:16px;border-radius:14px}}
 /* ---------- TradingView-style ticker and bottom bar (PR 17) ---------- */
 #cg-chart{height:calc(clamp(320px,calc(100svh - 318px),900px) + var(--cgx,0px))}
 @media (min-width:700px){#cg-chart{height:calc(clamp(420px,calc(100svh - 300px),900px) + var(--cgx,0px))}}
@@ -627,3 +627,50 @@ html.cg-app .cg-card.full .cg-tvb{padding-bottom:6px}
 .al-add{margin-top:6px}.al-add .pk-q{flex:1;margin:0}
 .al-status{margin:8px 2px 0;min-height:16px}
 .ns-link:disabled{opacity:.4;cursor:default}
+/* ---------- motion, after Animate UI (Dec 14): sheets slide, a highlight glides, the bell rings, price digits roll, toasts slide.
+   Phones set to reduce motion get none of it (the block at the end turns it off). ---------- */
+:is(.cg-sheet,.cg-sgh){animation:cgBgIn .2s ease-out}
+:is(.cg-sheet,.cg-sgh)>.cg-sh{animation:cgShUp .3s cubic-bezier(.22,.9,.3,1)}
+.cg-sheet.re,.cg-sheet.re>.cg-sh{animation:none}
+.cg-sgh{pointer-events:none;animation:cgBgOut .2s ease-in forwards}
+.cg-sgh>.cg-sh{animation:cgShDown .2s ease-in forwards}
+@media (min-width:700px){:is(.cg-sheet,.cg-sgh)>.cg-sh{animation-name:cgShPop}.cg-sgh>.cg-sh{animation-name:cgShDrop}}
+:is(.cg-sheet,.cg-sgh).kb>.cg-sh{animation-name:cgShPop}.cg-sgh.kb>.cg-sh{animation-name:cgShDrop}
+@keyframes cgBgIn{from{background:rgba(0,0,0,0)}}
+@keyframes cgBgOut{to{background:rgba(0,0,0,0)}}
+@keyframes cgShUp{from{transform:translateY(100%)}}
+@keyframes cgShDown{to{transform:translateY(100%)}}
+@keyframes cgShPop{from{transform:translateY(14px) scale(.97);opacity:0}}
+@keyframes cgShDrop{to{transform:translateY(10px) scale(.98);opacity:0}}
+.sheet-bg.on{animation:cgBgIn .2s ease-out}.sheet-bg.on .sheet{animation:cgShUp .3s cubic-bezier(.22,.9,.3,1)}
+/* toasts slide up with a little spring and slide away (from the top while a sheet is open) */
+.cg-toast{transform:translateX(-50%) translateY(18px) scale(.94);transition:opacity .18s ease-in,transform .22s ease-in}
+.cg-toast.on{transform:translateX(-50%);transition:opacity .2s ease-out,transform .38s cubic-bezier(.3,1.45,.5,1)}
+body.cg-sheet-on .cg-toast:not(.on){transform:translateX(-50%) translateY(-18px) scale(.94)}
+/* gliding highlight */
+.gl{position:relative}
+.gl>.glide{position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;transition:transform .34s cubic-bezier(.3,1.2,.5,1),width .34s cubic-bezier(.3,1.2,.5,1),height .34s ease,opacity .15s}
+.gl>:not(.glide){position:relative;z-index:1}
+.gl>.on{background:transparent!important;transition:color .2s}
+nav .in>.glide{background:var(--ink)}
+nav .in.gl>.on svg{background:transparent}
+nav .in.gl>button svg{transition:color .22s .06s}
+#cg-dtf>.glide{background:var(--tv-bg)}
+:is(.chips,.wv-tabs)>.glide{background:var(--accent)}
+:is(.chips,.wv-tabs).gl>.chip{background:transparent}
+/* the bell rings; its count bounces */
+#cg-alerts.ring svg{transform-origin:50% 12%;animation:cgRing .8s ease-in-out}
+@keyframes cgRing{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-7deg)}75%{transform:rotate(3deg)}}
+.cg-al-n.bump{animation:cgBump .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes cgBump{0%{transform:scale(1)}35%{transform:scale(1.45)}100%{transform:scale(1)}}
+/* rolling price digits on the live candle (the legend's C): new digits roll in, green going up, red going down */
+.rl{display:inline-block}
+.rl-u{animation:cgRollU .34s cubic-bezier(.2,.8,.2,1),cgFlashU .9s ease-out}
+.rl-d{animation:cgRollD .34s cubic-bezier(.2,.8,.2,1),cgFlashD .9s ease-out}
+@keyframes cgRollU{from{transform:translateY(60%);opacity:0}}
+@keyframes cgRollD{from{transform:translateY(-60%);opacity:0}}
+@keyframes cgFlashU{from{color:#089981}}
+@keyframes cgFlashD{from{color:#f23645}}
+@media (prefers-reduced-motion:reduce){
+  :is(.cg-sheet,.cg-sgh),:is(.cg-sheet,.cg-sgh)>.cg-sh,.sheet-bg.on,.sheet-bg.on .sheet,#cg-alerts.ring svg,.cg-al-n.bump,.rl-u,.rl-d{animation:none}
+  .cg-toast,.cg-toast.on,.gl>.glide,nav .in.gl>button svg{transition:none}}

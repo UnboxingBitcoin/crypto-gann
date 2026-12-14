@@ -73,13 +73,13 @@ async function checkFired(force){if(!A.list.length||(!force&&Date.now()-firedAt<
     const ids=(await r.json()).ids||{};const hit=A.list.filter(a=>ids[a.id]);if(!hit.length)return;
     hit.forEach(a=>A.hist.unshift(Object.assign({},a,{ft:ids[a.id][0]*1000,fp:ids[a.id][1]})));
     A.hist=A.hist.slice(0,30);A.list=A.list.filter(a=>!ids[a.id]);changed();
-    toast(hit.length>1?`${hit.length} alerts went off`:`Alert at ${money(hit[0].p)} went off`)}
+    if(window.cgMotion)cgMotion.ring();toast(hit.length>1?`${hit.length} alerts went off`:`Alert at ${money(hit[0].p)} went off`)}
   catch(e){}}
 
 /* ---------- set, change, delete ---------- */
 function add(p){p=+p;if(!(p>0))return false;const last=lastPx();
   A.list.push({id:uid(),sym:"BTCUSDT",p,dir:last&&p<last?"down":"up",at:Date.now()});changed();
-  toast(`Alert set at ${money(p)}`+(ready()?"":". Open the bell to turn on notifications"));return true}
+  if(window.cgMotion)cgMotion.ring();toast(`Alert set at ${money(p)}`+(ready()?"":". Open the bell to turn on notifications"));return true}
 function edit(id,p){const a=A.list.find(x=>x.id===id),last=lastPx();if(!a||!(p>0))return;
   // a changed alert is a new one for the watcher: new id, new direction from the current price
   Object.assign(a,{id:uid(),p,dir:last&&p<last?"down":"up",at:Date.now()});changed()}
@@ -104,8 +104,8 @@ function cross(p){if(p&&p.point&&(p.paneIndex||0)===0)show(p.point.y);else if(!m
 function tap(p){if(p&&p.point&&(p.paneIndex||0)===0)show(p.point.y)}
 
 /* ---------- the bell and its sheet ---------- */
-function badge(){const b=document.getElementById("cg-alerts");if(!b)return;let n=b.querySelector(".cg-al-n");
-  const c=A.list.length;if(!c){if(n)n.remove();return}if(!n){n=document.createElement("span");n.className="cg-al-n";b.appendChild(n)}n.textContent=c>99?"99+":c}
+function badge(){const b=document.getElementById("cg-alerts");if(!b)return;const seen=badge.seen;badge.seen=1;let n=b.querySelector(".cg-al-n");
+  const c=A.list.length;if(!c){if(n)n.remove();return}if(!n){n=document.createElement("span");n.className="cg-al-n";b.appendChild(n)}const t=c>99?"99+":String(c);if(n.textContent!==t){n.textContent=t;if(seen&&window.cgMotion)cgMotion.bump(n)}}
 function setStatus(m){status=m;const s=box&&box.querySelector(".al-status");if(s)s.textContent=m}
 function open(){box=IG.h2el(`<div class="ns-box al-box"></div>`);IG.sheet("Price alerts",box);render();pull();checkFired()}
 function render(){if(!box||!box.isConnected)return;const r=IG.ref()||{},last=lastPx(),t=topic(),on=ready();
