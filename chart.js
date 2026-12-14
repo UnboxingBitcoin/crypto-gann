@@ -702,8 +702,8 @@ const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()
 const WS={slow:IOS?1/0.7:1,id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
-// a soft tick sound on each wheel step, at 25% volume (Dec 13: 20% was too loud, made a quarter of it, then 10% of that; Dec 14: too quiet to hear on iPhone, tried 10% and 70%, user heard 70% and chose "make it at 25%") (Web Audio; browsers only allow it after a first tap on the page)
-const SND={ctx:null,buf:null,vol:.25};
+// a soft tick sound on each wheel step, at 7.5% volume (Dec 13: 20% was too loud, made a quarter of it, then 10% of that; Dec 14: too quiet to hear on iPhone, tried 10% and 70%, user heard 70% and chose "make it at 25%", then "make it even 70% lower") (Web Audio; browsers only allow it after a first tap on the page)
+const SND={ctx:null,buf:null,vol:.075};
 function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}// same sound as India Gann: 22 ms, 2.2 kHz, respects the silent switch
     for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*t)*.7+(Math.random()*2-1)*.3)*Math.exp(-t*320)}SND.buf=b}
