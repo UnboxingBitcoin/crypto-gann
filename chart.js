@@ -678,6 +678,10 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Tim
     else if(b){const k=b.dataset.star,i=S.fav.indexOf(k);if(i>=0){if(S.fav.length>1)S.fav.splice(i,1)}else S.fav.push(k);save();toolbar();draw()}}}
 function ivName(t){const n=parseInt(t.k),u=t.k.replace(/\d+/,"");
   const w={m:"minute",h:"hour",d:"day",w:"week",M:"month"}[u]||"";return`${n} ${w}${n>1?"s":""}`}
+function fitAll(){if(!CH.chart)return;
+  CH.chart.panes().forEach((p,i)=>{try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}
+    try{p.getSeries().forEach(se=>{try{se.priceScale().applyOptions({autoScale:true})}catch(e){}})}catch(e){}});
+  S.inds.forEach(i=>delete i.sc);quiet();syncAuto()}
 function syncAuto(){if(!CH.chart)return;
   keepPaneScales();
   if(CH.main&&CH.bars.length){const h=CH.chart.paneSize(0).height,p=CH.main.coordinateToPrice(h/2);// safety net: never leave the candles off the scale
@@ -855,7 +859,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
   body.onclick=e=>{const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]");
     if(t){setType(t.dataset.ty);draw()}
     else if(m){const k=m.dataset.mo;
-      if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}
+      if(k==="auto"){fitAll()}
       else if(k==="log"||k==="inv"){S[k]=!S[k];save();toolbar();scaleApply()}
       else if(k==="reset"){closeSheet();resetView();return}
       else if(k==="gann"){const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}
@@ -891,7 +895,7 @@ function toolbar(){
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
-    if(k==="auto"){CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto();toast("Price column fitted")}
+    if(k==="auto"){fitAll();toast("Chart and indicators fitted")}
     else{S[k]=!S[k];save();toolbar();scaleApply();toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
   // ☆ adds the coin in use to the selected watchlist (★ when it's in it; tap again to take it out)
   const st=q("#cg-star");if(st){const L=wl(),inL=L.s.includes(S.sym);st.textContent=inL?"★":"☆";st.classList.toggle("on",inL);
