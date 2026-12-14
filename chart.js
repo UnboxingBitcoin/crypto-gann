@@ -90,7 +90,8 @@ const tzOff=()=>-new Date().getTimezoneOffset()*60;
 // Intraday bars are shown in local time (like TradingView); daily and longer stay on UTC dates.
 const toT=(ms,t)=>Math.floor(ms/1000)+(t.sec<86400?tzOff():0);
 const dec=v=>{const a=Math.abs(v);return a>=1||!a?2:a>=.01?4:a>=1e-4?6:8};
-const fp=v=>v==null||isNaN(v)?"–":v.toLocaleString("en-US",{minimumFractionDigits:dec(v),maximumFractionDigits:dec(v)});
+const NF={},nf=d=>NF[d]||(NF[d]=new Intl.NumberFormat("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}));// one formatter per decimal count (the price axis formats many numbers each frame)
+const fp=v=>v==null||isNaN(v)?"–":nf(dec(v)).format(v);
 const fv=v=>{const a=Math.abs(v),s=v<0?"-":"";return a>=1e9?s+(a/1e9).toFixed(2)+"B":a>=1e6?s+(a/1e6).toFixed(2)+"M":a>=1e3?s+(a/1e3).toFixed(2)+"K":v.toFixed(2)};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
@@ -120,19 +121,19 @@ const TF1D=()=>TFS.find(x=>x.k==="1d");
 const HF={};// history files, kept for 10 minutes
 async function hfile(p){const c=HF[p.file];if(c&&Date.now()-c.at<6e5)return c.j;const j=await getJSON(DATA+p.file);if(!j||!Array.isArray(j.rows)||!j.rows.length)throw new Error("empty");HF[p.file]={at:Date.now(),j};return j}
 async function specBars(p,t){// daily rows from the file (+ Binance's newer days for BTC), grouped into the timeframe
-  const j=await hfile(p);let rows=j.rows.map(a=>({ot:a[0]*1000,open:a[1],high:a[2],low:a[3],close:a[4],volume:a[5]||0}));
+  const g=CH.gen,j=await hfile(p);if(g!==CH.gen)return[];let rows=j.rows.map(a=>({ot:a[0]*1000,open:a[1],high:a[2],low:a[3],close:a[4],volume:a[5]||0}));
   CH.src=p.live?"History":"Daily file";
   if(p.live){const last=rows[rows.length-1].ot;try{const b=await bnKlines(TF1D(),"limit=1000&startTime="+(last+1));const nw=b.filter(x=>x.ot>last);if(nw.length){rows=rows.concat(nw);CH.src="History + Binance"}}catch(e){}}
-  const d=t.sec<86400?TF1D():t;CH.tx={...d,n:1,g:d.g||{ms:d.sec*1000}};CH.raw=rows;CH.done=true;
+  if(g!==CH.gen)return[];const d=t.sec<86400?TF1D():t;CH.tx={...d,n:1,g:d.g||{ms:d.sec*1000}};CH.raw=rows;CH.done=true;
   if(t.sec<86400){CH.chart.applyOptions({timeScale:{timeVisible:false}});toast(`${p.lab} has daily bars only`)}
   return aggregate(rows,CH.tx)}
 async function loadBars(){
   const t=tf();CH.raw=null;CH.tx=null;const p=spec();
   if(p&&(!p.live||t.sec>=86400)){try{return await specBars(p,t)}catch(e){CH.raw=null;CH.tx=null;if(!p.live)throw e;toast("The full BTC history file isn't ready yet, so this shows Binance's history")}}
-  try{const b=await bnKlines(t,"limit=1000");CH.src="Binance";if(t.n){CH.raw=b;let p=0;const g=CH.gen;
+  const g=CH.gen;try{const b=await bnKlines(t,"limit=1000");if(g!==CH.gen)return[];CH.src="Binance";if(t.n){CH.raw=b;let p=0;
       while(t.n>3&&built(t).length<150&&p++<6&&CH.raw.length){const o=await bnKlines(t,"limit=1000&endTime="+(CH.raw[0].ot-1));if(g!==CH.gen)return[];if(!o.length){CH.done=true;break}CH.raw=o.concat(CH.raw)}
       return built(t)}return b}
-  catch(e){const b=await cbKlines(t);CH.src="Coinbase";return b}}
+  catch(e){if(g!==CH.gen)return[];const b=await cbKlines(t);if(g===CH.gen)CH.src="Coinbase";return b}}
 async function loadOlder(){
   if(CH.loading||CH.done||CH.src!=="Binance"||!CH.bars.length||CH.bars.length>=MAX_BARS)return;
   CH.loading=true;const g=CH.gen,t=tf();
@@ -188,7 +189,7 @@ function bArr(){const b=CH.bars;return{o:b.map(x=>x.open),h:b.map(x=>x.high),l:b
 const tAt=i=>{const b=CH.bars;return i<b.length?b[i].time:b[b.length-1].time+(i-b.length+1)*tf().sec};
 function fmtFor(m){// series price format for a lower panel, by the size of its values
   if(m>=1e5)return{type:"custom",minMove:1,formatter:fv};
-  const d=m>=1?2:m>=.01?4:6;return{type:"custom",minMove:10**-d,formatter:v=>v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}}
+  const d=m>=1?2:m>=.01?4:6;return{type:"custom",minMove:10**-d,formatter:v=>nf(d).format(v)}}
 function compute(inst,B){const d=DEF(inst.id);inst._r=null;if(!d||!d.calc)return;try{inst._r=d.calc(B,instP(inst))}catch(e){console.warn("indicator",inst.id,e)}}
 function plotData(pl,from=0){const o=[];for(let i=from;i<pl.d.length;i++){const v=pl.d[i],t=tAt(i);
   if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||"#26a69a"});else o.push({time:t,value:v})}return o}
@@ -335,7 +336,7 @@ function pushLive(b){// b: one bar from the live feed
   else CH.main.update({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close});
   const v=S.inds.find(x=>x.id==="vol"&&x._s);if(v)v._s[0].update(volData([b])[0]);
   if(S.inds.some(x=>x._s&&x.id!=="vol"))tickInds(isNew);
-  if(!CH.hover)legend();header()}
+  if(!CH.lf)CH.lf=requestAnimationFrame(()=>{CH.lf=0;if(!CH.hover)legend();header()})}// once per frame, however many ticks arrive
 
 /* ---------- live feed ---------- */
 function stopLive(){if(CH.ws){CH.ws.onclose=null;try{CH.ws.close()}catch(e){}CH.ws=null}clearInterval(CH.poll);CH.poll=null;clearTimeout(CH.wsRetry)}
@@ -491,15 +492,18 @@ function legend(p){
   const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
     :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
-  el.innerHTML=h;
+  if(el._h!==h){el._h=h;el.innerHTML=h}// unchanged text is left alone
   // one small legend at the top of each lower panel
-  const plot=q(".cg-plot");plot.querySelectorAll(".cg-plg").forEach(x=>x.remove());
-  if(!CH.chart||!CH.panes)return;const ps=CH.chart.panes(),top0=plot.getBoundingClientRect().top;
-  for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
-    let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
-    const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=(top+4)+"px";d.innerHTML=indRow(inst,i);plot.appendChild(d)}}
-function symHead(){const n=q("#cg-nm");if(n)n.textContent=symName(S.sym);const b=lgB(S.sym);
-  ["#cg-logo","#cg-wlb"].forEach(s=>{const l=q(s);if(l){l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}})}
+  const plot=q(".cg-plot"),out=[];
+  if(CH.chart&&CH.panes){const ps=CH.chart.panes(),top0=plot.getBoundingClientRect().top;
+    for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;const pe=ps[inst._pane].getHTMLElement&&ps[inst._pane].getHTMLElement();
+      let top;if(pe)top=pe.getBoundingClientRect().top-top0;else{top=0;for(let k=0;k<inst._pane;k++)top+=CH.chart.paneSize(k).height+1}
+      out.push([top+4,indRow(inst,i)])}}
+  const old=[...plot.querySelectorAll(".cg-plg")];
+  if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,x])=>{const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
+  else out.forEach(([t,x],k)=>{const d=old[k];if(d.style.top!==t+"px")d.style.top=t+"px";if(d._h!==x){d._h=x;d.innerHTML=x}})}
+function symHead(){const n=q("#cg-nm"),nm=symName(S.sym);if(n&&n.textContent!==nm)n.textContent=nm;const b=lgB(S.sym);
+  ["#cg-logo","#cg-wlb"].forEach(s=>{const l=q(s);if(l&&l.dataset.b!==b){l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}})}
 function header(){symHead();const el=q("#cg-px");if(!el)return;if(!CH.bars.length){el.innerHTML="";return}const b=CH.bars[CH.bars.length-1];
   const c=CH.day?.chg,a=CH.day?.abs,cls=c==null?"":c>=0?"u":"d",sg=c>=0?"+":"";
   el.innerHTML=`<span class="p ${cls}">${fp(b.close)}</span>${c!=null?`<span class="c ${cls}">${a!=null&&isFinite(a)?`<span class="a">${sg}${fp(a)} </span>`:""}(${sg}${(c*100).toFixed(2)}%)</span>`:""}`;
@@ -694,8 +698,8 @@ const D3=259200,MO=2592000,tfSec=k=>{const t=allTfs().find(z=>z.k===k);return t?
   isHi=k=>!inLo(k)||(inHi(k)&&S.tfW===2);
 const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
 const tfGo=(w,k)=>{const ch=S.tfW!==w;S.tfW=w;if(S.tf===k){if(ch){save();toolbar()}}else setTf(k)};
-const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inLo(S.tf)?S.tf:(S.tfLo&&inLo(S.tfLo)?S.tfLo:"1d"),go:k=>tfGo(1,k),open:()=>openIntervals()};
-const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inHi(S.tf)?S.tf:(S.tfHi&&inHi(S.tfHi)?S.tfHi:"1w"),go:k=>tfGo(2,k),open:()=>openIntervals()};
+const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inLo(S.tf)?S.tf:(S.tfLo&&inLo(S.tfLo)?S.tfLo:"1d"),go:k=>tfGo(1,k),pre:k=>bcPre(k),open:()=>openIntervals()};
+const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inHi(S.tf)?S.tf:(S.tfHi&&inHi(S.tfHi)?S.tfHi:"1w"),go:k=>tfGo(2,k),pre:k=>bcPre(k),open:()=>openIntervals()};
 const WS={id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
@@ -717,10 +721,10 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
   w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(!moved&&Math.abs(dy)>4){moved=1;whShow(W,1)}if(!moved)return;
     // finger up = the next item slides into the middle
     // W.slow: more finger travel per step, so the list turns slower
-    const P=W.row*(W.slow||1),d=-Math.round(dy/P),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz()}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(W.slow||1)));whDraw(W)});
+    const P=W.row*(W.slow||1),d=-Math.round(dy/P),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz();clearTimeout(w._pf);if(W.pre)w._pf=setTimeout(()=>W.pre(W.list[n]),120)}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(W.slow||1)));whDraw(W)});
   const end=e=>{if(y0==null)return;w.classList.remove("drag");y0=null;
     w._tap=!moved&&e.type==="pointerup";if(!moved)return;// no redraw on a tap: the click needs the same element under the finger
-    W.off=0;whDraw(W);whShow(W,0);if(W.list[W.i]!==now())buzz(1);commit()};
+    clearTimeout(w._pf);W.off=0;whDraw(W);whShow(W,0);if(W.list[W.i]!==now())buzz(1);commit()};
   w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
   // a plain tap opens the full list; on the click (not on pointerup), so the same tap can't land on the sheet that opens
   w.addEventListener("click",()=>{if(w._tap){w._tap=false;W.open()}});
@@ -731,12 +735,15 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
 function whDraw(W){W=W||WT;const w=q("#"+W.id);if(!w)return;const L=W.list;
   w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(W.lab(k)):""}</div>`}).join("");
   // the same list, large, over the middle of the chart while you swipe
-  const o=q("#cg-whov");if(o&&o.classList.contains("on")&&o._w===W){const R=42,f=R/W.row;
-    o.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];const y=d*R+W.off*f,a=Math.max(0,1-Math.abs(y)/(R*3.2)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
+  const o=q("#cg-whov");if(o&&o.classList.contains("on")&&o._w===W){const R=36,f=R/W.row;
+    o.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];const y=d*R+W.off*f,a=Math.max(0,1-Math.abs(y)/(R*2.8)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
       return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(W.lab(k)):""}</div>`}).join("")}}
 function whShow(W,on){if(typeof W!=="object"){on=W;W=WT}let o=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
   if(!o){o=document.createElement("div");o.id="cg-whov";o.className="cg-whov";o.setAttribute("aria-hidden","true");o.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(o)}
-  clearTimeout(o._t);if(on){o._w=W;o.classList.toggle("sym",!!W.sym);o.classList.add("on");whDraw(W)}else o._t=setTimeout(()=>o.classList.remove("on"),450)}
+  clearTimeout(o._t);if(on){// the strip covers the lowest panel (RSI) and the time axis, at least 200 px
+    if(!o.classList.contains("on")){let h=0;try{const ps=CH.chart.panes();if(ps.length>1)h=ps[ps.length-1].getHeight()+CH.chart.timeScale().height()+8}catch(e){}
+      o.style.setProperty("--whh",Math.round(Math.min(plot.clientHeight*.55,Math.max(200,h)))+"px")}
+    o._w=W;o.classList.toggle("sym",!!W.sym);o.classList.add("on");whDraw(W)}else o._t=setTimeout(()=>o.classList.remove("on"),120)}
 
 /* ---------- coins and watchlists ---------- */
 const wl=()=>S.wls[S.wi]||S.wls[0];
@@ -1093,19 +1100,42 @@ function create(){
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
   toolbar();initDraw();histReset()}
 function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.style.display=t?"flex":"none"}
-async function reload(){
-  const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;status(`Loading ${base()} candles…`);
+/* recent candles kept in memory, so going back to a timeframe or coin draws at once */
+const BC=new Map(),BCP=new Map(),bcKey=(k=S.tf)=>api(S.sym)+"|"+k;
+function bcSet(key,e){e.at=e.at||Date.now();BC.delete(key);BC.set(key,e);while(BC.size>10)BC.delete(BC.keys().next().value)}
+function bcSave(){if(CH.key&&!CH.busy&&CH.bars.length)bcSet(CH.key,{bars:CH.bars,raw:CH.raw,tx:CH.tx,src:CH.src,done:CH.done,dly:CH.dly,at:(BC.get(CH.key)||{}).at})}
+function bcPre(k){// fetch a timeframe before it's picked (plain Binance timeframes only)
+  const t=allTfs().find(x=>x.k===k),key=bcKey(k);if(!t||t.n||spec()||(CH.src&&CH.src!=="Binance")||BC.has(key)||BCP.has(key))return;
+  BCP.set(key,bnKlines(t,"limit=1000").then(b=>{if(b.length&&!BC.has(key))bcSet(key,{bars:b,raw:null,tx:null,src:"Binance",done:false})}).catch(()=>{}).finally(()=>BCP.delete(key)))}
+async function bcFresh(g){// cached candles are on screen: add what's newer
+  const t=tf();if(CH.src!=="Binance")return;
+  try{const a=CH.raw||CH.bars,l=a[a.length-1],b=await bnKlines(t,"limit=1000&startTime="+l.ot);if(g!==CH.gen||!b.length)return;
+    if(b.length>=1000)return reload(true);
+    if(CH.raw){CH.raw=CH.raw.filter(x=>x.ot<b[0].ot).concat(b);CH.bars=built(t)}else CH.bars=CH.bars.filter(x=>x.time<b[0].time).concat(b);
+    drawAll();header();bcSave()}catch(e){}}
+async function reload(force){
+  bcSave();const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
-  try{const b=await loadBars();if(g!==CH.gen)return;CH.bars=b;status("");const k=CH.keep;CH.keep=null;CH.main.applyOptions({priceFormat:pxFmt()});drawAll();buildInds(false);
+  if(force){BC.delete(key)}else if(!BC.has(key)&&BCP.has(key)){status(`Loading ${base()} candles…`);await BCP.get(key);if(g!==CH.gen)return}
+  let c=force?null:BC.get(key);if(c&&c.src!=="Binance"&&Date.now()-c.at>(c.tx?3e5:12e4))c=null;
+  if(!c)status(`Loading ${base()} candles…`);
+  try{let b;CH.busy=true;
+    if(c){CH.raw=c.raw;CH.tx=c.tx;CH.src=c.src;b=c.bars;CH.dly=c.dly;if(c.dly)CH.chart.applyOptions({timeScale:{timeVisible:false}})}
+    else{CH.dly=false;b=await loadBars();if(g!==CH.gen)return;CH.dly=!!(CH.tx&&tf().sec<86400)}
+    CH.busy=false;CH.key=key;CH.bars=b;if(c)CH.done=c.done;status("");const k=CH.keep;CH.keep=null;CH.main.applyOptions({priceFormat:pxFmt()});drawAll();buildInds(false);
     const to=k&&!k.end?tToL(k.rt):null,w=k?Math.max(10,k.lr.to-k.lr.from):0;
     if(to!=null&&to>w*.5&&to<CH.bars.length-2)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to});else CH.chart.timeScale().scrollToRealTime();
     const last=CH.bars[CH.bars.length-1].close;
     if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
-    else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();startLive();day()}
-  catch(e){if(g!==CH.gen)return;const p=spec();status(p&&!p.live?`The ${p.lab} daily file isn't ready yet. It appears after the site's next daily update.`:"Prices didn't load. Tap refresh to try again.")}}
+    else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();
+    if(c&&c.src==="Binance"&&Date.now()-c.at>5000)bcFresh(g).then(()=>{if(g===CH.gen){startLive();day()}});else{startLive();day()}
+    if(!c)bcSet(key,{bars:CH.bars,raw:CH.raw,tx:CH.tx,src:CH.src,done:CH.done,dly:CH.dly});
+    setTimeout(()=>{if(g!==CH.gen||document.hidden)return;const W=S.tfW===2?WT2:WT,L=W.list||[],i=L.indexOf(S.tf);if(i>=0&&L.length>1){bcPre(L[(i+1)%L.length]);bcPre(L[(i-1+L.length)%L.length])}},1200)}
+  catch(e){CH.busy=false;if(g!==CH.gen)return;const p=spec();status(p&&!p.live?`The ${p.lab} daily file isn't ready yet. It appears after the site's next daily update.`:"Prices didn't load. Tap refresh to try again.")}}
 async function open(){
   CH.on=true;document.body.classList.add("wide");
-  if(!CH.chart){status("Loading chart…");try{await loadLib()}catch(e){status("The chart didn't load. Tap refresh to try again.");return}
+  if(!CH.chart){status("Loading chart…");bcPre(S.tf);// candles download while the chart library loads
+    try{await loadLib()}catch(e){status("The chart didn't load. Tap refresh to try again.");return}
     if(!CH.chart){create();reload()}return}
   if(CH.bars.length)catchUp();else reload()}
 async function catchUp(){// back on the tab: fill in bars missed while away, keep the view
@@ -1118,9 +1148,10 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
+window.__cgKey=()=>CH.key+":"+CH.bars.length;
 window.__cgInfo=()=>({n:CH.bars.length,first:CH.bars[0]?new Date(CH.bars[0].ot).toISOString().slice(0,10):null,lastT:CH.bars.length?new Date(CH.bars[CH.bars.length-1].ot).toISOString().slice(0,10):null,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,src:CH.src,sym:S.sym,tf:S.tf,fund:!!CH.fund,day:CH.day});// for tests
 window.__cgRange=(p=0)=>{try{const r=CH.chart.priceScale("right",p).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
-window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload()};
+window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload(true)};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
 // the site opens straight on the chart, in full screen (the user's ask). Leaving full screen shows the menu and the other tabs.
 // A link ending in #site opens the old start page instead.
