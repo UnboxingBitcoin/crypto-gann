@@ -1059,7 +1059,8 @@ function initDraw(){
 /* ---------- keep the view steady ---------- */
 function snapView(){if(!CH.chart||!CH.main||!CH.bars.length)return null;const ts=CH.chart.timeScale(),ps=CH.chart.priceScale("right",0),lr=ts.getVisibleLogicalRange();if(!lr)return null;
   let pr=null;try{pr=ps.getVisibleRange()}catch(e){}
-  return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:ts.scrollPosition()>=-1,rt:lToT(lr.to)}}
+  const gap=lr.to-(CH.bars.length-1);// bars between the last candle and the right edge
+  return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:gap>=-1,gap,rt:lToT(lr.to)}}
 function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScale("right",0);
   if(time)try{CH.chart.timeScale().setVisibleLogicalRange(v.lr)}catch(e){}
   if(!v.auto&&S.log&&!time)ps.applyOptions({autoScale:true});
@@ -1110,9 +1111,10 @@ function bcPre(k){// fetch a timeframe before it's picked (plain Binance timefra
 async function bcFresh(g){// cached candles are on screen: add what's newer
   const t=tf();if(CH.src!=="Binance")return;
   try{const a=CH.raw||CH.bars,l=a[a.length-1],b=await bnKlines(t,"limit=1000&startTime="+l.ot);if(g!==CH.gen||!b.length)return;
-    if(b.length>=1000)return reload(true);
+    if(b.length>=1000){CH.keep=snapView();return reload(true)}
+    const v=snapView();
     if(CH.raw){CH.raw=CH.raw.filter(x=>x.ot<b[0].ot).concat(b);CH.bars=built(t)}else CH.bars=CH.bars.filter(x=>x.time<b[0].time).concat(b);
-    drawAll();header();bcSave()}catch(e){}}
+    drawAll();if(v&&v.end){const e=CH.bars.length-1+v.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-(v.lr.to-v.lr.from),to:e})}header();bcSave()}catch(e){}}
 async function reload(force){
   bcSave();const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
@@ -1124,7 +1126,9 @@ async function reload(force){
     else{CH.dly=false;b=await loadBars();if(g!==CH.gen)return;CH.dly=!!(CH.tx&&tf().sec<86400)}
     CH.busy=false;CH.key=key;CH.bars=b;if(c)CH.done=c.done;status("");const k=CH.keep;CH.keep=null;CH.main.applyOptions({priceFormat:pxFmt()});drawAll();buildInds(false);
     const to=k&&!k.end?tToL(k.rt):null,w=k?Math.max(10,k.lr.to-k.lr.from):0;
-    if(to!=null&&to>w*.5&&to<CH.bars.length-2)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to});else CH.chart.timeScale().scrollToRealTime();
+    // last candle on screen: it stays at the same spot, with the same zoom; looking back in history: the same dates stay in view
+    if(k&&k.end){const e=CH.bars.length-1+k.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-w,to:e})}
+    else if(to!=null&&to>w*.5&&to<CH.bars.length-2)CH.chart.timeScale().setVisibleLogicalRange({from:to-w,to});else CH.chart.timeScale().scrollToRealTime();
     const last=CH.bars[CH.bars.length-1].close;
     if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
     else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();
@@ -1149,6 +1153,7 @@ function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTo
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
 window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
 window.__cgKey=()=>CH.key+":"+CH.bars.length;
+window.__cgLast=(g,w)=>{const ts=CH.chart.timeScale(),n=CH.bars.length-1;if(g!=null){ts.setVisibleLogicalRange({from:n+g-w,to:n+g})}return{x:Math.round(ts.logicalToCoordinate(n)),bs:+ts.options().barSpacing.toFixed(2)}};
 window.__cgInfo=()=>({n:CH.bars.length,first:CH.bars[0]?new Date(CH.bars[0].ot).toISOString().slice(0,10):null,lastT:CH.bars.length?new Date(CH.bars[CH.bars.length-1].ot).toISOString().slice(0,10):null,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,src:CH.src,sym:S.sym,tf:S.tf,fund:!!CH.fund,day:CH.day});// for tests
 window.__cgRange=(p=0)=>{try{const r=CH.chart.priceScale("right",p).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload(true)};
