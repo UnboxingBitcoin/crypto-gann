@@ -7,7 +7,7 @@
 const NT=window.NT,IG=window.CG;if(!NT||!IG)return;
 const KIND=30078,APP_TAG="crypto-gann",DPRE="cg1:",SET_D=DPRE+"set",DD=DPRE+"d:";
 const DEFAULT_RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://nostr.mom"];
-const FIELDS=["wls","wi","inds","gannP","fav","cust","type","tf","tfLo","tfHi","tfW","log","inv","dMag","dHide","frP","legFold"];
+const FIELDS=["wls","wi","inds","gannP","fav","cust","type","tf","tfLo","tfHi","tfW","log","inv","dMag","dHide","frP","legFold","ntfy"];
 // drawings: one entry per localStorage key, "cg-draw" for BTCUSDT and "cg-draw:SYMBOL" for the others
 const DKEY=/^cg-draw(:[A-Z0-9]{2,20}(\.\d{1,2})?)?$/;
 const ns={mode:null,pk:null,sk:null,ck:null,relays:DEFAULT_RELAYS.slice(),remember:true,lastSync:null,status:"",showKey:false,fresh:false};
@@ -38,7 +38,7 @@ function parseKey(v){v=String(v||"").trim();
   if(/^npub1/.test(v))throw new Error("That's a public key (npub). Paste the secret key that starts with nsec1.");
   const d=NT.nip19.decode(v);if(d.type!=="nsec")throw new Error("Not a secret key");return d.data}
 const journalKey=()=>{try{const o=JSON.parse(localStorage.getItem("pj-nostr")||"null");return o&&o.nsec?o.nsec:null}catch(e){return null}};
-function afterLogin(){ns.merge=true;persist();render();syncNow()}
+function afterLogin(){ns.merge=true;persist();render();syncNow();if(window.cgAlerts)setTimeout(cgAlerts.pull,1500)}
 function logout(){Object.values(relayState).forEach(r=>{try{r.ws&&r.ws.close()}catch(e){}});Object.keys(relayState).forEach(k=>delete relayState[k]);
   ns.mode=ns.pk=ns.sk=ns.ck=null;ns.status="";ns.showKey=false;ns.fresh=false;dirty.clear();persist();render()}
 
@@ -208,6 +208,6 @@ function init(){let o=null;try{o=JSON.parse(localStorage.getItem("cg-nostr")||"n
   if(ns.pk)syncNow()}
 window.addEventListener("online",()=>syncNow());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ns.pk&&Date.now()-lastPull>60000)syncNow()});
-window.cgSync={touch,touchD,open,label,syncNow,_ns:ns};
+window.cgSync={touch,touchD,open,label,syncNow,_ns:ns,_io:{relayReq,relayPub,sign}};
 init();
 })();

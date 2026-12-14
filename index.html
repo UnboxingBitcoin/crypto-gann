@@ -17,7 +17,7 @@
 <script>/* the chart opens first: start its library downloading now, alongside the page */
 if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?v=2","indicators.js?v=6"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body data-v="coins">
 <div class="wrap">
@@ -62,6 +62,7 @@ if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?
           <button class="tvb-b" id="cg-wlr" aria-label="Watchlists" title="Watchlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg></button>
           <button class="tvb-b" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/><path d="M3 22c3-1 5 1 8 0"/></svg></button>
           <button class="tvb-b" id="cg-fx" aria-label="Indicators" title="Indicators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l5-6 4 4 6-7 5 5"/><path d="M2 19l5-5 4 3 6-6 5 4"/></svg><span class="cg-n" id="cg-n"></span></button>
+          <button class="tvb-b" id="cg-alerts" aria-label="Price alerts" title="Price alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button>
           <button class="tvb-b" id="cg-more" aria-label="Chart type, price column, Cubes and lists" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
         </div>
       </div>
@@ -285,8 +286,9 @@ document.addEventListener("gesturestart",e=>e.preventDefault());
 let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
-<script src="chart.js?v=42"></script>
+<script src="chart.js?v=43"></script>
 <script src="vendor/nostr-tools.js?v=1" defer></script>
-<script src="nostr-sync.js?v=2" defer></script>
+<script src="nostr-sync.js?v=3" defer></script>
+<script src="alerts.js?v=1" defer></script>
 </body>
 </html>

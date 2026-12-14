@@ -25,6 +25,7 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           RUN_MIN: "330"
+          PUSH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
         working-directory: st
         run: python ../code/scripts/cube_alerts.py
       - name: Save state
@@ -32,7 +33,7 @@ jobs:
         working-directory: st
         run: |
           git config user.name "gann-bot"; git config user.email "gann-bot@users.noreply.github.com"
-          git checkout -q --orphan tmp && git add state.json && git commit -qm "state $(date -u +%FT%TZ)"
+          git checkout -q --orphan tmp && git add state.json $(ls fired.json 2>/dev/null) && git commit -qm "state $(date -u +%FT%TZ)"
           git push -fq "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" tmp:alerts
       - name: Start the next watcher
         if: always()

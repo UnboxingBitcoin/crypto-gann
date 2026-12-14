@@ -884,7 +884,7 @@ function toolbar(){
   const H=isHi(S.tf),w1=q("#cg-wheel"),w2=q("#cg-wheel2");if(w1)w1.classList.toggle("idle",H);if(w2)w2.classList.toggle("idle",!H);
   const L=wl().s.slice();if(!L.includes(S.sym))L.unshift(S.sym);wheel(WS,L);
   const n=S.inds.filter(x=>x.id!=="vol"&&x.id!=="gann").length;q("#cg-n").textContent=n?n:"";
-  q("#cg-fx").onclick=openPicker;q("#cg-more").onclick=openMore;
+  q("#cg-fx").onclick=openPicker;q("#cg-more").onclick=openMore;{const b=q("#cg-alerts");if(b)b.onclick=()=>{if(window.cgAlerts)cgAlerts.open()}}
   q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
     gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
@@ -1101,7 +1101,8 @@ function create(){
     handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   mainSeries();chartTheme();
-  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p)});
+  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p);if(window.cgAlerts)cgAlerts.cross(p)});
+  CH.chart.subscribeClick(p=>{if(window.cgAlerts)cgAlerts.tap(p)});
   CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
@@ -1185,6 +1186,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
 window.CG={S,quiet,toast,sheet,h2el,esc,
+  ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===dkey()){dload();D.sel=null;D.pend=null;histReset();if(CH.chart){drawUI();redraw()}}return}
     const tf1=S.tf,tf0=window.CG._tf;norm();uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;
     if(CH.chart&&CH.main){const v=snapView();HI.mute=1;try{clearInds();mainSeries();drawAll();buildInds(false);
