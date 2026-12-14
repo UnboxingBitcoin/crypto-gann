@@ -703,7 +703,7 @@ const WS={slow:IOS?1/0.7:1,id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symSh
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
 // a soft tick sound on each wheel step, at 10% volume (Dec 13: 20% was too loud, made a quarter of it, then 10% of that; Dec 14: too quiet to hear on iPhone, "like 10%") (Web Audio; browsers only allow it after a first tap on the page)
-const SND={ctx:null,buf:null,vol:.1};
+const SND={ctx:null,buf:null,vol:.7};
 function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}// same sound as India Gann: 22 ms, 2.2 kHz, respects the silent switch
     for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*t)*.7+(Math.random()*2-1)*.3)*Math.exp(-t*320)}SND.buf=b}
@@ -1069,8 +1069,10 @@ function snapView(){if(!CH.chart||!CH.main||!CH.bars.length)return null;const ts
   return{auto:ps.options().autoScale!==false,pr,lr:{from:lr.from,to:lr.to},end:gap>=-1,gap,rt:lToT(lr.to),mt:lToT((lr.from+lr.to)/2)}}
 function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScale("right",0);
   if(time)try{CH.chart.timeScale().setVisibleLogicalRange(v.lr)}catch(e){}
-  if(!v.auto&&S.log&&!time)ps.applyOptions({autoScale:true});
-  if(!v.auto&&v.pr&&!S.log&&isFinite(v.pr.from)&&isFinite(v.pr.to)){ps.applyOptions({autoScale:false});try{ps.setVisibleRange(v.pr)}catch(e){}
+  if(!v.auto&&S.log&&!time&&!v.lg)ps.applyOptions({autoScale:true});
+  if(!v.auto&&v.pr&&(!S.log||v.lg)&&isFinite(v.pr.from)&&isFinite(v.pr.to)){ps.applyOptions({autoScale:false});
+    // the library reads prices back on a Log scale but takes its own log units when setting them, so convert (log10(p+0.0001)+4)
+    const L=x=>Math.log10(Math.abs(x)+1e-4)+4;try{ps.setVisibleRange(S.log?{from:L(v.pr.from),to:L(v.pr.to)}:v.pr)}catch(e){}
     const h=CH.chart.paneSize(0).height;if(CH.main.coordinateToPrice(0)==null||!isFinite(CH.main.coordinateToPrice(h/2)))ps.applyOptions({autoScale:true})}
   syncAuto()}
 function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
@@ -1151,8 +1153,10 @@ async function reload(force){
     if(k&&k.end){const e=CH.bars.length-1+k.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-w,to:e})}
     else if(mid!=null&&mid>=0&&mid<CH.bars.length-2){const m=Math.max(mid,w/2-1);CH.chart.timeScale().setVisibleLogicalRange({from:m-w/2,to:m+w/2})}// same date in the middle; if this timeframe doesn't go back that far, the latest candles (below)
     else CH.chart.timeScale().scrollToRealTime();
-    const last=CH.bars[CH.bars.length-1].close;
-    if(k&&!k.auto&&k.pr&&last>=Math.min(k.pr.from,k.pr.to)&&last<=Math.max(k.pr.from,k.pr.to)){restoreView(k,false);requestAnimationFrame(()=>restoreView(k,false))}
+    // the price column keeps the same top and bottom prices on a timeframe change, Auto or not (Dec 14: "I don't want it to scale
+    // vertically. I want it to stay as it was before I changed the time frame"); tap Auto to fit the new candles
+    const same=k&&k.pr&&isFinite(k.pr.from)&&isFinite(k.pr.to)&&(k.end||(mid!=null&&mid>=0&&mid<CH.bars.length-2));
+    if(same){const v={...k,auto:false,lg:true};restoreView(v,false);requestAnimationFrame(()=>{restoreView(v,false);syncAuto()})}
     else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();
     if(c&&c.src==="Binance"&&Date.now()-c.at>5000)bcFresh(g).then(()=>{if(g===CH.gen){startLive();day()}});else{startLive();day()}
     if(!c)bcSet(key,{bars:CH.bars,raw:CH.raw,tx:CH.tx,src:CH.src,done:CH.done,dly:CH.dly});
@@ -1176,6 +1180,7 @@ window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open()
 window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
 window.__cgKey=()=>CH.key+":"+CH.bars.length;
 window.__cgLast=(g,w)=>{const ts=CH.chart.timeScale(),n=CH.bars.length-1;if(g!=null){ts.setVisibleLogicalRange({from:n+g-w,to:n+g})}const r=ts.getVisibleLogicalRange();return{x:Math.round(ts.logicalToCoordinate(n)),bs:+ts.options().barSpacing.toFixed(2),mid:new Date(lToT((r.from+r.to)/2)*1000).toISOString().slice(0,10),n:CH.bars.length}};
+window.__cgPr=()=>{const h=CH.chart.paneSize(0).height,ps=CH.chart.priceScale("right",0);let vr=null;try{vr=ps.getVisibleRange()}catch(e){}return{top:Math.round(CH.main.coordinateToPrice(0)),bot:Math.round(CH.main.coordinateToPrice(h)),auto:ps.options().autoScale!==false,vr:vr&&[Math.round(vr.from*1000)/1000,Math.round(vr.to*1000)/1000]}};
 window.__cgInfo=()=>({n:CH.bars.length,first:CH.bars[0]?new Date(CH.bars[0].ot).toISOString().slice(0,10):null,lastT:CH.bars.length?new Date(CH.bars[CH.bars.length-1].ot).toISOString().slice(0,10):null,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,src:CH.src,sym:S.sym,tf:S.tf,fund:!!CH.fund,day:CH.day});// for tests
 window.__cgRange=(p=0)=>{try{const r=CH.chart.priceScale("right",p).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload(true)};
