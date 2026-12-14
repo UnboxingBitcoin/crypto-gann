@@ -319,12 +319,12 @@ body.cg-sheet-on{overflow:hidden}
 @media (min-width:900px){.cg-right{display:contents}}
 
 /* big rolling timeframe list over the chart while the wheel moves */
-.cg-whov{position:absolute;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .25s ease;background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-.cg-whov.on{opacity:1;transition:opacity .12s ease}
-.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:120px;height:45px;margin:-22.5px 0 0 -60px;border-radius:11px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.cg-whov{position:absolute;left:0;right:0;bottom:0;top:auto;height:var(--whh,210px);overflow:hidden;z-index:30;pointer-events:none;opacity:0;transition:opacity .15s ease;background:color-mix(in srgb,var(--card) 28%,transparent);-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(to bottom,transparent,#000 22px);mask-image:linear-gradient(to bottom,transparent,#000 22px)}
+.cg-whov.on{opacity:1;transition:opacity .08s ease}
+.cg-whov .whov-band{position:absolute;left:50%;top:50%;width:112px;height:40px;margin:-20px 0 0 -56px;border-radius:11px;background:var(--tv-bg);box-shadow:0 2px 12px rgba(0,0,0,.08)}
 .cg-whov .whov-in{position:absolute;left:0;right:0;top:50%;height:0}
-.cg-whov .whov-r{position:absolute;left:0;right:0;top:-21px;height:42px;line-height:42px;text-align:center;font-size:24px;font-weight:700;color:var(--muted);letter-spacing:.5px}
-.cg-whov .whov-r.on{color:var(--tv);font-size:32px}
+.cg-whov .whov-r{position:absolute;left:0;right:0;top:-18px;height:36px;line-height:36px;text-align:center;font-size:21px;font-weight:700;color:var(--muted);letter-spacing:.5px}
+.cg-whov .whov-r.on{color:var(--tv);font-size:28px}
 /* a toast must not cover a sheet's rows: while a sheet is open it shows at the top */
 body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
 /* the timeframe strip scrolls sideways: fade its edges so a cut-off item reads as "more this way" */
@@ -373,8 +373,8 @@ body.cg-sheet-on .cg-toast{bottom:auto;top:calc(14px + env(safe-area-inset-top))
 @media (max-width:400px){.cg-tvb{padding-left:8px}.tvb-b{width:36px}.cg-tvb .cg-symw{flex-basis:100px;min-width:80px}.cg-tvb .cg-wheel{width:46px}}
 @media (max-width:370px){.cg-tvb{padding-left:6px;gap:1px}.tvb-b{width:34px}.tvb-b svg{width:21px;height:21px}.cg-tvb .cg-symw{min-width:76px}.cg-tvb .cg-wheel{width:44px}.cg-tvb .cg-wheel .wh-r.on{font-size:15.5px}.tvb-sep{margin:0 2px}}
 @media (max-width:330px){.tvb-b{width:31px}.cg-tvb .cg-symw{min-width:70px}.cg-tvb .cg-wheel .wh-r.on{font-size:14.5px}}
-.cg-whov.sym .whov-band{width:220px;margin-left:-110px}
-.cg-whov.sym .whov-r{font-size:20px}.cg-whov.sym .whov-r.on{font-size:27px}
+.cg-whov.sym .whov-band{width:210px;margin-left:-105px}
+.cg-whov.sym .whov-r{font-size:18px}.cg-whov.sym .whov-r.on{font-size:24px}
 /* sheets: watchlists and more */
 .wl-lists{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px}
 .wl-lists::-webkit-scrollbar{display:none}
