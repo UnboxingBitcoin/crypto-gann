@@ -38,7 +38,7 @@ function parseKey(v){v=String(v||"").trim();
   if(/^npub1/.test(v))throw new Error("That's a public key (npub). Paste the secret key that starts with nsec1.");
   const d=NT.nip19.decode(v);if(d.type!=="nsec")throw new Error("Not a secret key");return d.data}
 const journalKey=()=>{try{const o=JSON.parse(localStorage.getItem("pj-nostr")||"null");return o&&o.nsec?o.nsec:null}catch(e){return null}};
-function afterLogin(){persist();render();syncNow()}
+function afterLogin(){ns.merge=true;persist();render();syncNow()}
 function logout(){Object.values(relayState).forEach(r=>{try{r.ws&&r.ws.close()}catch(e){}});Object.keys(relayState).forEach(k=>delete relayState[k]);
   ns.mode=ns.pk=ns.sk=ns.ck=null;ns.status="";ns.showKey=false;ns.fresh=false;dirty.clear();persist();render()}
 
@@ -119,9 +119,29 @@ function applyRemote(d,obj){if(!obj||typeof obj!=="object")return false;const u=
     applying=true;try{if(obj.list.length)localStorage.setItem(key,JSON.stringify(obj.list));else localStorage.removeItem(key);IG.apply("d",key)}catch(e){}finally{applying=false}
     meta.d[key]={u,h:drawJSON(key)};saveMeta();return true}
   return false}
+/* the first sync after signing in: nothing on this device is lost (same as India Gann). Watchlists that only this device
+   has are added to the ones on the relays (same-named lists get each other's coins), and drawings on the same coin are put
+   together; the result is saved to the relays. Other chart settings come from the relays. */
+function mergeFirst(results){const best={};
+  for(const r of results){if(r.fail)continue;for(const it of r.items){const u=(it.obj&&it.obj.updated)||0;if(!best[it.d]||u>((best[it.d].obj||{}).updated||0))best[it.d]={...it}}}
+  const now=Date.now();
+  const rs=best[SET_D];if(rs&&rs.obj&&Array.isArray(rs.obj.wls)){
+    const loc=Object.assign(JSON.parse(setJSON()),{updated:meta.set.u}),lw=rs.obj.updated>=loc.updated;
+    const o=JSON.parse(JSON.stringify(lw?rs.obj:loc)),other=(lw?loc:rs.obj).wls||[];if(!Array.isArray(o.wls))o.wls=[];
+    for(const w of other){if(!w||!Array.isArray(w.s))continue;const t=o.wls.find(x=>x&&x.n===w.n);
+      if(!t){if(w.s.length)o.wls.push(JSON.parse(JSON.stringify(w)));continue}
+      if(!Array.isArray(t.s))t.s=[];const have=new Set(t.s);for(const x of w.s)if(typeof x==="string"&&!have.has(x)){t.s.push(x);have.add(x)}}
+    const same=JSON.stringify({...o,updated:0})===JSON.stringify({...rs.obj,updated:0});
+    if(!same){o.updated=now;rs.obj=o;markDirty(SET_D)}}
+  for(const d of Object.keys(best)){if(!d.startsWith(DD))continue;const key=d.slice(DD.length),it=best[d];if(!it.obj||!Array.isArray(it.obj.list))continue;
+    let mine=[];try{mine=JSON.parse(drawJSON(key))}catch(e){}if(!Array.isArray(mine)||!mine.length)continue;
+    const seen=new Set(it.obj.list.map(x=>JSON.stringify(x))),extra=mine.filter(x=>!seen.has(JSON.stringify(x)));
+    if(extra.length){it.obj={list:it.obj.list.concat(extra),updated:now};markDirty(d)}}
+  for(const r of results){if(r.fail)continue;r.items=r.items.map(it=>best[it.d]&&best[it.d].obj&&best[it.d].obj.updated===now?best[it.d]:it)}}
 async function syncNow(){if(!ns.pk)return;if(syncing){syncAgain=true;return}
   syncing=true;lastPull=Date.now();setStatus("Syncing…");let got=0;
   try{const results=await Promise.all(ns.relays.map(async url=>{try{return Object.assign({url},await pullRelay(url))}catch(e){return{url,fail:true}}}));
+    if(ns.merge&&results.some(r=>!r.fail)){ns.merge=false;mergeFirst(results)}
     for(const r of results){if(r.fail)continue;for(const it of r.items){lastTs[it.d]=Math.max(lastTs[it.d]||0,it.ts);if(applyRemote(it.d,it.obj))got++}}
     const built={};let okRelays=0;
     for(const r of results){if(r.fail||!r.complete)continue;okRelays++;
