@@ -978,8 +978,9 @@ function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=
 window.addEventListener("popstate",()=>setFull(false,true));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(q(".cg-sheet"))closeSheet();else if(D.tool||D.sel||D.pend)return;else setFull(false)}});
 /* ---------- keyboard: type a timeframe, then Enter (like TradingView, Dec 15) ----------
-   5 → 5 minutes, 60 or 1h → 1 hour, 240 or 4h → 4 hours, D or 1d → 1 day, W → 1 week, M (capital) → 1 month, 3M → 3 months.
-   Lowercase m is minutes. Backspace removes a character, Esc cancels. A timeframe that isn't in the list yet is added as a custom one. */
+   Starts with a number: 5 → 5 minutes, 60 or 1h → 1 hour, 240 or 4h → 4 hours, 1D → 1 day, 1W → 1 week, 1M (capital) → 1 month, 3M → 3 months.
+   Lowercase m is minutes. Backspace removes a character, Esc cancels. A timeframe that isn't in the list yet is added as a custom one.
+   Starts with a letter: symbol search opens with that letter typed (NIFTY, RELIANCE, BTC…); Enter opens the top result's chart. */
 const KB={b:"",el:null,t:0};
 function kbKey(b){const m=/^(\d*)([smhdwDWHM]?)$/.exec(b);if(!m||(!m[1]&&!m[2]))return null;let n=m[1]?+m[1]:1,u=m[2];
   if(!n)return null;if(u==="")u="m";else if(u==="D")u="d";else if(u==="W")u="w";else if(u==="H")u="h";else if(u==="s")return null;
@@ -989,6 +990,17 @@ function kbDraw(){const k=kbKey(KB.b),t=k&&(allTfs().find(z=>z.k===k)||mkTf(k));
   if(!KB.el){KB.el=document.createElement("div");KB.el.className="cg-kbtf";KB.el.setAttribute("role","status");(q(".cg-plot")||document.body).appendChild(KB.el)}
   KB.el.innerHTML=`<div class="kb-l">Interval</div><div class="kb-v">${esc(KB.b)}</div><div class="kb-h">${t?esc(t.l)+" · Enter":"Not a timeframe"}</div>`;
   KB.el.classList.toggle("bad",!t);clearTimeout(KB.t);KB.t=setTimeout(kbClose,4000)}
+// symbol search from the keyboard: results as you type, Enter or a tap opens the chart
+function kbSearch(c){const body=h2el(`<div class="cg-wl"><input class="pk-q" id="cg-kbq" type="search" placeholder="Search a coin: BTC, ETH, Solana…" aria-label="Search coins" autocomplete="off" autocapitalize="characters" spellcheck="false"><div class="wl-res" id="cg-kbr"></div></div>`);
+  sheet("Symbol search",body);const inp=body.querySelector("#cg-kbq"),out=body.querySelector("#cg-kbr");let found=[],n=0;
+  const coin=s=>{const b=lgB(s);return`<span class="wl-lg" data-b="${esc(b)}">${b==="BTC"?"₿":esc(b.replace(/^1000+/,"").slice(0,1))}</span>`};
+  const draw=async()=>{const my=++n,v=inp.value;if(!v.trim()){found=[];out.innerHTML="";return}let all=[];try{all=await allSyms()}catch(e){}
+    if(my!==n)return;const sp=Object.keys(SPEC).filter(k=>(SPEC[k].lab+" "+SPEC[k].nm).toUpperCase().includes(v.trim().toUpperCase()));
+    found=[...sp,...searchSyms(v,all).filter(s=>!sp.includes(s))].slice(0,30);
+    out.innerHTML=found.length?found.map((s,i)=>`<button class="pk-i${i?"":" kb-first"}" data-go="${esc(s)}">${coin(s)}<span class="wl-sy"><b>${esc(symLab(s))}</b><span>${esc(symName(s))}</span></span>${i?"":`<em>Enter ↵</em>`}</button>`).join(""):`<div class="pk-none">No coin matches “${esc(v.trim())}”.</div>`};
+  inp.value=c||"";inp.oninput=draw;draw();inp.focus();
+  inp.onkeydown=e=>{if(e.key==="Enter"&&found.length){e.preventDefault();closeSheet();setSym(found[0])}};
+  out.onclick=e=>{const b=e.target.closest("[data-go]");if(!b)return;closeSheet();setSym(b.dataset.go)}}
 function kbClose(){KB.b="";clearTimeout(KB.t);if(KB.el){KB.el.remove();KB.el=null}}
 function kbGo(){const k=kbKey(KB.b);kbClose();if(!k)return;let t=allTfs().find(z=>z.k===k);
   if(!t){t=mkTf(k);if(!t){toast("That timeframe isn't available");return}S.cust.push(k);save()}
@@ -1000,7 +1012,8 @@ document.addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return
     else if(/^[0-9]$/.test(k)&&!/[a-zA-Z]$/.test(KB.b)&&KB.b.length<4){KB.b+=k;kbDraw()}
     else if(/^[mhdwHDWM]$/.test(k)&&!/[a-zA-Z]$/.test(KB.b)){KB.b+=k;kbDraw()}else return;
     e.preventDefault();e.stopImmediatePropagation();return}
-  if(/^[1-9]$/.test(k)||/^[DWMdw]$/.test(k)){KB.b=k==="d"?"D":k==="w"?"W":k;kbDraw();e.preventDefault();e.stopImmediatePropagation()}},true);
+  if(/^[1-9]$/.test(k)){KB.b=k;kbDraw();e.preventDefault();e.stopImmediatePropagation()}
+  else if(/^[a-zA-Z]$/.test(k)&&!e.shiftKey||/^[A-Z]$/.test(k)){e.preventDefault();e.stopImmediatePropagation();kbSearch(k.toUpperCase())}},true);
 
 
 /* ---------- drawing tools ----------
