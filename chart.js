@@ -246,6 +246,7 @@ function keepPaneScales(){// remember (or forget) each lower panel's stretched p
 // lower panels (RSI, MACD…): 40% shorter than before by default (108 px on phones, 120 px on bigger screens; user, Dec 15).
 // Drag the line between panels to change a panel's height; it is kept per indicator (inst.ph). Reset in ••• brings back the default.
 const PANE_DEF=()=>Math.round((innerWidth<700?180:200)*.69);// Dec 15: then 15% taller: 124 px on phones, 138 px on bigger screens
+if(S.phv!==2){(S.inds||[]).forEach(x=>{delete x.ph});S.phv=2}// heights saved before the Dec 15 fix may have shrunk: start from the default once
 function paneInsts(){const m=[];for(const inst of S.inds){if(!inst._s||!inst._s[0]||inst.hide)continue;try{const i=inst._s[0].getPane().paneIndex();if(i>0&&!m[i])m[i]=inst}catch(e){}}return m}
 function paneHs(n,H){const m=paneInsts(),hs=[];let sum=0;for(let i=1;i<n;i++){hs[i]=Math.max(40,(m[i]&&m[i].ph)||PANE_DEF());sum+=hs[i]}
   const cap=H?H*.7:1/0;if(sum>cap){const f=cap/sum;for(let i=1;i<n;i++)hs[i]=Math.max(36,Math.floor(hs[i]*f))}return hs}
@@ -254,10 +255,15 @@ function fitPanes(){// main chart on top, the lower panels under it at their own
   let sum=0;for(let i=1;i<ps.length;i++)sum+=hs[i]+1;const h0=Math.max(120,H-sum);CH.paneSet=hs;
   if(Math.abs(ps[0].getHeight()-h0)<2&&ps.slice(1).every((p,i)=>Math.abs(p.getHeight()-hs[i+1])<2))return;
   if(ps[0].setStretchFactor){ps[0].setStretchFactor(h0);for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(hs[i])}else{ps[0].setHeight(h0);for(let i=1;i<ps.length;i++)ps[i].setHeight(hs[i])}}
-document.addEventListener("pointerup",e=>{const c=q("#cg-chart");if(c&&c.contains(e.target))setTimeout(paneDragged,80)},true);
-// after a drag on the chart, keep any lower panel whose height the user changed by dragging the line between panels
-function paneDragged(){if(!CH.chart||!CH.paneSet)return;const ps=CH.chart.panes(),m=paneInsts();let ch=false;
-  for(let i=1;i<ps.length;i++){const h=Math.round(ps[i].getHeight()),was=CH.paneSet[i];if(m[i]&&was&&Math.abs(h-was)>3){m[i].ph=h;CH.paneSet[i]=h;ch=true}}
+// Only a drag on the line between panels changes a panel's height. Heights are read when the finger goes down and again after it
+// lifts; a panel whose height moved by more than 3 px gets its saved height moved by the same amount. (Fixed Dec 15: before, any
+// touch on the chart, such as dragging the RSI price column, saved the panel's measured height, a few px under the set height, so
+// it shrank a little on every touch.)
+const paneNow=()=>{try{return CH.chart.panes().map(p=>Math.round(p.getHeight()))}catch(e){return null}};
+document.addEventListener("pointerdown",e=>{const c=q("#cg-chart");CH.hsDown=c&&c.contains(e.target)&&CH.chart?paneNow():null},true);
+document.addEventListener("pointerup",()=>{const d=CH.hsDown;CH.hsDown=null;if(d)setTimeout(()=>paneDragged(d),80)},true);
+function paneDragged(d){if(!CH.chart||!CH.paneSet)return;const now=paneNow(),m=paneInsts();if(!now||now.length!==d.length)return;let ch=false;
+  for(let i=1;i<now.length;i++){const dh=now[i]-d[i];if(m[i]&&Math.abs(dh)>3){m[i].ph=Math.max(40,Math.round((m[i].ph||CH.paneSet[i]||PANE_DEF())+dh));ch=true}}
   if(ch){save();sizePanes()}}
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
   const H0=el.clientHeight,hs=paneHs(n+1).slice(1,4);el.style.setProperty("--cgx",full?"0px":hs.reduce((a,b)=>a+b,0)+"px");CH.fitAt=Date.now();

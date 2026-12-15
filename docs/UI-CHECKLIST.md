@@ -114,3 +114,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **MACD quick button** (Dec 15) after EMA: same behaviour as EMA. Row: Auto Log Invert EMA MACD ◆ ⤢, fits at 320 px.
    - **Lower panels 40% shorter by default** (Dec 15): 108 px on phones, 120 px on bigger screens (was 180/200). Drag the line between panels to resize; the height is kept per indicator (inst.ph). Reset in ••• brings back the default.
    - Lower panels then made 15% taller (Dec 15): 124 px on phones, 138 px on bigger screens.
+   - **Panel heights only change from the line between panels** (Dec 15 fix): heights read at finger-down and after lift, saved height moved by the difference. Before, any touch (e.g. dragging the RSI price column) saved a slightly smaller height and the panel shrank on every touch. Heights saved before the fix were cleared once (S.phv=2).
