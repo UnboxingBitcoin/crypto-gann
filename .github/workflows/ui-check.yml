@@ -1,0 +1,18 @@
+name: UI check
+# Runs tests/ui_check.py on every pull request and push to main: the chart tab with sample candles, checking the things that broke before.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python tests/ui_check.py
+        env: { TZ: Asia/Kolkata }
