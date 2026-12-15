@@ -126,6 +126,17 @@ async def main():
                 ok(await pg.evaluate(H) == h0, "dragging a panel's price column doesn't change panel heights")
             ok(not errs, "no page errors" + (f": {errs[:2]}" if errs else ""))
             await b.close()
+            # computer: the symbol and timeframe bar sits above the chart, and typing a timeframe + Enter changes it
+            b = await pw.chromium.launch(); pg = await b.new_page(viewport={"width": 1440, "height": 900}); seen = set()
+            await pg.route("**/*", lambda r: route(r, seen))
+            await pg.goto(f"http://127.0.0.1:{port}/" + ("#chart" if SITE == "india" else ""))
+            await pg.wait_for_function("window.CH&&CH.bars&&CH.bars.length>50&&CH.chart", timeout=20000); await pg.wait_for_timeout(600)
+            top = await pg.evaluate("document.querySelector('#cg-tvb').getBoundingClientRect().top<document.querySelector('.cg-plot').getBoundingClientRect().top")
+            ok(top, "on a computer the timeframe bar is at the top")
+            for k in ["4", "h", "Enter"]: await pg.keyboard.press(k)
+            await pg.wait_for_timeout(1000)
+            ok(await pg.evaluate(f"{G}.S.tf") == "4h", "typing 4h + Enter switches to 4 hours")
+            await b.close()
             # bottom bar and bottom-right buttons fit on every phone width
             for w in [320, 360, 393, 411, 430]:
                 b, pg, errs, seen = await page(pw, w, 800, port)
