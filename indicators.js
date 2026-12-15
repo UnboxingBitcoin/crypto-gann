@@ -50,8 +50,8 @@ const IND=[
   colors:["#1565c0","#26c6da","#d81b60","#6d4c41","#ef6c00","#8e24aa"],cnames:["Primary","Secondary","Tertiary","Square","Square of 9","Square of 12"]},
 /* ---- on the price ---- */
 {id:"vol",name:"Volume",group:"over",params:[],colors:["#26a69a","#ef5350"],special:true},
-{id:"sma",name:"Moving Averages SMA (several lengths in one)",short:"SMA",group:"over",multi:8,params:maP(),colors:["#2962ff","#00bcd4","#43a047","#ff9800","#f23645","#8e24aa","#795548","#e91e63"],calc:maCalc(sma,"SMA")},
-{id:"ema",name:"Exponential Moving Averages EMA (several lengths in one)",short:"EMA",group:"over",multi:8,params:maP(),colors:["#ff9800","#2962ff","#43a047","#e91e63","#f23645","#8e24aa","#00bcd4","#795548"],calc:maCalc(ema,"EMA")},
+{id:"sma",lw:1,name:"Moving Averages SMA (several lengths in one)",short:"SMA",group:"over",multi:8,params:maP(),colors:["#2962ff80","#00bcd480","#43a04780","#ff980080","#f2364580","#8e24aa80","#79554880","#e91e6380"],calc:maCalc(sma,"SMA")},
+{id:"ema",lw:1,name:"Exponential Moving Averages EMA (several lengths in one)",short:"EMA",group:"over",multi:8,params:maP(),colors:["#ff980080","#2962ff80","#43a04780","#e91e6380","#f2364580","#8e24aa80","#00bcd480","#79554880"],calc:maCalc(ema,"EMA")},
 {id:"wma",name:"Weighted Moving Average (WMA)",short:"WMA",group:"over",params:[len(20),src],colors:["#00bcd4"],calc:(B,p)=>({plots:[L("WMA",wma(S(B,p),p.n))]})},
 {id:"hma",name:"Hull Moving Average",short:"HMA",group:"over",params:[len(9),src],colors:["#e91e63"],calc:(B,p)=>({plots:[L("HMA",hull(S(B,p),p.n))]})},
 {id:"dema",name:"Double EMA (DEMA)",short:"DEMA",group:"over",params:[len(20),src],colors:["#43a047"],calc:(B,p)=>{const e=ema(S(B,p),p.n),e2=ema(e,p.n);return{plots:[L("DEMA",sub(mul(e,2),e2))]}}},
