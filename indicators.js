@@ -90,7 +90,7 @@ const IND=[
     for(let i=0;i<B.c.length;i++){const d=new Date(B.ot[i]),kk=daily?d.toISOString().slice(0,10):d.toISOString().slice(0,7);if(kk!==k){k=kk;pv=0;vv=0}
       const tp=(B.h[i]+B.l[i]+B.c[i])/3;pv+=tp*B.v[i];vv+=B.v[i];o[i]=vv?pv/vv:tp}return{plots:[L("VWAP",o)]}}},
 /* ---- own panel ---- */
-{id:"rsi",name:"Relative Strength Index (RSI)",short:"RSI",group:"pane",params:[len(14),src,{k:"m",l:"Moving average length",v:14,min:1,max:500,step:1,h:1},{k:"ma",l:"Show moving average",v:true,b:1}],colors:["#7e57c2","#f7c600"],range:[0,100],hl:[70,50,30],band:[30,70],
+{id:"rsi",name:"Relative Strength Index (RSI)",short:"RSI",view:[20,80],group:"pane",params:[len(14),src,{k:"m",l:"Moving average length",v:14,min:1,max:500,step:1,h:1},{k:"ma",l:"Show moving average",v:true,b:1}],colors:["#7e57c2","#f7c600"],range:[0,100],hl:[70,50,30],band:[30,70],
   calc:(B,p)=>{const r=rsi(S(B,p),p.n);return{plots:[L("RSI",r),L("RSI MA",p.ma?sma(r,p.m):nil(N(r)),1,{w:1})]}}},
 {id:"macd",name:"MACD",short:"MACD",group:"pane",params:[{k:"f",l:"Fast",v:12,min:1,max:200,step:1},{k:"s",l:"Slow",v:26,min:1,max:400,step:1},{k:"g",l:"Signal",v:9,min:1,max:200,step:1},src],colors:["#2962ff","#ff6d00"],hl:[0],
   calc:(B,p)=>{const a=S(B,p),m=sub(ema(a,p.f),ema(a,p.s)),sg=ema(m,p.g),h=sub(m,sg);return{plots:[H("Histogram",h,histCol(h)),L("MACD",m,0),L("Signal",sg,1)]}}},
