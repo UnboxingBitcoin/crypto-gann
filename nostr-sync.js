@@ -146,7 +146,9 @@ function mergeFirst(results){const best={};
   for(const r of results){if(r.fail)continue;for(const it of r.items){const u=(it.obj&&it.obj.updated)||0;if(!best[it.d]||u>((best[it.d].obj||{}).updated||0))best[it.d]={...it}}}
   const now=Date.now();
   const rs=best[SET_D];if(rs&&rs.obj&&Array.isArray(rs.obj.wls)){
-    const loc=Object.assign(JSON.parse(setJSON()),{updated:meta.set.u}),lw=rs.obj.updated>=loc.updated;
+    // The relays' chart settings always win on a device's first sync (bug fixed Dec 15: the newer copy won, and a new device's
+    // untouched defaults were usually newer, so they replaced the real settings everywhere). Only watchlists this device has are added.
+    meta.set.u=0;const loc=Object.assign(JSON.parse(setJSON()),{updated:0}),lw=true;
     const o=JSON.parse(JSON.stringify(lw?rs.obj:loc)),other=(lw?loc:rs.obj).wls||[];if(!Array.isArray(o.wls))o.wls=[];
     for(const w of other){if(!w||!Array.isArray(w.s))continue;const t=o.wls.find(x=>x&&x.n===w.n);
       if(!t){if(w.s.length)o.wls.push(JSON.parse(JSON.stringify(w)));continue}
