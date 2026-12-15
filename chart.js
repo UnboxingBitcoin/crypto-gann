@@ -351,8 +351,16 @@ class GannPrim{
 }
 
 function drawAll(){if(!CH.chart)return;
+  // Keep the space right of the latest candle when newer candles arrive (live refresh, coming back to the app, a remembered chart
+  // catching up). The empty future bars stop the chart library from moving the view along by itself, so it is done here: if the
+  // latest candle was in sight, it stays the same number of bars from the right edge. (Bug Dec 15: the 18-bar space shrank by one
+  // bar with every new candle after the future dates went in.)
+  const kk=String((S.sym&&S.sym.key)||S.sym)+"|"+S.tf,pv=CH.drawn,ts=CH.chart.timeScale();let lr=null;try{lr=ts.getVisibleLogicalRange()}catch(e){}
   CH.byTime=new Map(CH.bars.map((b,i)=>[b.time,i]));
-  CH.main.setData(mainData());setFut();fillInds();legend();redraw()}
+  CH.main.setData(mainData());setFut();
+  if(pv&&pv.k===kk&&lr&&CH.bars.length&&CH.bars.length!==pv.n){const g=lr.to-(pv.n-1),n=CH.bars.length-1;
+    if(g>=-1&&g<FUT)try{ts.setVisibleLogicalRange({from:n+g-(lr.to-lr.from),to:n+g})}catch(e){}}
+  CH.drawn={k:kk,n:CH.bars.length};fillInds();legend();redraw()}
 /* ---------- future dates on the time axis: empty bars after the latest candle ---------- */
 const FUT=500,FUT_END=Date.UTC(2100,0,1)/1000;
 function addMo(t,n){const d=new Date(t*1000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes())/1000}
@@ -372,7 +380,7 @@ function pushLive(b){// b: one bar from the live feed
   else if(S.type==="ha"){const p=a.length>1?heikin(a.slice(-60)):[];CH.main.update(p[p.length-1])}
   else CH.main.update({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close});
   const v=S.inds.find(x=>x.id==="vol"&&x._s);if(v)v._s[0].update(volData([b])[0]);
-  if(isNew){setFut();// the view moves on with a new candle when the latest candle was in sight
+  if(isNew){if(CH.drawn)CH.drawn.n=a.length;setFut();// the view moves on with a new candle when the latest candle was in sight
     const g=lr?lr.to-(a.length-2):null;if(g!=null&&g>=-1&&g<FUT)try{CH.chart.timeScale().setVisibleLogicalRange({from:lr.from+1,to:lr.to+1})}catch(e){}}
   if(S.inds.some(x=>x._s&&x.id!=="vol"))tickInds(isNew);
   if(!CH.lf)CH.lf=requestAnimationFrame(()=>{CH.lf=0;if(!CH.hover)legend();header()})}// once per frame, however many ticks arrive
@@ -1252,7 +1260,7 @@ window.CG={S,quiet,toast,sheet,h2el,esc,
       if(tf0&&tf1!==tf0&&allTfs().some(t=>t.k===tf1)){S.tf=tf0;setTf(tf1)}}
     toolbar();histReset();try{legend();header()}catch(e){}if(WV.on){wvDraw();wvLoad()}}};
 window.chartView=v=>{if(v==="watch")wvOpen();else wvStop();if(v==="chart")open();else if(CH.on)close()};
-window.__cgSetTf=k=>setTf(k);window.__cgPush=b=>pushLive(b);// for tests
+window.__cgSetTf=k=>setTf(k);window.__cgRedraw=()=>drawAll();window.__cgPush=b=>pushLive(b);// for tests
 window.__cgSeries=()=>CH.chart.panes().map(p=>p.getSeries().length);// for tests
 window.__cgKey=()=>CH.key+":"+CH.bars.length;
 window.__cgLast=(g,w)=>{const ts=CH.chart.timeScale(),n=CH.bars.length-1;if(g!=null){ts.setVisibleLogicalRange({from:n+g-w,to:n+g})}const r=ts.getVisibleLogicalRange();return{x:Math.round(ts.logicalToCoordinate(n)),bs:+ts.options().barSpacing.toFixed(2),mid:new Date(lToT((r.from+r.to)/2)*1000).toISOString().slice(0,10),n:CH.bars.length}};

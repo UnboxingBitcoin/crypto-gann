@@ -698,3 +698,5 @@ nav .in.gl>button svg{transition:color .22s .06s}
 /* Dec 15: seven buttons in the bottom-right row (Auto Log Invert EMA MACD ◆ ⤢): a little tighter on small phones */
 @media (max-width:400px){.cg-sc{gap:3px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:8px;padding-right:8px}}
 @media (max-width:340px){.cg-sc{gap:2px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:5px;padding-right:5px;font-size:12px}.cg-sc #cg-gann,.cg-sc #cg-full{flex:none;width:28px}}
+/* Dec 15: at 320 px the second timeframe wheel was cut off (found by tests/ui_check.py) */
+@media (max-width:340px){.cg-tvb .tvb-r .tvb-b{width:29px}.cg-tvb .tvb-r .tvb-b svg{width:19px;height:19px}.cg-tvb .cg-symw{width:58px;min-width:50px}.cg-tvb #cg-wheel,.cg-tvb #cg-wheel2{width:32px}}

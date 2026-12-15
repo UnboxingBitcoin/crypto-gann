@@ -1,0 +1,143 @@
+"""UI regression checks for the Gann chart tab (Crypto Gann and India Gann).
+Runs the site from this folder with sample candles (no network), then checks the things that broke before:
+the 18-bar space right of the latest candle, the bottom bar fitting on small phones, panel heights,
+RSI's 20-80 view and console errors. Run: python3 tests/ui_check.py   (needs: pip install playwright; playwright install chromium)
+Exit code 1 if any check fails. The same checks run on every pull request (.github/workflows/ui-check.yml)."""
+import asyncio, json, os, subprocess, sys, time, datetime as dt, socket
+from playwright.async_api import async_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITE = "india" if os.path.exists(os.path.join(ROOT, "scripts", "india_alerts.py")) else "crypto"
+G, PRE = ("IG", "ig") if SITE == "india" else ("CG", "cg")
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+fails = []
+
+def ok(cond, what):
+    print(("PASS " if cond else "FAIL ") + what)
+    if not cond: fails.append(what)
+
+def binance(interval, limit):
+    sec = {"1m":60,"5m":300,"15m":900,"30m":1800,"1h":3600,"2h":7200,"4h":14400,"1d":86400,"3d":259200,"1w":604800}.get(interval, 86400)
+    now = int(time.time()); last = now - now % sec
+    if interval == "1w": last -= ((last // 86400 + 3) % 7) * 86400
+    if interval == "1M":
+        d = dt.datetime.now(dt.timezone.utc); y, m = d.year, d.month; ts = []
+        for _ in range(limit):
+            ts.append(int(dt.datetime(y, m, 1, tzinfo=dt.timezone.utc).timestamp())); m -= 1
+            if m == 0: m, y = 12, y - 1
+        ts = ts[::-1]
+    else: ts = [last - sec * (limit - 1 - i) for i in range(limit)]
+    rows, p = [], 90000.0
+    for i, t in enumerate(ts):
+        o = p; c = p * (1 + 0.005 * ((i * 7) % 5 - 2)); p = c
+        rows.append([t*1000, str(o), str(max(o,c)*1.004), str(min(o,c)*.996), str(c), "10", t*1000+sec*1000-1, "0", 1, "0", "0", "0"])
+    return rows
+
+def upstox(u, n):
+    now = dt.datetime.now(IST); out = []
+    if u in ("minutes", "hours"):
+        step = n * (60 if u == "hours" else 1); d = now.date()
+        while len(out) < 300:
+            if d.weekday() < 5:
+                t = dt.datetime(d.year, d.month, d.day, 9, 15, tzinfo=IST); day = []
+                while t.hour * 60 + t.minute < 930:
+                    if t <= now: day.append(t)
+                    t += dt.timedelta(minutes=step)
+                out += day[::-1]
+            d -= dt.timedelta(days=1)
+    elif u == "days":
+        d = now.date() - dt.timedelta(days=1)
+        while len(out) < 300:
+            if d.weekday() < 5: out.append(dt.datetime(d.year, d.month, d.day, tzinfo=IST))
+            d -= dt.timedelta(days=1)
+    elif u == "weeks":
+        d = now.date() - dt.timedelta(days=now.weekday())
+        for _ in range(200): out.append(dt.datetime(d.year, d.month, d.day, tzinfo=IST)); d -= dt.timedelta(days=7)
+    else:
+        y, m = now.year, now.month
+        for _ in range(150):
+            out.append(dt.datetime(y, m, 1, tzinfo=IST)); m -= 1
+            if m == 0: m, y = 12, y - 1
+    rows, p = [], 26000.0
+    for i, t in enumerate(out):
+        o = p; c = p * (1 + 0.004 * ((i * 7) % 5 - 2)); rows.append([t.isoformat(), o, max(o,c)*1.002, min(o,c)*.998, c, 1000, 0]); p = c
+    return rows
+
+async def route(r, seen):
+    u = r.request.url
+    if u.startswith("http://127.0.0.1"): return await r.continue_()
+    if "klines" in u:
+        q = dict(x.split("=") for x in u.split("?")[1].split("&"))
+        if "endTime" in q: return await r.fulfill(status=200, content_type="application/json", body="[]")
+        return await r.fulfill(status=200, content_type="application/json", body=json.dumps(binance(q["interval"], min(int(q.get("limit", "500")), 500))))
+    if "api.upstox.com" in u:
+        parts = u.split("historical-candle/")[1].split("/")
+        if parts[0] == "intraday": return await r.fulfill(status=200, content_type="application/json", body='{"data":{"candles":[]}}')
+        key = (parts[1], parts[2]); body = {"data": {"candles": [] if key in seen else upstox(parts[1], int(parts[2]))}}; seen.add(key)
+        return await r.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    return await r.abort()
+
+async def page(pw, w, h, port):
+    b = await pw.chromium.launch()
+    pg = await b.new_page(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); seen = set()
+    await pg.route("**/*", lambda r: route(r, seen))
+    await pg.goto(f"http://127.0.0.1:{port}/" + ("#chart" if SITE == "india" else ""))
+    await pg.wait_for_function("window.CH&&CH.bars&&CH.bars.length>50&&CH.chart", timeout=20000)
+    await pg.wait_for_timeout(800)
+    return b, pg, errs, seen
+
+GAP = "(()=>{const r=CH.chart.timeScale().getVisibleLogicalRange();return r?Math.round(r.to-(CH.bars.length-1)):null})()"
+NEW = "(()=>{const a=CH.bars,l=a[a.length-1],s=l.time-a[a.length-2].time;return {...l,time:l.time+s,ot:(l.ot||0)+s*1000}})()"
+
+async def main():
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
+    srv = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "-d", ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    try:
+        async with async_playwright() as pw:
+            b, pg, errs, seen = await page(pw, 393, 852, port)
+            ok(await pg.evaluate(GAP) == 18, "18 bars of space right of the latest candle on opening")
+            for k in ["4h", "1w", "1d"]:
+                await pg.evaluate(f"window.__{PRE}SetTf('{k}')"); await pg.wait_for_timeout(2000)
+                ok(await pg.evaluate(GAP) == 18, f"space stays 18 bars after switching to {k}")
+            for _ in range(3):
+                await pg.evaluate(f"(()=>{{CH.bars.push({NEW});window.__{PRE}Redraw()}})()"); await pg.wait_for_timeout(150)
+            ok(await pg.evaluate(GAP) == 18, "space stays 18 bars when newer candles are loaded")
+            await pg.evaluate(f"window.__{PRE}Push({NEW})"); await pg.wait_for_timeout(300)
+            ok(await pg.evaluate(GAP) == 18, "space stays 18 bars when a live candle starts")
+            for sel in ["#cg-ema", "#cg-macd", "#cg-gann", "[data-sc=auto]", "[data-sc=log]", "[data-sc=log]"]:
+                await pg.click(sel); await pg.wait_for_timeout(350)
+            ok(await pg.evaluate(GAP) == 18, "space stays 18 bars after EMA, MACD, Cubes, Auto and Log")
+            # RSI opens at 20-80
+            await pg.evaluate(f"{G}.S.inds.push({{u:99999,id:'rsi'}})"); await pg.click("#cg-ema"); await pg.wait_for_timeout(700)
+            rg = await pg.evaluate(f"(()=>{{const x={G}.S.inds.find(z=>z.id==='rsi');const r=x&&x._s&&x._s[0].priceScale().getVisibleRange();return r?[Math.round(r.from),Math.round(r.to)]:null}})()")
+            ok(rg == [20, 80], f"RSI opens at 20-80 (got {rg})")
+            # panel height doesn't change when dragging a panel's price column
+            H = "[...document.querySelectorAll('#cg-chart table tr')].map(t=>Math.round(t.getBoundingClientRect().height))"
+            rows = await pg.evaluate("[...document.querySelectorAll('#cg-chart table tr')].map(t=>{const r=t.getBoundingClientRect();return[r.top,r.bottom]})")
+            h0 = await pg.evaluate(H); bb = await pg.locator("#cg-chart").bounding_box()
+            if len(rows) >= 3:
+                x = bb["x"] + bb["width"] - 25; y = (rows[2][0] + rows[2][1]) / 2
+                for _ in range(4):
+                    await pg.mouse.move(x, y); await pg.mouse.down()
+                    for k in range(1, 7): await pg.mouse.move(x, y + k * 4); await pg.wait_for_timeout(10)
+                    await pg.mouse.up(); await pg.wait_for_timeout(200)
+                ok(await pg.evaluate(H) == h0, "dragging a panel's price column doesn't change panel heights")
+            ok(not errs, "no page errors" + (f": {errs[:2]}" if errs else ""))
+            await b.close()
+            # bottom bar and bottom-right buttons fit on every phone width
+            for w in [320, 360, 393, 411, 430]:
+                b, pg, errs, seen = await page(pw, w, 800, port)
+                fit = await pg.evaluate("""(()=>{const R=e=>e&&e.getBoundingClientRect(),vw=innerWidth,bad=[];
+                  for(const id of ['cg-wheel','cg-wheel2']){const e=document.getElementById(id),p=e&&e.parentElement.closest('.tvb-pick,.tvb-pill');if(e&&p&&R(e).right>R(p).right+1)bad.push(id+' cut off')}
+                  document.querySelectorAll('#cg-sc button').forEach(b=>{const r=R(b);if(r.right>vw+.5||r.left<-.5||r.width<24)bad.push((b.id||b.textContent)+' off screen or squeezed')});
+                  return bad})()""")
+                ok(not fit, f"bottom bar fits at {w} px" + (f": {fit}" if fit else ""))
+                await b.close()
+    finally:
+        srv.terminate()
+    print(f"\n{len(fails)} failed" if fails else "\nall passed")
+    sys.exit(1 if fails else 0)
+
+asyncio.run(main())
