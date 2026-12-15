@@ -977,6 +977,31 @@ function setFull(on,fromPop){const card=q("#cg-card");if(!card)return;const was=
   if(on)history.pushState({cgFull:1},"");else if(!fromPop&&history.state&&history.state.cgFull)history.back()}
 window.addEventListener("popstate",()=>setFull(false,true));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(q(".cg-sheet"))closeSheet();else if(D.tool||D.sel||D.pend)return;else setFull(false)}});
+/* ---------- keyboard: type a timeframe, then Enter (like TradingView, Dec 15) ----------
+   5 → 5 minutes, 60 or 1h → 1 hour, 240 or 4h → 4 hours, D or 1d → 1 day, W → 1 week, M (capital) → 1 month, 3M → 3 months.
+   Lowercase m is minutes. Backspace removes a character, Esc cancels. A timeframe that isn't in the list yet is added as a custom one. */
+const KB={b:"",el:null,t:0};
+function kbKey(b){const m=/^(\d*)([smhdwDWHM]?)$/.exec(b);if(!m||(!m[1]&&!m[2]))return null;let n=m[1]?+m[1]:1,u=m[2];
+  if(!n)return null;if(u==="")u="m";else if(u==="D")u="d";else if(u==="W")u="w";else if(u==="H")u="h";else if(u==="s")return null;
+  if(u==="m"&&n>=60&&n%1440===0){n/=1440;u="d"}else if(u==="m"&&n>=60&&n%60===0){n/=60;u="h"}
+  return n+u}
+function kbDraw(){const k=kbKey(KB.b),t=k&&(allTfs().find(z=>z.k===k)||mkTf(k));
+  if(!KB.el){KB.el=document.createElement("div");KB.el.className="cg-kbtf";KB.el.setAttribute("role","status");(q(".cg-plot")||document.body).appendChild(KB.el)}
+  KB.el.innerHTML=`<div class="kb-l">Interval</div><div class="kb-v">${esc(KB.b)}</div><div class="kb-h">${t?esc(t.l)+" · Enter":"Not a timeframe"}</div>`;
+  KB.el.classList.toggle("bad",!t);clearTimeout(KB.t);KB.t=setTimeout(kbClose,4000)}
+function kbClose(){KB.b="";clearTimeout(KB.t);if(KB.el){KB.el.remove();KB.el=null}}
+function kbGo(){const k=kbKey(KB.b);kbClose();if(!k)return;let t=allTfs().find(z=>z.k===k);
+  if(!t){t=mkTf(k);if(!t){toast("That timeframe isn't available");return}S.cust.push(k);save()}
+  if(S.tf===k)return;setTf(k);toolbar();toast(t.l)}
+document.addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const a=document.activeElement;
+  if(a&&(/INPUT|TEXTAREA|SELECT/.test(a.tagName)||a.isContentEditable))return;if(q(".cg-sheet"))return;
+  const card=q("#cg-card");if(!card||!card.offsetParent&&!card.classList.contains("full"))return;const k=e.key;
+  if(KB.b){if(k==="Escape"){kbClose()}else if(k==="Enter"){kbGo()}else if(k==="Backspace"){KB.b=KB.b.slice(0,-1);KB.b?kbDraw():kbClose()}
+    else if(/^[0-9]$/.test(k)&&!/[a-zA-Z]$/.test(KB.b)&&KB.b.length<4){KB.b+=k;kbDraw()}
+    else if(/^[mhdwHDWM]$/.test(k)&&!/[a-zA-Z]$/.test(KB.b)){KB.b+=k;kbDraw()}else return;
+    e.preventDefault();e.stopImmediatePropagation();return}
+  if(/^[1-9]$/.test(k)||/^[DWMdw]$/.test(k)){KB.b=k==="d"?"D":k==="w"?"W":k;kbDraw();e.preventDefault();e.stopImmediatePropagation()}},true);
+
 
 /* ---------- drawing tools ----------
    Drawings are kept in absolute time (UTC seconds) and price, so they stay put
