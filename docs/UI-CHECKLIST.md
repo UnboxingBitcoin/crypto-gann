@@ -111,3 +111,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **EMA and SMA lines default to 1 px at 50% opacity** (Dec 15); legend numbers stay solid.
    - **Wheel card like TradingView** (Dec 15): while swiping a wheel, a small card (164 x 176 px, symbols 200 px) in the middle of the chart, foot just inside the top of the lowest panel; full names ("15 minutes", "1 hour"), left aligned 30 px in, the one in use 16 px bold ink, others 14 px muted fading with distance; 22 px rows; no band, no blur. Replaces the strip over the RSI area.
    - **EMA quick button** (Dec 15) after Invert, before Cubes: lit when any EMA shows; tap hides or shows every EMA (settings kept), or adds EMA if there is none.
+   - **MACD quick button** (Dec 15) after EMA: same behaviour as EMA. Row: Auto Log Invert EMA MACD ◆ ⤢, fits at 320 px.

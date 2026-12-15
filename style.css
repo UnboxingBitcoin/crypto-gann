@@ -694,3 +694,7 @@ nav .in.gl>button svg{transition:color .22s .06s}
 .cg-whov .whov-in{left:30px;right:10px}
 .cg-whov .whov-r,.cg-whov.sym .whov-r{left:0;right:0;top:-11px;height:22px;line-height:22px;text-align:left;transform-origin:0 50%;font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cg-whov .whov-r.on,.cg-whov.sym .whov-r.on{font-size:16px;font-weight:700;color:var(--ink)}
+
+/* Dec 15: seven buttons in the bottom-right row (Auto Log Invert EMA MACD ◆ ⤢): a little tighter on small phones */
+@media (max-width:400px){.cg-sc{gap:3px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:8px;padding-right:8px}}
+@media (max-width:340px){.cg-sc{gap:2px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:5px;padding-right:5px;font-size:12px}.cg-sc #cg-gann,.cg-sc #cg-full{flex:none;width:28px}}
