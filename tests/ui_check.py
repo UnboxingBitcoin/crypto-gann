@@ -66,6 +66,11 @@ def upstox(u, n):
 async def route(r, seen):
     u = r.request.url
     if u.startswith("http://127.0.0.1"): return await r.continue_()
+    if "syms.json" in u:  # India's stock list (a small sample)
+        rows = [["NIFTY 50","Nifty 50","NSE_INDEX|Nifty 50","I"],["NIFTY BANK","Nifty Bank","NSE_INDEX|Nifty Bank","I"],["RELIANCE","Reliance Industries","NSE_EQ|INE002A01018","N"],["TCS","Tata Consultancy Services","NSE_EQ|INE467B01029","N"]]
+        return await r.fulfill(status=200, content_type="application/json", body=json.dumps({"asof":"2026-12-14","cols":["sym","name","key","ex"],"rows":rows}))
+    if "ticker/price" in u:  # Binance coin list (a small sample)
+        return await r.fulfill(status=200, content_type="application/json", body=json.dumps([{"symbol":s,"price":"1"} for s in ["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT"]]))
     if "klines" in u:
         q = dict(x.split("=") for x in u.split("?")[1].split("&"))
         if "endTime" in q: return await r.fulfill(status=200, content_type="application/json", body="[]")
@@ -136,6 +141,10 @@ async def main():
             for k in ["4", "h", "Enter"]: await pg.keyboard.press(k)
             await pg.wait_for_timeout(1000)
             ok(await pg.evaluate(f"{G}.S.tf") == "4h", "typing 4h + Enter switches to 4 hours")
+            word, want = ("RELI", "RELIANCE") if SITE == "india" else ("ETH", "ETHUSDT")
+            await pg.keyboard.type(word, delay=40); await pg.wait_for_timeout(900); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(1500)
+            got = await pg.evaluate(f"(s=>s&&s.sym||s)({G}.S.sym)")
+            ok(got == want, f"typing {word} + Enter opens {want} (got {got})")
             await b.close()
             # bottom bar and bottom-right buttons fit on every phone width
             for w in [320, 360, 393, 411, 430]:
