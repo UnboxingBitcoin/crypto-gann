@@ -243,13 +243,24 @@ function keepPaneScales(){// remember (or forget) each lower panel's stretched p
     if(ps.options().autoScale){if(inst.sc){delete inst.sc;ch=true}}
     else{const r=ps.getVisibleRange();if(r&&isFinite(r.from)&&isFinite(r.to)&&(!inst.sc||inst.sc[0]!==r.from||inst.sc[1]!==r.to)){inst.sc=[r.from,r.to,DEF(inst.id)?.range?"":scKey()];ch=true}}}catch(e){}}
   if(ch)quiet()}
-function fitPanes(){// main chart on top, each lower panel the same height
-  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const each=innerWidth<700?180:200,H=el.clientHeight;
-  const h=Math.max(70,Math.min(each,Math.floor(H*.55/(ps.length-1)))),h0=Math.max(120,H-(ps.length-1)*(h+1));
-  if(Math.abs(ps[0].getHeight()-h0)<2&&ps.slice(1).every(p=>Math.abs(p.getHeight()-h)<2))return;
-  if(ps[0].setStretchFactor){ps[0].setStretchFactor(h0);for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(h)}else{ps[0].setHeight(h0);for(let i=1;i<ps.length;i++)ps[i].setHeight(h)}}
+// lower panels (RSI, MACD…): 40% shorter than before by default (108 px on phones, 120 px on bigger screens; user, Dec 15).
+// Drag the line between panels to change a panel's height; it is kept per indicator (inst.ph). Reset in ••• brings back the default.
+const PANE_DEF=()=>Math.round((innerWidth<700?180:200)*.6);
+function paneInsts(){const m=[];for(const inst of S.inds){if(!inst._s||!inst._s[0]||inst.hide)continue;try{const i=inst._s[0].getPane().paneIndex();if(i>0&&!m[i])m[i]=inst}catch(e){}}return m}
+function paneHs(n,H){const m=paneInsts(),hs=[];let sum=0;for(let i=1;i<n;i++){hs[i]=Math.max(40,(m[i]&&m[i].ph)||PANE_DEF());sum+=hs[i]}
+  const cap=H?H*.7:1/0;if(sum>cap){const f=cap/sum;for(let i=1;i<n;i++)hs[i]=Math.max(36,Math.floor(hs[i]*f))}return hs}
+function fitPanes(){// main chart on top, the lower panels under it at their own heights
+  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const H=el.clientHeight,hs=paneHs(ps.length,H);
+  let sum=0;for(let i=1;i<ps.length;i++)sum+=hs[i]+1;const h0=Math.max(120,H-sum);CH.paneSet=hs;
+  if(Math.abs(ps[0].getHeight()-h0)<2&&ps.slice(1).every((p,i)=>Math.abs(p.getHeight()-hs[i+1])<2))return;
+  if(ps[0].setStretchFactor){ps[0].setStretchFactor(h0);for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(hs[i])}else{ps[0].setHeight(h0);for(let i=1;i<ps.length;i++)ps[i].setHeight(hs[i])}}
+document.addEventListener("pointerup",e=>{const c=q("#cg-chart");if(c&&c.contains(e.target))setTimeout(paneDragged,80)},true);
+// after a drag on the chart, keep any lower panel whose height the user changed by dragging the line between panels
+function paneDragged(){if(!CH.chart||!CH.paneSet)return;const ps=CH.chart.panes(),m=paneInsts();let ch=false;
+  for(let i=1;i<ps.length;i++){const h=Math.round(ps[i].getHeight()),was=CH.paneSet[i];if(m[i]&&was&&Math.abs(h-was)>3){m[i].ph=h;CH.paneSet[i]=h;ch=true}}
+  if(ch){save();sizePanes()}}
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
-  const each=innerWidth<700?180:200,H0=el.clientHeight;el.style.setProperty("--cgx",full?"0px":Math.min(n,3)*each+"px");CH.fitAt=Date.now();
+  const H0=el.clientHeight,hs=paneHs(n+1).slice(1,4);el.style.setProperty("--cgx",full?"0px":hs.reduce((a,b)=>a+b,0)+"px");CH.fitAt=Date.now();
   requestAnimationFrame(()=>{if(!CH.chart)return;fitPanes();cb&&cb();requestAnimationFrame(()=>{fitPanes();legend()})})}
 function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=bArr();
   for(const inst of S.inds){if(!inst._s)continue;
@@ -1122,7 +1133,7 @@ function restoreView(v,time){if(!v||!CH.chart)return;const ps=CH.chart.priceScal
     const L=x=>Math.log10(Math.abs(x)+1e-4)+4;try{ps.setVisibleRange(S.log?{from:L(v.pr.from),to:L(v.pr.to)}:v.pr)}catch(e){}
     const h=CH.chart.paneSize(0).height;if(CH.main.coordinateToPrice(0)==null||!isFinite(CH.main.coordinateToPrice(h/2)))ps.applyOptions({autoScale:true})}
   syncAuto()}
-function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();
+function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();if(S.inds.some(x=>x.ph)){S.inds.forEach(x=>delete x.ph);save();sizePanes()}
   CH.chart.priceScale("right",0).applyOptions({autoScale:true});
   CH.chart.panes().forEach((p,i)=>{if(i)try{CH.chart.priceScale("right",i).applyOptions({autoScale:true})}catch(e){}});
   S.inds.forEach(i=>delete i.sc);quiet();
