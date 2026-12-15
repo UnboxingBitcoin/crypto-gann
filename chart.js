@@ -732,6 +732,8 @@ const TF_SLOW=IOS?1/0.6:ANDR?1/0.8:1;
 const D3=259200,MO=2592000,tfSec=k=>{const t=allTfs().find(z=>z.k===k);return t?t.sec:0},inLo=k=>tfSec(k)<=MO,inHi=k=>tfSec(k)>=D3,
   isHi=k=>!inLo(k)||(inHi(k)&&S.tfW===2);
 const tfLab=k=>{const t=allTfs().find(z=>z.k===k);return t?t.l:""};
+// "15 minutes", "1 hour", "3 months": the words TradingView's wheel card uses
+const tfLong=k=>{const m=/^(\d+)([smhdwM])$/.exec(k);if(!m)return tfLab(k);const n=+m[1],u={s:"second",m:"minute",h:"hour",d:"day",w:"week",M:"month"}[m[2]];return n+" "+u+(n===1?"":"s")};
 const tfGo=(w,k)=>{const ch=S.tfW!==w;S.tfW=w;if(S.tf===k){if(ch){save();toolbar()}}else setTf(k)};
 const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inLo(S.tf)?S.tf:(S.tfLo&&inLo(S.tfLo)?S.tfLo:"1d"),go:k=>tfGo(1,k),pre:k=>bcPre(k),open:()=>openIntervals()};
 const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inHi(S.tf)?S.tf:(S.tfHi&&inHi(S.tfHi)?S.tfHi:"1w"),go:k=>tfGo(2,k),pre:k=>bcPre(k),open:()=>openIntervals()};
@@ -771,14 +773,15 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
 function whDraw(W){W=W||WT;const w=q("#"+W.id);if(!w)return;const L=W.list;
   w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(W.lab(k)):""}</div>`}).join("");
   // the same list, large, over the middle of the chart while you swipe
-  const o=q("#cg-whov");if(o&&o.classList.contains("on")&&o._w===W){const R=36,f=R/W.row;
-    o.querySelector(".whov-in").innerHTML=[-3,-2,-1,0,1,2,3].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];const y=d*R+W.off*f,a=Math.max(0,1-Math.abs(y)/(R*2.8)),sc=1-Math.min(1,Math.abs(y)/R)*.38;
-      return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(W.lab(k)):""}</div>`}).join("")}}
+  // TradingView-style card: full names, left aligned, the one in use bold, the others fading with distance
+  const o=q("#cg-whov");if(o&&o.classList.contains("on")&&o._w===W){const R=22,f=R/W.row,lab=W.sym?W.lab:tfLong;
+    o.querySelector(".whov-in").innerHTML=[-4,-3,-2,-1,0,1,2,3,4].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];const y=d*R+W.off*f,x=Math.abs(y)/R,a=Math.max(0,1-.27*x),sc=1-Math.min(1,x)*.12;
+      return`<div class="whov-r${d?"":" on"}" style="transform:translateY(${y.toFixed(1)}px) scale(${sc.toFixed(3)});opacity:${a.toFixed(2)}">${k?esc(lab(k)):""}</div>`}).join("")}}
 function whShow(W,on){if(typeof W!=="object"){on=W;W=WT}let o=q("#cg-whov");const plot=q(".cg-plot");if(!plot)return;
   if(!o){o=document.createElement("div");o.id="cg-whov";o.className="cg-whov";o.setAttribute("aria-hidden","true");o.innerHTML='<div class="whov-band"></div><div class="whov-in"></div>';plot.appendChild(o)}
-  clearTimeout(o._t);if(on){// the strip covers the lowest panel (RSI) and the time axis, at least 200 px
-    if(!o.classList.contains("on")){let h=0;try{const ps=CH.chart.panes();if(ps.length>1)h=ps[ps.length-1].getHeight()+CH.chart.timeScale().height()+8}catch(e){}
-      o.style.setProperty("--whh",Math.round(Math.min(plot.clientHeight*.55,Math.max(200,h)))+"px")}
+  clearTimeout(o._t);if(on){// a small card in the middle, its foot just inside the top of the lowest panel (RSI), like TradingView
+    if(!o.classList.contains("on")){let h=28;try{const ps=CH.chart.panes();h=CH.chart.timeScale().height()+(ps.length>1?ps[ps.length-1].getHeight()-40:12)}catch(e){}
+      o.style.setProperty("--whb",Math.round(Math.max(36,Math.min(plot.clientHeight-200,h)))+"px")}
     o._w=W;o.classList.toggle("sym",!!W.sym);o.classList.add("on");whDraw(W)}else o._t=setTimeout(()=>o.classList.remove("on"),120)}
 
 /* ---------- coins and watchlists ---------- */
