@@ -16,3 +16,5 @@ jobs:
       - run: pip install playwright && python -m playwright install --with-deps chromium
       - run: python tests/ui_check.py
         env: { TZ: Asia/Kolkata }
+      - run: python tests/sync_check.py
+        env: { TZ: Asia/Kolkata }
