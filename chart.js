@@ -245,7 +245,7 @@ function keepPaneScales(){// remember (or forget) each lower panel's stretched p
   if(ch)quiet()}
 // lower panels (RSI, MACD…): 40% shorter than before by default (108 px on phones, 120 px on bigger screens; user, Dec 15).
 // Drag the line between panels to change a panel's height; it is kept per indicator (inst.ph). Reset in ••• brings back the default.
-const PANE_DEF=()=>Math.round((innerWidth<700?180:200)*.6);
+const PANE_DEF=()=>Math.round((innerWidth<700?180:200)*.69);// Dec 15: then 15% taller: 124 px on phones, 138 px on bigger screens
 function paneInsts(){const m=[];for(const inst of S.inds){if(!inst._s||!inst._s[0]||inst.hide)continue;try{const i=inst._s[0].getPane().paneIndex();if(i>0&&!m[i])m[i]=inst}catch(e){}}return m}
 function paneHs(n,H){const m=paneInsts(),hs=[];let sum=0;for(let i=1;i<n;i++){hs[i]=Math.max(40,(m[i]&&m[i].ph)||PANE_DEF());sum+=hs[i]}
   const cap=H?H*.7:1/0;if(sum>cap){const f=cap/sum;for(let i=1;i<n;i++)hs[i]=Math.max(36,Math.floor(hs[i]*f))}return hs}

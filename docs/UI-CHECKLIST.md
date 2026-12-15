@@ -113,3 +113,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **EMA quick button** (Dec 15) after Invert, before Cubes: lit when any EMA shows; tap hides or shows every EMA (settings kept), or adds EMA if there is none.
    - **MACD quick button** (Dec 15) after EMA: same behaviour as EMA. Row: Auto Log Invert EMA MACD ◆ ⤢, fits at 320 px.
    - **Lower panels 40% shorter by default** (Dec 15): 108 px on phones, 120 px on bigger screens (was 180/200). Drag the line between panels to resize; the height is kept per indicator (inst.ph). Reset in ••• brings back the default.
+   - Lower panels then made 15% taller (Dec 15): 124 px on phones, 138 px on bigger screens.
