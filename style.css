@@ -674,3 +674,10 @@ nav .in.gl>button svg{transition:color .22s .06s}
 @media (prefers-reduced-motion:reduce){
   :is(.cg-sheet,.cg-sgh),:is(.cg-sheet,.cg-sgh)>.cg-sh,.sheet-bg.on,.sheet-bg.on .sheet,#cg-alerts.ring svg,.cg-al-n.bump,.rl-u,.rl-d{animation:none}
   .cg-toast,.cg-toast.on,.gl>.glide,nav .in.gl>button svg{transition:none}}
+
+/* Nostr: Sync button on the chart, shown only while changes wait to be saved to the relays */
+.ns-chip{position:absolute;top:6px;right:68px;z-index:6;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--tv-line);box-shadow:0 1px 4px rgba(0,0,0,.12);display:inline-flex;align-items:center;gap:6px}
+.ns-chip[hidden]{display:none}
+.ns-chip.dirty::before{content:"";width:7px;height:7px;border-radius:50%;background:#f7a600}
+.ns-chip.busy{color:var(--muted)}
+.ns-chip.ok{color:#089981}
