@@ -112,7 +112,7 @@ async def main():
             # RSI opens at 20-80
             await pg.evaluate(f"{G}.S.inds.push({{u:99999,id:'rsi'}})"); await pg.click("#cg-ema"); await pg.wait_for_timeout(700)
             rg = await pg.evaluate(f"(()=>{{const x={G}.S.inds.find(z=>z.id==='rsi');const r=x&&x._s&&x._s[0].priceScale().getVisibleRange();return r?[Math.round(r.from),Math.round(r.to)]:null}})()")
-            ok(rg == [20, 80], f"RSI opens at 20-80 (got {rg})")
+            ok(rg == [15, 85], f"RSI opens at 15-85 (got {rg})")
             # panel height doesn't change when dragging a panel's price column
             H = "[...document.querySelectorAll('#cg-chart table tr')].map(t=>Math.round(t.getBoundingClientRect().height))"
             rows = await pg.evaluate("[...document.querySelectorAll('#cg-chart table tr')].map(t=>{const r=t.getBoundingClientRect();return[r.top,r.bottom]})")

@@ -118,3 +118,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **RSI opens zoomed to 20-80** (Dec 15, d.view on RSI): no margins; drag its price column to see 0-100; double tap or Auto goes back to 20-80. Other 0-100 indicators keep the full range.
    - **Right space stays 18 bars as new candles arrive** (Dec 15 fix): drawAll keeps the latest candle the same distance from the right edge when it was in sight. Since the future dates (empty bars) went in, the chart library no longer moved the view for new candles, so live refreshes and catch-ups ate the space one bar at a time.
    - **tests/ui_check.py** (Dec 15) runs before every publish and on every pull request (UI check workflow): right space after load, timeframe changes, new and live candles, buttons; RSI 20-80; panel heights vs price-column drags; bottom bar at 320-430 px; no page errors.
+   - RSI default view changed to 15-85 (Dec 15).
