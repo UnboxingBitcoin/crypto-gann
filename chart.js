@@ -923,6 +923,9 @@ function toolbar(){
   q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
     gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
+  // EMA quick button beside Invert (Dec 15): hides or shows every EMA on the chart, keeping its settings; adds one if there is none
+  const eb=q("#cg-ema");if(eb){const E=()=>S.inds.filter(z=>z.id==="ema"),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
+    eb.onclick=()=>{const es=E();if(!es.length){addInd("ema");toast("EMA on");return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed("ema");toast(`EMA ${v?"on":"off"}`)}}
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
