@@ -218,7 +218,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
     const pf=pi?fmtFor(m):pxFmt(),ser=[];
     (r?r.plots:[]).forEach((pl,k)=>{const col=instC(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots"};
-      if(d.range&&k===0)base.autoscaleInfoProvider=()=>({priceRange:{minValue:d.range[0],maxValue:d.range[1]}});
+      if(d.range&&k===0){const g=d.view||d.range;base.autoscaleInfoProvider=()=>({priceRange:{minValue:g[0],maxValue:g[1]}})}// RSI opens zoomed to 20-80 (d.view); drag its price column to see more
       let s;
       if(pl.t==="hist")s=CH.chart.addSeries(L.HistogramSeries,{...base,color:col},pi);
       else if(pl.t==="dots")s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineVisible:false,pointMarkersVisible:true,pointMarkersRadius:1.6*instW(inst,pl.ci??k,1.5)/1.5,lastValueVisible:false},pi);
@@ -226,7 +226,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
     if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
-    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!S.inv,scaleMargins:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
+    if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!S.inv,scaleMargins:d.view?{top:0,bottom:0}:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.indS=S.inds.flatMap(x=>x._s||[]);
   CH.panes=pane;{const ps=CH.chart.priceScale("right",0),o=ps.options(),w=scaleOpts();if(o.mode!==w.mode||!!o.invertScale!==w.invertScale)ps.applyOptions(w)}
