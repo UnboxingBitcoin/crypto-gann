@@ -955,7 +955,7 @@ function toolbar(){
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
-    if(k==="auto"){fitAll();toast("Chart and indicators fitted")}
+    if(k==="auto"){fitAll()}// no message (user, Dec 16)
     else{S[k]=!S[k];save();toolbar();scaleApply();toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
   // ☆ adds the coin in use to the selected watchlist (★ when it's in it; tap again to take it out)
   const st=q("#cg-star");if(st){const L=wl(),inL=L.s.includes(S.sym);st.textContent=inL?"★":"☆";st.classList.toggle("on",inL);
