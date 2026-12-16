@@ -333,19 +333,20 @@ function stackY(ys,s){// price-column labels side by side in a column like Tradi
    One button beside Cubes. Lines across the chart with a short label on the left: D O/H/L (today), PD O/H/L/C (yesterday),
    W and PW (week, starting Monday), M and PM (month). Current periods solid, previous ones dashed. Today's, this week's and this
    month's high and low follow the live price. Daily candles come from the exchange once a minute while it is on. */
-async function lvlDaily(){const t=allTfs().find(z=>z.k==="1d");return bnKlines(t,"limit=75")}
+async function lvlDaily(){const t=allTfs().find(z=>z.k==="1d");return bnKlines(t,"limit=200")}
 const lvlKey=()=>String(S.sym);
 async function lvlLoad(force){const k=lvlKey();if(!force&&CH.lvl&&CH.lvl.k===k&&Date.now()-CH.lvl.at<6e4)return;if(CH.lvlBusy===k)return;CH.lvlBusy=k;
   try{const rows=await lvlDaily();if(k!==lvlKey())return;CH.lvl={k,at:Date.now(),rows:rows.filter(r=>r&&r.high>0).sort((a,b)=>a.ot-b.ot)};if(CH.kp&&CH.kp.req)CH.kp.req()}catch(e){}finally{CH.lvlBusy=null}}
 setInterval(()=>{if(S.inds.some(x=>x.id==="lvl"&&!x.hide)&&!document.hidden)lvlLoad(true)},6e4);
 function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)return[];const p=instP(inst),r=L.rows,last=CH.bars[CH.bars.length-1],lp=last?last.close:null;
-  const wk=ot=>Math.floor((ot/864e5+3)/7),mo=ot=>{const d=new Date(ot);return d.getUTCFullYear()*12+d.getUTCMonth()};
+  const O=0,wk=ot=>Math.floor(((ot+O)/864e5+3)/7),mo=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*12+d.getUTCMonth()},qt=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*4+Math.floor(d.getUTCMonth()/3)};
   const grp=f=>{const out=[];for(const b of r){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
-  const D=r.map(b=>({o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),out=[];
+  const D=r.map(b=>({o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),Q=grp(qt),out=[];
   const put=(arr,cur,pre,ci,tag)=>{const a=arr[arr.length-1],b=arr[arr.length-2];
     if(cur&&a){let h=a.h,l=a.l;if(lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:a.o,lab:tag+"O",ci},{p:h,lab:tag+"H",ci},{p:l,lab:tag+"L",ci})}
-    if(pre&&b)out.push({p:b.o,lab:"P"+tag+"O",ci,dash:1},{p:b.h,lab:"P"+tag+"H",ci,dash:1},{p:b.l,lab:"P"+tag+"L",ci,dash:1},{p:b.c,lab:"P"+tag+"C",ci,dash:1})};
-  put(D,p.D,p.PD,0,"D");put(W,p.W,p.PW,1,"W");put(M,p.M,p.PM,2,"M");return out}
+    if(pre&&b)out.push({p:b.o,lab:"P"+tag+"O",ci},{p:b.h,lab:"P"+tag+"H",ci},{p:b.l,lab:"P"+tag+"L",ci},{p:b.c,lab:"P"+tag+"C",ci})};
+  put(D,p.D,p.PD,0,"D");put(W,p.W,p.PW,1,"W");put(M,p.M,p.PM,2,"M");put(Q,p.Q,p.PQ,3,"Q");return out}
+const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
 function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c);if(m)return{h:"#"+m[1],a:m[2]?parseInt(m[2],16)/255:1};
   m=/rgba?\(([^)]+)\)/.exec(c);if(m){const v=m[1].split(",").map(Number);return{h:`rgb(${v[0]},${v[1]},${v[2]})`,a:v[3]??1}}return{h:c,a:1}}
 class KeyPrim{
@@ -353,15 +354,15 @@ class KeyPrim{
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
   updateAllViews(){this.lv=this.inst?lvlLevels(this.inst):[]}
   paneViews(){return[this.pv]}
-  draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst);
+  draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst),dk=colors().dark;
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
       x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y);let lastY=-1e9;
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
-        x.globalAlpha=Math.max(.15,c.a)*.85;x.strokeStyle=c.h;x.lineWidth=w;x.setLineDash(l.dash?[Math.round(5*hr),Math.round(4*hr)]:[]);
+        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a);x.strokeStyle=hh;x.lineWidth=w;x.setLineDash([]);
         x.beginPath();x.moveTo(0,Y+.5);x.lineTo(m.width,Y+.5);x.stroke();
         // label at the right end of the line, in the empty space after the latest candle; close labels step down so none covers another
-        if(p.lab){let ty=Math.max(Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.setLineDash([]);x.globalAlpha=Math.min(1,Math.max(.55,c.a));x.fillStyle=c.h;
+        if(p.lab){let ty=Math.max(Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.setLineDash([]);x.globalAlpha=Math.min(1,Math.max(.7,c.a));x.fillStyle=hh;
           x.textAlign="right";x.fillText(l.lab+" "+fp(l.p),m.width-Math.round(6*hr),ty);x.textAlign="left"}}
       x.setLineDash([]);x.globalAlpha=1})}
 }
@@ -561,7 +562,7 @@ function valAt(inst,k,i){const r=inst._r;if(!r||!r.plots[k])return null;const v=
 function fmtV(inst,v){if(v==null)return"–";if(inst._pane===0)return fp(v);const a=Math.abs(v);return a>=1e5?fv(v):v.toFixed(a>=1?2:a>=.01?4:6)}
 function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
   const gear=`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
-  if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
+  if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"],["Q","PQ"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
   if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
@@ -683,7 +684,7 @@ const PAL=[["#ffffff","#d1d4dc","#b2b5be","#9598a1","#787b86","#5d606b","#434651
   ["#f7525f","#ffa726","#ffee58","#66bb6a","#22ab94","#26c6da","#3179f5","#7e57c2","#ab47bc","#ec407a"],
   ["#b22833","#f57c00","#fbc02d","#388e3c","#056656","#0097a7","#1848cc","#512da8","#7b1fa2","#c2185b"],
   ["#801922","#e65100","#f57f17","#1b5e20","#00332a","#006064","#0c3299","#311b92","#4a148c","#880e4f"]];
-function cParse(c){c=String(c||"").trim();let m=/^#([0-9a-f]{6})$/i.exec(c);if(m)return{h:"#"+m[1].toLowerCase(),a:1};
+function cParse(c){c=String(c||"").trim();let m8=/^#([0-9a-f]{6})([0-9a-f]{2})$/i.exec(c);if(m8)return{h:"#"+m8[1].toLowerCase(),a:parseInt(m8[2],16)/255};let m=/^#([0-9a-f]{6})$/i.exec(c);if(m)return{h:"#"+m[1].toLowerCase(),a:1};
   m=/^#([0-9a-f]{3})$/i.exec(c);if(m)return{h:"#"+m[1].split("").map(x=>x+x).join("").toLowerCase(),a:1};
   m=/rgba?\(([^)]+)\)/i.exec(c);if(m){const v=m[1].split(",").map(x=>parseFloat(x));return{h:"#"+v.slice(0,3).map(x=>Math.round(x).toString(16).padStart(2,"0")).join(""),a:v[3]==null?1:v[3]}}
   return{h:"#2962ff",a:1}}
@@ -713,7 +714,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   inst.p=inst.p||{};inst.c=inst.c||[];const p=instP(inst);let h="";
   if(d.id==="lvl"){
     h+=`<div class="st-g">Levels</div>`+d.params.filter(x=>x.b&&x.k!=="lab").map(x=>`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`).join("");
-    h+=`<div class="st-g">Colour and thickness</div>`+d.cnames.map((n,ci)=>`<label class="st-r"><span>${esc(n)}</span>${swatch(ci,instC(inst,ci),n+" colour")}${wSel(ci,instW(inst,ci,1))}</label>`).join("");
+    h+=`<div class="st-g">Colour and thickness</div>`+d.cnames.map((n,ci)=>`<label class="st-r"><span>${esc(n)}</span>${swatch(ci,instC(inst,ci),n+" colour")}${wSel(ci,instW(inst,ci,1))}</label>`+opRow(inst,ci,n)).join("");
     h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label>`;
   }else if(d.id==="gann"){
     h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${swatch(ci,cJoin(cParse(instC(inst,ci)).h,gOp(p,Math.min(ci,3))),d.cnames[ci]+" colour")}</label>`).join("");
@@ -731,7 +732,11 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
   const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
   let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();if(d.id==="gann")gannAttach();else buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
+  const opSync=ci=>{const r=body.querySelector('[data-op="'+ci+'"]');if(r){const a=Math.round(lvlCol(instC(inst,ci)).a*100);r.value=a;const pc=r.parentNode.querySelector(".lv-pc");if(pc)pc.textContent=a+"%"}};
   body.oninput=body.onchange=e=>{const el=e.target;
+    if(el.dataset.op!=null){const ci=+el.dataset.op,v=+el.value;let hx=lvlCol(instC(inst,ci)).h;if(hx[0]!=="#"){const m=/rgb\((\d+),(\d+),(\d+)\)/.exec(hx);hx="#"+[1,2,3].map(i=>(+m[i]).toString(16).padStart(2,"0")).join("")}
+      inst.c=inst.c||[];inst.c[ci]=v>=100?hx:hx+Math.round(v/100*255).toString(16).padStart(2,"0");const pc=el.parentNode.querySelector(".lv-pc");if(pc)pc.textContent=v+"%";
+      const sw=body.querySelector('[data-cp="'+ci+'"]');if(sw)sw.style.setProperty("--c",inst.c[ci]);apply();return}
     if(el.dataset.k){const x=d.params.find(z=>z.k===el.dataset.k);let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:parseFloat(el.value);
       if(typeof v==="number"){if(isNaN(v))return;v=Math.min(x.max,Math.max(x.min,v))}inst.p[el.dataset.k]=v;apply()}
     if(el.dataset.inv!=null){inst.inv=el.checked;apply();return}
@@ -740,7 +745,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   body.onclick=e=>{const sw=e.target.closest(".cp-sw");
     if(sw){e.preventDefault();const ci=+sw.dataset.cp;
       if(d.id==="gann"){const ok=["opP","opS","opT","op"][Math.min(ci,3)];openPal(sw,instC(inst,ci),gOp(p,Math.min(ci,3)),(hx,al)=>{inst.c[ci]=hx;inst.p[ok]=Math.max(5,Math.round(al*100));const n=body.querySelector(`[data-k="${ok}"]`);if(n)n.value=inst.p[ok];apply()})}
-      else{const c0=cParse(instC(inst,ci));openPal(sw,c0.h,c0.a,(hx,al)=>{inst.c[ci]=cJoin(hx,al);apply()})}
+      else{const c0=cParse(instC(inst,ci));openPal(sw,c0.h,c0.a,(hx,al)=>{inst.c[ci]=cJoin(hx,al);if(d.id==="lvl")opSync(ci);apply()})}
       return}
     const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
     if(k==="reset"){inst.p={};inst.c=[];inst.w=[];changed(inst.id);openSettings(u)}
