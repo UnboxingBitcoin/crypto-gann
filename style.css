@@ -714,3 +714,8 @@ nav .in.gl>button svg{transition:color .22s .06s}
   .cg-card .cg-tvb,.cg-card.full .cg-tvb{order:-1;padding:8px 10px 6px}
   .cg-card .cg-plot{order:0}
 }
+
+/* Dec 16: the alert + is half its old size (12 px with a mouse, 16 px on phones); an invisible ring keeps it easy to tap */
+.cg-al-plus{width:12px;height:12px;border-radius:4px}.cg-al-plus svg{width:9px;height:9px}
+.cg-al-plus::before{content:"";position:absolute;inset:-8px}
+@media (pointer:coarse){.cg-al-plus{width:16px;height:16px;margin:0;border-radius:5px}.cg-al-plus svg{width:11px;height:11px}.cg-al-plus::before{inset:-10px}}

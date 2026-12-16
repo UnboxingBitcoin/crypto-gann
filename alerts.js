@@ -98,9 +98,16 @@ function hide(){if(plus)plus.classList.remove("on");plusY=null}
 function show(y){const r=IG.ref();if(!r||!r.chart||!isBtc(r.sym)||r.drawing)return hide();const el=plusEl();if(!el)return;
   const ch=document.getElementById("cg-chart"),H=r.chart.paneSize(0).height;if(y<4||y>H-4)return hide();
   const w=r.chart.priceScale("right").width();plusY=y;
-  el.style.left=(ch.offsetLeft+ch.clientWidth-w-26)+"px";el.style.top=(ch.offsetTop+y-11)+"px";el.classList.add("on");
-  clearTimeout(hideT);if(matchMedia("(pointer:coarse)").matches)hideT=setTimeout(hide,4000)}
+  const sz=el.offsetWidth||12;el.style.left=(ch.offsetLeft+ch.clientWidth-w-sz-4)+"px";el.style.top=(ch.offsetTop+y-sz/2)+"px";el.classList.add("on");
+  clearTimeout(hideT)}
 function cross(p){if(p&&p.point&&(p.paneIndex||0)===0)show(p.point.y);else if(!matchMedia("(pointer:coarse)").matches&&!(plus&&plus.matches(":hover")))hide()}
+// Phones (Dec 16): the + shows only while a finger is on the chart. After the finger lifts it stays 1.2 s, just long enough to tap
+// it, then goes. A new touch on the chart keeps it.
+(function(){const on=()=>document.getElementById("cg-chart");
+  document.addEventListener("touchstart",e=>{const c=on();if(c&&c.contains(e.target))clearTimeout(hideT)},{passive:true,capture:true});
+  const up=e=>{const c=on();if(!c||!plus||!plus.classList.contains("on"))return;if(e.target===plus||plus.contains(e.target))return;clearTimeout(hideT);hideT=setTimeout(hide,1200)};
+  document.addEventListener("touchend",up,{passive:true,capture:true});document.addEventListener("touchcancel",up,{passive:true,capture:true});
+  document.addEventListener("mouseleave",()=>hide());})();
 function tap(p){if(p&&p.point&&(p.paneIndex||0)===0)show(p.point.y)}
 
 /* ---------- the bell and its sheet ---------- */

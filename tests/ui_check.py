@@ -129,6 +129,17 @@ async def main():
                     for k in range(1, 7): await pg.mouse.move(x, y + k * 4); await pg.wait_for_timeout(10)
                     await pg.mouse.up(); await pg.wait_for_timeout(200)
                 ok(await pg.evaluate(H) == h0, "dragging a panel's price column doesn't change panel heights")
+            # the alert + shows only while a finger is on the chart, at 16 px, and goes about 1.2 s after the finger lifts
+            cdp = await pg.context.new_cdp_session(pg); bb = await pg.locator("#cg-chart").bounding_box()
+            x0, y0 = bb["x"] + bb["width"] * 0.45, bb["y"] + bb["height"] * 0.3
+            T = lambda t, x, y: cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [] if t == "touchEnd" else [{"x": x, "y": y}]})
+            await T("touchStart", x0, y0); await pg.wait_for_timeout(700)
+            for k in range(1, 6): await T("touchMove", x0, y0 + k * 6); await pg.wait_for_timeout(40)
+            st = await pg.evaluate("(()=>{const p=document.querySelector('.cg-al-plus');return p?[p.classList.contains('on'),Math.round(p.getBoundingClientRect().width)]:null})()")
+            ok(st is not None and st[0] and st[1] <= 17, f"alert + shows while the finger is on the chart, 16 px (got {st})")
+            await T("touchEnd", 0, 0); await pg.wait_for_timeout(1700)
+            gone = await pg.evaluate("!document.querySelector('.cg-al-plus.on')")
+            ok(gone, "alert + goes after the finger lifts")
             ok(not errs, "no page errors" + (f": {errs[:2]}" if errs else ""))
             await b.close()
             # computer: the symbol and timeframe bar sits above the chart, and typing a timeframe + Enter changes it

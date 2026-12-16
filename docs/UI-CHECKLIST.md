@@ -124,3 +124,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **Keyboard timeframes** (Dec 15): type 5, 15, 60, 4h, D, W, M, 3M… then Enter; Backspace, Esc. A box shows what you typed. Lowercase m = minutes, capital M = months; new ones are added as custom intervals.
    - **Keyboard symbol search** (Dec 15): typing a letter opens symbol search with it (NIFTY, RELIANCE, BTC…); Enter opens the top result. Timeframes now start with a number (1D, 1W, 1M).
    - Auto shows no "fitted" message (Dec 16).
+   - **Alert + half size, only while touching** (Dec 16): 12 px with a mouse, 16 px on phones (invisible ring for tapping); on phones it goes 1.2 s after the finger lifts (time to tap it).
