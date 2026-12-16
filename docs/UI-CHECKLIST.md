@@ -123,3 +123,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **Computer: symbol and timeframe bar at the top left** (Dec 15), like TradingView desktop (mouse, wide screen).
    - **Keyboard timeframes** (Dec 15): type 5, 15, 60, 4h, D, W, M, 3M… then Enter; Backspace, Esc. A box shows what you typed. Lowercase m = minutes, capital M = months; new ones are added as custom intervals.
    - **Keyboard symbol search** (Dec 15): typing a letter opens symbol search with it (NIFTY, RELIANCE, BTC…); Enter opens the top result. Timeframes now start with a number (1D, 1W, 1M).
+   - Auto shows no "fitted" message (Dec 16).
