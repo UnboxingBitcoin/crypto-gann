@@ -78,7 +78,7 @@ async def route(r, seen):
     if "api.upstox.com" in u:
         parts = u.split("historical-candle/")[1].split("/")
         if parts[0] == "intraday": return await r.fulfill(status=200, content_type="application/json", body='{"data":{"candles":[]}}')
-        key = (parts[1], parts[2]); body = {"data": {"candles": [] if key in seen else upstox(parts[1], int(parts[2]))}}; seen.add(key)
+        key = (parts[1], parts[2]); body = {"data": {"candles": [] if key in seen and parts[1] != "days" else upstox(parts[1], int(parts[2]))}}; seen.add(key)
         return await r.fulfill(status=200, content_type="application/json", body=json.dumps(body))
     return await r.abort()
 
@@ -140,6 +140,13 @@ async def main():
             await T("touchEnd", 0, 0); await pg.wait_for_timeout(1700)
             gone = await pg.evaluate("!document.querySelector('.cg-al-plus.on')")
             ok(gone, "alert + goes after the finger lifts")
+            # Key levels button: day, week and month levels appear
+            await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)
+            n = await pg.evaluate("CH.kp&&CH.kp.lv?CH.kp.lv.length:0")
+            ok(n >= 15, f"Key levels draw day, week and month lines (got {n})")
+            await pg.click("#cg-lvl"); await pg.wait_for_timeout(500)
+            # the longer-timeframe wheel sits left of the shorter one
+            ok(await pg.evaluate("document.getElementById('cg-wheel2').getBoundingClientRect().left<document.getElementById('cg-wheel').getBoundingClientRect().left"), "longer-timeframe wheel is on the left")
             ok(not errs, "no page errors" + (f": {errs[:2]}" if errs else ""))
             await b.close()
             # computer: the symbol and timeframe bar sits above the chart, and typing a timeframe + Enter changes it

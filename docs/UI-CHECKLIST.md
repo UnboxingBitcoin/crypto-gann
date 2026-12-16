@@ -125,3 +125,5 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **Keyboard symbol search** (Dec 15): typing a letter opens symbol search with it (NIFTY, RELIANCE, BTC…); Enter opens the top result. Timeframes now start with a number (1D, 1W, 1M).
    - Auto shows no "fitted" message (Dec 16).
    - **Alert + half size, only while touching** (Dec 16): 12 px with a mouse, 16 px on phones (invisible ring for tapping); on phones it goes 1.2 s after the finger lifts (time to tap it).
+   - **Timeframe wheels swapped** (Dec 16): the longer one (3D and up) on the left, the shorter one on the right.
+   - **Key levels** (Dec 16): button with a three-line icon after MACD. Lines for today O/H/L (DO DH DL), yesterday O/H/L/C (PD…), this week and last week (W, PW, week from Monday), this month and last month (M, PM). Current solid, previous dashed; labels at the right end of each line; colours Day blue, Week orange, Month purple; settings to switch groups, colours, thickness, labels. Daily candles fetched once a minute while on; current highs and lows follow the live price.
