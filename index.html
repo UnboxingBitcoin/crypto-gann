@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://data-api.binance.vision" crossorigin>
 <script>/* the chart opens first: start its library downloading now, alongside the page */
-if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?v=2","indicators.js?v=9"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
+if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?v=2","indicators.js?v=10"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 </head>
 <body data-v="coins">
 <div class="wrap">
@@ -42,7 +42,7 @@ if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?
         <div id="cg-chart"></div>
         <div class="cg-legend" id="cg-legend"></div>
         <div class="cg-dtools" id="cg-dtools"></div>
-        <div class="cg-sc" id="cg-sc" role="group" aria-label="Price column"><button data-sc="auto" title="Fit the price column to the candles">Auto</button><button data-sc="log" title="Log scale">Log</button><button data-sc="inv" title="Invert the price column">Invert</button><button id="cg-ema" title="Show or hide the EMA lines" aria-pressed="false">EMA</button><button id="cg-macd" title="Show or hide MACD" aria-pressed="false">MACD</button><button class="cg-scb cg-gn" id="cg-gann" aria-label="Gann Cubes and Squares" title="Gann Cubes &amp; Squares">◆</button><button class="cg-scb" id="cg-full" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <div class="cg-sc" id="cg-sc" role="group" aria-label="Price column"><button data-sc="auto" title="Fit the price column to the candles">Auto</button><button data-sc="log" title="Log scale">Log</button><button data-sc="inv" title="Invert the price column">Invert</button><button id="cg-ema" title="Show or hide the EMA lines" aria-pressed="false">EMA</button><button id="cg-macd" title="Show or hide MACD" aria-pressed="false">MACD</button><button id="cg-lvl" class="cg-scb" title="Key levels: day, week, month open, high, low, close" aria-label="Key levels" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16"/><path d="M4 12h16" stroke-dasharray="3 3"/><path d="M4 18h16"/></svg></button><button class="cg-scb cg-gn" id="cg-gann" aria-label="Gann Cubes and Squares" title="Gann Cubes &amp; Squares">◆</button><button class="cg-scb" id="cg-full" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
         <div class="cg-ur" id="cg-ur"><button class="cg-urb" id="cg-undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="cg-urb" id="cg-redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div>
         <div class="cg-dsel" id="cg-dsel"></div>
         <div class="cg-hint" id="cg-hint"></div>
@@ -54,8 +54,8 @@ if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?
           <button class="tvb-lg cg-logo" id="cg-wlb" data-b="BTC" aria-label="Watchlists" title="Watchlists">₿</button>
           <div class="cg-wheel cg-symw" id="cg-symw" role="listbox" aria-label="Coin: swipe up or down to change, tap for watchlists" tabindex="0"><div class="wh-in"></div></div>
           <div class="cg-dtf" id="cg-dtf" role="group" aria-label="Timeframe"></div>
-          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Timeframe: swipe up or down to change, tap for all timeframes and to add a custom interval" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
           <div class="cg-wheel cg-wheel2" id="cg-wheel2" role="listbox" aria-label="Weekly and longer timeframes: swipe up or down to change, tap for all timeframes" tabindex="0"><div class="wh-in"></div></div>
+          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Timeframe: swipe up or down to change, tap for all timeframes and to add a custom interval" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
         </div>
         <span class="tvb-gap"></span>
         <div class="tvb-pill tvb-r">
@@ -287,7 +287,7 @@ let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
 <script src="motion.js?v=1"></script>
-<script src="chart.js?v=58"></script>
+<script src="chart.js?v=59"></script>
 <script src="vendor/nostr-tools.js?v=1" defer></script>
 <script src="nostr-sync.js?v=5" defer></script>
 <script src="alerts.js?v=3" defer></script>

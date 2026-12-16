@@ -43,6 +43,9 @@ const maP=()=>[src,...MAL.flatMap((n,i)=>[{k:"o"+(i+1),l:"Line "+(i+1),v:!!MAON[
 const maCalc=(f,nm)=>(B,p)=>{const s=S(B,p),plots=[];MAL.forEach((_,i)=>{if(p["o"+(i+1)])plots.push(L(nm+" "+p["l"+(i+1)],f(s,p["l"+(i+1)]),i))});return{plots}};
 const IND=[
 /* ---- Gann ---- */
+{id:"lvl",name:"Key levels: day, week and month open, high, low, close",short:"Key levels",group:"gann",special:true,
+  params:[{k:"D",l:"Today: open, high, low",v:true,b:1},{k:"PD",l:"Yesterday: open, high, low, close",v:true,b:1},{k:"W",l:"This week: open, high, low",v:true,b:1},{k:"PW",l:"Last week: open, high, low, close",v:true,b:1},{k:"M",l:"This month: open, high, low",v:true,b:1},{k:"PM",l:"Last month: open, high, low, close",v:true,b:1},{k:"lab",l:"Show labels",v:true,b:1}],
+  colors:["#2962ff","#ef6c00","#8e24aa"],cnames:["Day","Week","Month"]},
 {id:"gann",name:"Gann Cubes & Squares",group:"gann",special:true,
   params:[{k:"P",l:"Primary cube",v:true,b:1},{k:"S",l:"Secondary cube",v:true,b:1},{k:"T",l:"Tertiary cube",v:true,b:1},
     {k:"SQ",l:"Square (n²)",v:false,b:1},{k:"S9",l:"Square of 9",v:false,b:1},{k:"S12",l:"Square of 12",v:false,b:1},
