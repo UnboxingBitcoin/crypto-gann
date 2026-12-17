@@ -128,3 +128,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
    - **Timeframe wheels swapped** (Dec 16): the longer one (3D and up) on the left, the shorter one on the right.
    - **Key levels** (Dec 16): button with a three-line icon after MACD. Lines for today O/H/L (DO DH DL), yesterday O/H/L/C (PD…), this week and last week (W, PW, week from Monday), this month and last month (M, PM). Current solid, previous dashed; labels at the right end of each line; colours Day blue, Week orange, Month purple; settings to switch groups, colours, thickness, labels. Daily candles fetched once a minute while on; current highs and lows follow the live price.
 - Key levels (Dec 16): all lines solid at 50% opacity; day black, week green, month red, new quarter purple; opacity slider per group in settings.
+- Chart background clean white, no grid lines (Dec 17).
