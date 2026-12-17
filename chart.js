@@ -582,7 +582,8 @@ function cRoll(el,b,i,p){const t=fp(b.close),live=i===CH.bars.length-1&&!(p&&p.t
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
-  const b=CH.bars[i],pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
+  const b=CH.bars[i];if(!b)return;// a stale index while another symbol loads
+  const pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
   let h=`<div class="lg1"><b>${esc(symLab(S.sym))}</b> · ${tf().l} · ${CH.src||""}${frLeg()}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
@@ -814,6 +815,9 @@ const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>
 const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inHi(S.tf)?S.tf:(S.tfHi&&inHi(S.tfHi)?S.tfHi:"1w"),go:k=>tfGo(2,k),pre:k=>bcPre(k),open:()=>openIntervals()};
 // the coin wheel: 30% slower on iPhone and iPad (Dec 14: "the ticker wheel is moving so fast ... make it 30% more slower")
 const WS={slow:IOS?1/0.7:1,id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
+// swipe the coin wheel left or right to change the watchlist (Dec 17): the same card lists the watchlists, and the first coin of the new list opens
+const WLC={id:"cg-wlc",list:[],i:0,i0:0,off:0,row:20,sym:1,lab:x=>x};
+WS.side={keys:()=>S.wls.map(x=>x.n),cur:()=>S.wi,set:i=>{S.wi=i;save();const L=wl().s;if(L.length&&L[0]!==S.sym)setSym(L[0]);toolbar();if(!L.length)toast(wl().n+" is empty")}};
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
 // a soft tick sound on each wheel step, at 7.5% volume (Dec 13: 20% was too loud, made a quarter of it, then 10% of that; Dec 14: too quiet to hear on iPhone, tried 10% and 70%, user heard 70% and chose "make it at 25%", then "make it even 70% lower") (Web Audio; browsers only allow it after a first tap on the page)
@@ -827,15 +831,19 @@ function tickSnd(){const c=SND.ctx;if(!c||!SND.buf||c.state!=="running")return;t
 function buzz(){tickSnd();// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
   try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
 function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=Math.max(0,W.list.indexOf(W.cur()));W.off=0;whDraw(W);
-  if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0;
+  if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0,x0=0,mode=0;
   const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)whShow(W,1);W.i=whMod(W,W.i+d);W.off=0;whDraw(W);buzz();if(pop)whShow(W,0);return true};
   const now=()=>W.now?W.now():W.cur(),commit=()=>{const k=W.list[W.i];if(k&&k!==now())W.go(k)};
-  w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
-  w.addEventListener("pointermove",e=>{if(y0==null||W.list.length<2)return;const dy=e.clientY-y0;if(!moved&&Math.abs(dy)>4){moved=1;whShow(W,1)}if(!moved)return;
+  w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;x0=e.clientX;mode=0;w._hd=0;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
+  w.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;
+    if(W.side&&!mode&&!moved&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3&&W.side.keys().length>1){mode="h";moved=1;WLC.list=W.side.keys();WLC.i0=WLC.i=Math.min(W.side.cur(),WLC.list.length-1);whShow(WLC,1)}
+    if(mode==="h"){const S1=56,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz()}WLC.i=whMod(WLC,WLC.i0+d);WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));whDraw(WLC);return}
+    if(W.list.length<2)return;if(!moved&&Math.abs(dy)>4&&(!W.side||Math.abs(dy)>12||Math.abs(dy)>=Math.abs(dx)*.8)){moved=1;whShow(W,1)}if(!moved)return;
     // finger up = the next item slides into the middle
     // W.slow: more finger travel per step, so the list turns slower
     const P=W.row*(W.slow||1),d=-Math.round(dy/P),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz();clearTimeout(w._pf);if(W.pre)w._pf=setTimeout(()=>W.pre(W.list[n]),120)}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(W.slow||1)));whDraw(W)});
   const end=e=>{if(y0==null)return;w.classList.remove("drag");y0=null;
+    if(mode==="h"){mode=0;w._tap=false;WLC.off=0;whShow(WLC,0);if(WLC.i!==WLC.i0)W.side.set(WLC.i);return}
     w._tap=!moved&&e.type==="pointerup";if(!moved)return;// no redraw on a tap: the click needs the same element under the finger
     clearTimeout(w._pf);W.off=0;whDraw(W);whShow(W,0);if(W.list[W.i]!==now())buzz(1);commit()};
   w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
@@ -845,8 +853,7 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
     if(step(e.deltaY>0?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}},{passive:false});
   w.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();if(step(e.key==="ArrowDown"?1:-1,1)){clearTimeout(t);t=setTimeout(commit,260)}}
     else if(e.key==="Enter"||e.key===" "){e.preventDefault();W.open()}})}
-function whDraw(W){W=W||WT;const w=q("#"+W.id);if(!w)return;const L=W.list;
-  w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(W.lab(k)):""}</div>`}).join("");
+function whDraw(W){W=W||WT;const w=q("#"+W.id),L=W.list;if(w)w.querySelector(".wh-in").innerHTML=[-2,-1,0,1,2].map(d=>{const k=L.length<2&&d?null:L[whMod(W,W.i+d)];return`<div class="wh-r${d?"":" on"}" style="transform:translateY(${d*W.row+W.off}px)">${k?esc(W.lab(k)):""}</div>`}).join("");
   // the same list, large, over the middle of the chart while you swipe
   // TradingView-style card: full names, left aligned, the one in use bold, the others fading with distance
   const o=q("#cg-whov");if(o&&o.classList.contains("on")&&o._w===W){const R=22,f=R/W.row,lab=W.sym?W.lab:tfLong;
