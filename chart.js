@@ -837,7 +837,7 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
   w.addEventListener("pointerdown",e=>{if(e.target.closest(".wh-hap"))return;y0=e.clientY;x0=e.clientX;mode=0;w._hd=0;i0=W.i;moved=0;w._d=0;w.setPointerCapture(e.pointerId);w.classList.add("drag")});
   w.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;
     if(W.side&&!mode&&!moved&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3&&W.side.keys().length>1){mode="h";moved=1;WLC.list=W.side.keys();WLC.i0=WLC.i=Math.min(W.side.cur(),WLC.list.length-1);whShow(WLC,1)}
-    if(mode==="h"){const S1=56,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz()}WLC.i=whMod(WLC,WLC.i0+d);WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));whDraw(WLC);return}
+    if(mode==="h"){const S1=28,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz()}WLC.i=whMod(WLC,WLC.i0+d);WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));whDraw(WLC);return}
     if(W.list.length<2)return;if(!moved&&Math.abs(dy)>4&&(!W.side||Math.abs(dy)>12||Math.abs(dy)>=Math.abs(dx)*.8)){moved=1;whShow(W,1)}if(!moved)return;
     // finger up = the next item slides into the middle
     // W.slow: more finger travel per step, so the list turns slower

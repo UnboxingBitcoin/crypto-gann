@@ -152,7 +152,7 @@ async def main():
                 await T("touchEnd", 0, 0); await pg.wait_for_timeout(900)
                 return card
             i0 = await pg.evaluate(f"{G}.S.{WI_}"); n0 = await pg.evaluate(f"{G}.S.wls.length")
-            card = await swipe(-70)
+            card = await swipe(-30)
             i1 = await pg.evaluate(f"{G}.S.{WI_}")
             ok(i1 == (i0 + 1) % n0, f"swipe left on the wheel goes to the next watchlist ({i0} to {i1} of {n0})")
             nm = await pg.evaluate(f"{G}.S.wls[{G}.S.{WI_}].n")
@@ -160,7 +160,7 @@ async def main():
             exp = await pg.evaluate(f"(()=>{{const S={G}.S,l=S.wls[S.{WI_}].s;return l.length?(l[0].key||l[0]):null}})()")
             cur = await pg.evaluate(f"(()=>{{const y={G}.S.sym;return y.key||y}})()")
             ok(exp is None or cur == exp, f"the first symbol of the new list opens (got {cur}, want {exp})")
-            await swipe(70)
+            await swipe(30)
             ok(await pg.evaluate(f"{G}.S.{WI_}") == i0, "swipe right goes back to the previous watchlist")
             # Key levels button: day, week, month and quarter levels appear, solid, 50% opaque, with an opacity slider in the settings
             await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)
