@@ -151,7 +151,7 @@ function heikin(b){const o=[];b.forEach((x,i)=>{const c=(x.open+x.high+x.low+x.c
   o.push({time:x.time,open:op,high:Math.max(x.high,op,c),low:Math.min(x.low,op,c),close:c})});return o}
 function colors(){const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
   const dark=cs.colorScheme==="dark"||["night","noir"].includes(document.documentElement.getAttribute("data-theme"));
-  return{dark,bg:v("--card")||"#fff",text:v("--muted")||"#555",ink:v("--ink")||"#111",grid:dark?"rgba(255,255,255,.07)":"rgba(0,0,0,.06)",
+  return{dark,bg:dark?(v("--card")||"#000"):"#ffffff",text:v("--muted")||"#555",ink:v("--ink")||"#111",grid:"rgba(0,0,0,0)",
     border:dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
 function chartTheme(){if(!CH.chart)return;const c=colors();
