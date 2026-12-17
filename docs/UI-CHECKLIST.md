@@ -131,3 +131,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - Chart background clean white, no grid lines (Dec 17).
 - Swipe the coin/stock wheel left or right to change the watchlist: the TradingView-style card lists the watchlists, the first symbol of the new list opens (Dec 17). Legend no longer errors on a stale candle while a symbol loads.
 - Watchlist swipe step 28 px of finger travel (was 56), 2x faster (Dec 17).
+- Watchlist swipe step 19 px (was 28; 50% faster, Dec 17).
