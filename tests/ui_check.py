@@ -140,6 +140,28 @@ async def main():
             await T("touchEnd", 0, 0); await pg.wait_for_timeout(1700)
             gone = await pg.evaluate("!document.querySelector('.cg-al-plus.on')")
             ok(gone, "alert + goes after the finger lifts")
+            # swipe the coin/stock wheel left or right: the card lists the watchlists, the list changes and its first symbol opens
+            WH_ = "#cg-swheel" if SITE == "india" else "#cg-symw"; WI_ = "wlc" if SITE == "india" else "wi"
+            first_js = "(l=>l.length?(l[0].key||l[0]):null)"
+            await pg.evaluate(f"(()=>{{const S={G}.S;S.wls.splice(S.{WI_}+1,0," + ("{n:'Test list',s:[{sym:'TCS',name:'TCS',key:'NSE_EQ|INE467B01029',ex:'N'}]}" if SITE == "india" else "{n:'Test list',s:['ETHUSDT']}") + ")})()")
+            bb = await pg.evaluate(f"(()=>{{const r=document.querySelector('{WH_}').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]}})()")
+            async def swipe(dx):
+                await T("touchStart", bb[0], bb[1]); await pg.wait_for_timeout(80)
+                for k in range(1, 9): await T("touchMove", bb[0] + dx * k / 8, bb[1] + 2); await pg.wait_for_timeout(40)
+                card = await pg.evaluate("(()=>{const v=document.querySelector('#cg-whov.on');return v?[...v.querySelectorAll('.whov-r.on')].map(x=>x.textContent).join('|'):null})()")
+                await T("touchEnd", 0, 0); await pg.wait_for_timeout(900)
+                return card
+            i0 = await pg.evaluate(f"{G}.S.{WI_}"); n0 = await pg.evaluate(f"{G}.S.wls.length")
+            card = await swipe(-70)
+            i1 = await pg.evaluate(f"{G}.S.{WI_}")
+            ok(i1 == (i0 + 1) % n0, f"swipe left on the wheel goes to the next watchlist ({i0} to {i1} of {n0})")
+            nm = await pg.evaluate(f"{G}.S.wls[{G}.S.{WI_}].n")
+            ok(card == nm, f"the card shows the watchlist name while swiping (got {card!r}, want {nm!r})")
+            exp = await pg.evaluate(f"(()=>{{const S={G}.S,l=S.wls[S.{WI_}].s;return l.length?(l[0].key||l[0]):null}})()")
+            cur = await pg.evaluate(f"(()=>{{const y={G}.S.sym;return y.key||y}})()")
+            ok(exp is None or cur == exp, f"the first symbol of the new list opens (got {cur}, want {exp})")
+            await swipe(70)
+            ok(await pg.evaluate(f"{G}.S.{WI_}") == i0, "swipe right goes back to the previous watchlist")
             # Key levels button: day, week, month and quarter levels appear, solid, 50% opaque, with an opacity slider in the settings
             await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)
             n = await pg.evaluate("CH.kp&&CH.kp.lv?CH.kp.lv.length:0")
