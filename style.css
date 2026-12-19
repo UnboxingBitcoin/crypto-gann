@@ -727,3 +727,13 @@ nav .in.gl>button svg{transition:color .22s .06s}
 
 /* Key levels: opacity slider under each colour row */
 .st-r.lv-op{padding-top:0;cursor:default}.st-r.lv-op span{flex:none;font-size:12.5px;color:var(--muted)}.st-r.lv-op input[type=range]{flex:1;min-width:0;margin:0;accent-color:var(--tv)}.st-r.lv-op .lv-pc{flex:none;min-width:40px;text-align:right;font:600 12.5px ui-monospace,Menlo,monospace}
+
+/* Dec 19: Log moves to the far bottom left, away from Auto, Invert and the rest ("I don't use it much"); MACD half as wide;
+   Key levels a little wider */
+#cg-sc{left:4px;justify-content:flex-end;pointer-events:none}
+#cg-sc>*{pointer-events:auto}
+#cg-sc button[data-sc=log]{order:-1;margin-right:auto}
+#cg-sc #cg-macd{width:30px;min-width:0;padding:0;font-size:8.5px;letter-spacing:-.03em;flex:none;overflow:hidden}
+#cg-sc #cg-lvl{width:42px;min-width:42px;flex:none}
+.cg-card.full>#cg-sc #cg-lvl{width:46px;min-width:46px}
+@media (max-width:370px){#cg-sc #cg-macd{width:26px;font-size:7.5px}#cg-sc #cg-lvl,.cg-card.full>#cg-sc #cg-lvl{width:36px;min-width:36px}}
