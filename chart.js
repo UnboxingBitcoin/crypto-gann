@@ -163,12 +163,14 @@ function chartTheme(){if(!CH.chart)return;const c=colors();
 window.chartTheme=chartTheme;
 const PX={type:"custom",minMove:.01,formatter:v=>fp(v)};
 const pxFmt=()=>{const l=CH.bars.length?CH.bars[CH.bars.length-1].close:1000;return{type:"custom",minMove:Math.pow(10,-dec(l)),formatter:v=>fp(v)}};
+// the dot where the crosshair meets a line (RSI, moving averages): tiny but still there (Dec 19: "extremely small but existing")
+const DOT={crosshairMarkerRadius:1.5,crosshairMarkerBorderWidth:0};
 function mainSeries(){
   const L=LightweightCharts,pf=pxFmt();
   if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}if(CH.dp){try{CH.main.detachPrimitive(CH.dp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
-  if(t==="line")s=CH.chart.addSeries(L.LineSeries,{color:BLUE,lineWidth:2,priceFormat:pf});
-  else if(t==="area")s=CH.chart.addSeries(L.AreaSeries,{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)",lineWidth:2,priceFormat:pf});
+  if(t==="line")s=CH.chart.addSeries(L.LineSeries,{color:BLUE,lineWidth:2,priceFormat:pf,...DOT});
+  else if(t==="area")s=CH.chart.addSeries(L.AreaSeries,{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)",lineWidth:2,priceFormat:pf,...DOT});
   else if(t==="bars")s=CH.chart.addSeries(L.BarSeries,{upColor:UP,downColor:DN,thinBars:false,priceFormat:pf});
   else if(t==="hollow")s=CH.chart.addSeries(L.CandlestickSeries,{upColor:"rgba(0,0,0,0)",downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN,priceFormat:pf});
   else s=CH.chart.addSeries(L.CandlestickSeries,{upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:pf});
@@ -219,7 +221,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
     const pf=pi?fmtFor(m):pxFmt(),ser=[];
-    (r?r.plots:[]).forEach((pl,k)=>{const col=instC(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots"};
+    (r?r.plots:[]).forEach((pl,k)=>{const col=instC(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots",...DOT};
       if(d.range&&k===0){const g=d.view||d.range;base.autoscaleInfoProvider=()=>({priceRange:{minValue:g[0],maxValue:g[1]}})}// RSI opens zoomed to 20-80 (d.view); drag its price column to see more
       let s;
       if(pl.t==="hist")s=CH.chart.addSeries(L.HistogramSeries,{...base,color:col},pi);
