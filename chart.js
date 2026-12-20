@@ -14,7 +14,7 @@ const BLUE="#2962ff";
    default ("set this color as default, the screenshot one"); the deep pair from earlier today stays as a choice ("I liked it. Keep
    it that option"); dark mode has its own sets, with white candles among them ("For the dark mode ... like white"). */
 const CSETS=[["tv","TradingView","#089981","#f23645"],["deep","Deep","#00875a","#d32f2f"],["classic","Classic","#26a69a","#ef5350"],["ink","Black and red","#131722","#f23645"],["blue","Blue and red","#2962ff","#f23645"]];
-const DSETS=[["tv","TradingView","#089981","#f23645"],["white","White and red","#e0e3eb","#f23645"],["neon","Neon","#00e676","#ff1744"],["classic","Classic","#26a69a","#ef5350"],["whiteblue","White and blue","#e0e3eb","#2962ff"]];
+const DSETS=[["wy","White and yellow","#ffffff","#ffd600"],["tv","TradingView","#089981","#f23645"],["white","White and red","#e0e3eb","#f23645"],["neon","Neon","#00e676","#ff1744"],["classic","Classic","#26a69a","#ef5350"],["whiteblue","White and blue","#e0e3eb","#2962ff"]];
 let UP="#089981",DN="#f23645";
 function candleSet(){const dk=colors().dark,L=dk?DSETS:CSETS,k=dk?S.cuD:S.cuL;return L.find(x=>x[0]===k)||L[0]}
 function candleCols(){const c=candleSet();UP=c[2];DN=c[3];const r=document.documentElement.style;r.setProperty("--cg-up",UP);r.setProperty("--cg-dn",DN)}
@@ -43,6 +43,7 @@ const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:"BT
 const HI={st:[],i:-1,mute:0,t:0};// undo / redo history
 let saved={};try{saved=JSON.parse(localStorage.getItem("cg-chart")||"{}")}catch(e){}
 Object.assign(S,saved);
+if(!S.cuD2){S.cuD2=1;if(S.cuD)S.cuD="wy"}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
 if(!Array.isArray(S.inds)){// first visit, or settings from the first version of the tab
   const o=saved.ind||{vol:true},a=[];let u=1;
   if(o.vol)a.push({u:u++,id:"vol"});
@@ -223,7 +224,13 @@ const DEF=id=>(window.IND||[]).find(d=>d.id===id);
 let uid=Math.max(0,...S.inds.map(x=>x.u||0))+1;
 function instP(inst){const d=DEF(inst.id),p={};(d?.params||[]).forEach(x=>p[x.k]=inst.p&&inst.p[x.k]!=null?inst.p[x.k]:x.v);return p}
 function instC(inst,i){const d=DEF(inst.id);return(inst.c&&inst.c[i])||(d?.colors||[])[i]||BLUE}
-const instCD=(inst,i)=>cx(instC(inst,i));// the colour as drawn: black turns light in dark mode, white turns dark in light mode
+/* dark mode: indicator lines are drawn from a bright set, yellow, white, light orange and so on, in line order ("Use bright colour like
+   yellow white light orange for rsi and other indicator line in the dark mode", Dec 20). Lines whose colours mean up and down (volume,
+   Supertrend, Ichimoku) only turn light. Saved colours don't change. */
+const DPAL=["#ffd600","#ffffff","#ffab40","#80d8ff","#ff80ab","#b9f6ca","#ea80fc","#ffe57f"],DKEEP=new Set(["vol","st","ichi","gann","lvl"]);
+function dBright(inst,i,c){const v=rgbOf(c);if(!v)return c;if(DKEEP.has(inst.id))return cx(c);const h=DPAL[i%DPAL.length],n=parseInt(h.slice(1),16),a=Math.max(.7,v[3]);
+  return a>=1?h:`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+const instCD=(inst,i)=>{const c=instC(inst,i);return colors().dark?dBright(inst,i,c):cx(c)};// the colour as drawn: black turns light in dark mode, white turns dark in light mode
 function instW(inst,ci,def){return(inst.w&&inst.w[ci])||def||(DEF(inst.id)||{}).lw||1.5}// lw: the indicator's default thickness (EMA, SMA: 1)
 function instName(inst,full){const d=DEF(inst.id);if(!d)return inst.id;if(full)return d.name;
   if(d.multi){const p=instP(inst),on=[];for(let i=1;i<=d.multi;i++)if(p["o"+i])on.push(p["l"+i]);return d.short+(on.length?" "+on.join(" "):"")+(p.src&&p.src!=="close"?" "+p.src:"")}
@@ -266,7 +273,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       else s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineWidth:instW(inst,pl.ci??k,pl.w),lineStyle:pl.ls||0},pi);
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
-    if(ser.length&&d.band){const bp=new BandPrim(d.band,instCD(inst,0));ser[0].attachPrimitive(bp)}
+    if(ser.length&&d.band){const bp=new BandPrim(d.band,cx(instC(inst,0)));ser[0].attachPrimitive(bp)}
     if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!S.inv,scaleMargins:d.view?{top:0,bottom:0}:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.indS=S.inds.flatMap(x=>x._s||[]);
@@ -355,6 +362,7 @@ const gCol=c=>colors().dark?gLite(c):c,gOpD=(p,ci)=>{const o=gOp(p,ci);return co
 function solidA(c,a,bg){// the soft label colour, made solid so the scale's own numbers don't show through
   const p=x=>{const m=/^#([0-9a-f]{6})$/i.exec(x);if(m){const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255]}const r=/rgba?\(([^)]+)\)/.exec(x);return r?r[1].split(",").slice(0,3).map(Number):null};
   const f=p(c),b=p(bg)||[255,255,255];if(!f)return c;const k=Math.min(1,Math.max(.18,a*1.6));return`rgb(${f.map((v,i)=>Math.round(v*k+b[i]*(1-k))).join(",")})`}
+function mix30(c,bg){const f=rgbOf(c),b=rgbOf(bg)||[255,255,255];if(!f)return c;return`rgb(${[0,1,2].map(i=>Math.round(f[i]*.3+b[i]*.7)).join(",")})`}
 function hexA(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
 class BandPrim{// shaded zone between two levels of an oscillator (RSI 30 to 70 and the like)
   constructor(b,col){this.b=b;this.col=col;const self=this;this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
@@ -425,10 +433,10 @@ class GannPrim{
     let lo=null,hi=null;if(p.whole)[lo,hi]=this.range();
     const k=[last,JSON.stringify(p),JSON.stringify(this.inst.c||0),C.dark,C.bg,C.ink,p.whole?lo+"|"+hi:""].join("§");
     if(k!==this.k){this.k=k;this.lv=gannLevels(this.inst,lo,hi);
-      this.tags=this.lv.map(l=>{const col=gCol(instC(this.inst,l.ci));return{t:axF(l.p),bc:C.dark?solidA(col,.53,C.bg):solidA(col,gOp(p,l.ci),C.bg)}});this.av=null}
+      this.tags=this.lv.map(l=>{const col=gCol(instC(this.inst,l.ci));return{t:axF(l.p),bc:mix30(col,C.bg)}});this.av=null}// tags at 30% ("i will only prefer cube price label of it is 30% opaque"), mixed into the background so the scale's numbers don't show through
     const s=this.series,show=p.lab&&!p.whole;if(!show){this.av=[];return}
     const ys=stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s);this.ys=ys;
-    if(!this.av||this.av.length!==this.lv.length){const tc=C.dark?"#131722":C.ink;
+    if(!this.av||this.av.length!==this.lv.length){const tc=C.ink;
       this.av=this.lv.map((l,i)=>({coordinate:()=>this.ys[i]??-100,text:()=>this.tags[i].t,textColor:()=>tc,backColor:()=>this.tags[i].bc,visible:()=>this.ys[i]!=null,tickVisible:()=>false}))}}
   paneViews(){return[this.pv]}
   priceAxisViews(){return this.av||[]}
@@ -1183,12 +1191,12 @@ function toolbar(){
   // EMA and MACD quick buttons beside Invert (Dec 15): each hides or shows every instance of its indicator, keeping its settings; adds one if there is none
   [["cg-ema","ema","EMA"],["cg-macd","macd","MACD"],["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
     const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
-    eb.onclick=()=>{const es=E();if(!es.length){addInd(id);toast(nm+" on");return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id);toast(`${nm} ${v?"on":"off"}`)}});
+    eb.onclick=()=>{const es=E();if(!es.length){addInd(id);return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id)}});// no "on"/"off" note: the lit button shows it (Dec 20: "don't want a label of notification saying invert on, or log on or macd on")
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
     if(k==="auto"){fitAll()}// no message (user, Dec 16)
-    else{S[k]=!S[k];save();toolbar();scaleApply(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
+    else{S[k]=!S[k];save();toolbar();scaleApply(k)}};
   // ☆ adds the coin in use to the selected watchlist (★ when it's in it; tap again to take it out)
   const st=q("#cg-star");if(st){const L=wl(),inL=L.s.includes(S.sym);st.textContent=inL?"★":"☆";st.classList.toggle("on",inL);
     st.setAttribute("aria-label",(inL?"Remove from ":"Add to ")+"watchlist "+L.n);st.title=(inL?"In ":"Add to ")+L.n;
