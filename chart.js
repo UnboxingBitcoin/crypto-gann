@@ -605,7 +605,7 @@ function legend(p){
 // of that line is the only way to change a panel's height: drag it up for a taller panel, down for a shorter one.
 function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
   if(CH.chart&&CH.panes&&!D.tool){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
-    for(let i=1;i<ps.length;i++){if(!m[i]||m[i].fold)continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
+    for(let i=1;i<ps.length;i++){if(!m[i])continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
       want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(w/2)})}}
   const old=[...plot.querySelectorAll(".cg-grip")];
   while(old.length>want.length)old.pop().remove();
