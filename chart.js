@@ -615,10 +615,12 @@ function legend(p){
 /* each panel's top inside the chart area. Measuring the page on every frame made touch on the panels slow on phones (Dec 20), so the
    tops are measured once and again only when a panel's height or the chart's size changes */
 let PT={k:"",t:[],x:0};
-function paneTops(){const plot=q(".cg-plot"),ps=CH.chart.panes();let k=String(ps.length);for(let i=0;i<ps.length;i++)k+=","+CH.chart.paneSize(i).height;k+=","+CH.chart.paneSize(0).width;
-  if(k!==PT.k){const top0=plot.getBoundingClientRect().top,t=[];let y=0;
-    for(let i=0;i<ps.length;i++){const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();t.push(pe?pe.getBoundingClientRect().top-top0:y);y+=CH.chart.paneSize(i).height+1}
-    PT={k,t,x:Math.round(plot.clientWidth/2)}}
+const psz=i=>{try{return CH.chart.paneSize(i)}catch(e){return null}};// a panel added a moment ago has no size until the chart lays it out
+function paneTops(){const plot=q(".cg-plot"),ps=CH.chart.panes();let k=String(ps.length),fresh=false;
+  for(let i=0;i<ps.length;i++){const z=psz(i);if(!z){fresh=true;break}k+=","+z.height+","+z.width}
+  if(fresh||k!==PT.k){const top0=plot.getBoundingClientRect().top,t=[];let y=0;
+    for(let i=0;i<ps.length;i++){const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();t.push(pe?pe.getBoundingClientRect().top-top0:y);y+=((psz(i)||{}).height||0)+1}
+    PT={k:fresh?"":k,t,x:Math.round(plot.clientWidth/2)}}
   return PT.t}
 function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
   if(CH.chart&&CH.panes&&!D.tool&&!D.pend&&!q("#cg-card").classList.contains("drawing")){const ps=CH.chart.panes(),m=paneInsts(),tops=paneTops();
