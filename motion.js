@@ -2,7 +2,7 @@
    a highlight that glides between tabs, timeframes and chips; a bell that rings; a badge that bounces;
    price digits that roll. Phones set to reduce motion get none of it. */
 (()=>{
-const still=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MQS=matchMedia("(prefers-reduced-motion: reduce)"),still=()=>MQS.matches;
 
 /* ---------- gliding highlight: one pill moves to the item marked .on ---------- */
 const mem=new Map();// last place per list, so a list that is drawn again still glides from where it was
