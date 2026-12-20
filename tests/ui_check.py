@@ -162,7 +162,7 @@ async def main():
             ok(exp is None or cur == exp, f"the first symbol of the new list opens (got {cur}, want {exp})")
             await swipe(19)
             ok(await pg.evaluate(f"{G}.S.{WI_}") == i0, "swipe right goes back to the previous watchlist")
-            # Key levels button: day, week, month and quarter levels appear, solid, 50% opaque, with an opacity slider in the settings
+            # Key levels button: day, week, month and quarter levels appear, solid, 30% opaque, with an opacity slider in the settings
             await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)
             n = await pg.evaluate("CH.kp&&CH.kp.lv?CH.kp.lv.length:0")
             # Dec 20: quarter and month lines always show (14); day and week lines only within 3% of the price, so their count depends on the candles
@@ -175,13 +175,13 @@ async def main():
             ok(" QO " in " "+labs+" " and " PQC " in " "+labs+" ", "quarter levels are there: QO, QH, QL and PQO..PQC")
             ok(await pg.evaluate("CH.kp.lv.every(l=>!l.dash)"), "no dashed key levels")
             cols = await pg.evaluate("[0,1,2,3].map((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))")
-            ok(cols == ["#00000080", "#4caf5080", "#f2364580", "#9c27b080"], f"key level colours: day black, week green, month red, quarter purple, all 50% (got {cols})")
+            ok(cols == ["#0000004d", "#4caf504d", "#f236454d", "#9c27b04d"], f"key level colours: day black, week green, month red, quarter purple, all 30% (got {cols})")
             await pg.evaluate("[...document.querySelectorAll('.lg-r[data-u]')].find(r=>r.dataset.u==String(window.CG.S.inds.find(x=>x.id==='lvl').u)).querySelector('[data-set]').click()"); await pg.wait_for_timeout(500)
             ok(await pg.evaluate("document.querySelectorAll('[data-op]').length")==4, "settings has an opacity slider for each of the 4 groups")
             await pg.evaluate("(()=>{const r=document.querySelector('[data-op=\"0\"]');r.value=100;r.dispatchEvent(new Event('input',{bubbles:true}))})()"); await pg.wait_for_timeout(300)
             ok(await pg.evaluate("((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))(0)")=="#000000", "slider at 100% makes the day colour solid")
-            await pg.evaluate("(()=>{const r=document.querySelector('[data-op=\"0\"]');r.value=50;r.dispatchEvent(new Event('input',{bubbles:true}))})()"); await pg.wait_for_timeout(300)
-            ok(await pg.evaluate("((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))(0)")=="#00000080", "slider back at 50%")
+            await pg.evaluate("(()=>{const r=document.querySelector('[data-op=\"0\"]');r.value=30;r.dispatchEvent(new Event('input',{bubbles:true}))})()"); await pg.wait_for_timeout(300)
+            ok(await pg.evaluate("((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))(0)")=="#0000004d", "slider back at 30%")
             await pg.evaluate("(document.querySelector('[data-act=done]')||{click(){}}).click()"); await pg.wait_for_timeout(300)
             await pg.click("#cg-lvl"); await pg.wait_for_timeout(500)
             # the longer-timeframe wheel sits left of the shorter one

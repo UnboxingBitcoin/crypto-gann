@@ -5,7 +5,7 @@
 (()=>{
 // The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=15";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=16";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -49,6 +49,8 @@ if(!S.gnC){S.gnC=1;S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},
   (S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: the cube colours above, once, on saved settings too ("Keep it default")
 // Dec 20: Key levels lines 1 px and 50% ("make the line 1px and 50% opacity"): saved widths go back to 1 and each colour keeps its hue at 50%
 if(!S.lv50){S.lv50=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{delete g.w;if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"80":c})})}
+// Dec 20: Key levels lines at 30% ("50% is still strong, make it 30%"): each saved colour keeps its hue at 30%
+if(!S.lv30){S.lv30=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"4d":c})})}
 if(!S.gn50){S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:50,opS:50,opT:50,op:50})};(S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
 if(!Array.isArray(S.inds)){// first visit, or settings from the first version of the tab
   const o=saved.ind||{vol:true},a=[];let u=1;
