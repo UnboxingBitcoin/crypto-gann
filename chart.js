@@ -9,7 +9,22 @@ const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indica
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
-const UP="#00875a",DN="#d32f2f",BLUE="#2962ff";// Dec 20: deeper green and red ("I want the red and green color very dark"; were #26a69a and #ef5350)
+const BLUE="#2962ff";
+/* Dec 20: candle colour sets, one choice for the light themes and one for the dark (••• › Theme). TradingView's green and red are the
+   default ("set this color as default, the screenshot one"); the deep pair from earlier today stays as a choice ("I liked it. Keep
+   it that option"); dark mode has its own sets, with white candles among them ("For the dark mode ... like white"). */
+const CSETS=[["tv","TradingView","#089981","#f23645"],["deep","Deep","#00875a","#d32f2f"],["classic","Classic","#26a69a","#ef5350"],["ink","Black and red","#131722","#f23645"],["blue","Blue and red","#2962ff","#f23645"]];
+const DSETS=[["tv","TradingView","#089981","#f23645"],["white","White and red","#e0e3eb","#f23645"],["neon","Neon","#00e676","#ff1744"],["classic","Classic","#26a69a","#ef5350"],["whiteblue","White and blue","#e0e3eb","#2962ff"]];
+let UP="#089981",DN="#f23645";
+function candleSet(){const dk=colors().dark,L=dk?DSETS:CSETS,k=dk?S.cuD:S.cuL;return L.find(x=>x[0]===k)||L[0]}
+function candleCols(){const c=candleSet();UP=c[2];DN=c[3];const r=document.documentElement.style;r.setProperty("--cg-up",UP);r.setProperty("--cg-dn",DN)}
+/* in dark mode a black line (like an RSI average set to black) turns light, and in light mode a white one turns dark, so every line
+   stays visible ("in dark mode some indicators are in black color only ... it should go into white") */
+function rgbOf(c){let m=/^#([0-9a-f]{3})$/i.exec(c);if(m)return[...m[1]].map(h=>parseInt(h+h,16)).concat(1);
+  m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c);if(m){const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255,m[2]?parseInt(m[2],16)/255:1]}
+  m=/^rgba?\(([^)]+)\)/i.exec(c);if(m){const v=m[1].split(",").map(x=>parseFloat(x));return[v[0],v[1],v[2],v[3]??1]}return null}
+function cx(c){const v=typeof c==="string"&&rgbOf(c);if(!v)return c;const L=(.2126*v[0]+.7152*v[1]+.0722*v[2])/255,dk=colors().dark;
+  if(dk&&L<.2)return`rgba(209,212,220,${v[3]})`;if(!dk&&L>.92)return`rgba(19,23,34,${v[3]})`;return c}
 // b: Binance interval fetched; n: how many of those make one bar (built here); g: how bars group (for building and for Coinbase)
 const TFS=[
   {k:"1m",l:"1m",sec:60,b:"1m",cb:60},{k:"5m",l:"5m",sec:300,b:"5m",cb:300},{k:"15m",l:"15m",sec:900,b:"15m",cb:900},
@@ -167,7 +182,10 @@ function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs
   return{dark,bg:dark?(v("--card")||"#000"):"#ffffff",text:v("--muted")||"#555",ink:v("--ink")||"#111",grid:"rgba(0,0,0,0)",
     border:dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
-function chartTheme(){if(!CH.chart)return;COL=null;const c=colors();
+function candleApply(){if(!CH.main)return;const t=S.type;
+  try{if(t==="bars")CH.main.applyOptions({upColor:UP,downColor:DN});else if(t==="hollow")CH.main.applyOptions({downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN});
+    else if(t==="candles"||t==="ha"||!t)CH.main.applyOptions({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN})}catch(e){}}
+function chartTheme(){COL=null;candleCols();if(!CH.chart)return;const c=colors();candleApply();
   CH.chart.applyOptions({layout:{background:{type:"solid",color:c.bg},textColor:c.text,panes:{separatorColor:c.border,separatorHoverColor:c.dark?"rgba(110,149,255,.25)":"rgba(41,98,255,.15)"}},
     grid:{vertLines:{color:c.grid},horzLines:{color:c.grid}},
     rightPriceScale:{borderColor:c.border},timeScale:{borderColor:c.border},
@@ -183,7 +201,7 @@ const axTicks=ps=>{if(!ps.length)return[];let st=Infinity;for(let i=1;i<ps.lengt
 const pxFmt=()=>{const l=CH.bars.length?CH.bars[CH.bars.length-1].close:1000;return{type:"custom",minMove:Math.pow(10,-dec(l)),formatter:axF,tickmarksFormatter:axTicks}};
 // the dot where the crosshair meets a line (RSI, moving averages): tiny but still there (Dec 19: "extremely small but existing")
 const DOT={crosshairMarkerRadius:1.5,crosshairMarkerBorderWidth:0};
-function mainSeries(){
+function mainSeries(){candleCols();
   const L=LightweightCharts,pf=pxFmt();
   if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}if(CH.dp){try{CH.main.detachPrimitive(CH.dp)}catch(e){}}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
@@ -197,7 +215,7 @@ function mainData(){const b=CH.bars;
   if(S.type==="line"||S.type==="area")return b.map(x=>({time:x.time,value:x.close}));
   if(S.type==="ha")return heikin(b);
   return b.map(x=>({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close}))}
-function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?"rgba(0,135,90,.5)":"rgba(211,47,47,.5)"}))}
+function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:hexA(x.close>=x.open?UP:DN,.5)}))}
 function scaleOpts(){const L=LightweightCharts;return{mode:S.log?L.PriceScaleMode.Logarithmic:L.PriceScaleMode.Normal,invertScale:!!S.inv}}
 
 /* ---------- indicators ---------- */
@@ -205,6 +223,7 @@ const DEF=id=>(window.IND||[]).find(d=>d.id===id);
 let uid=Math.max(0,...S.inds.map(x=>x.u||0))+1;
 function instP(inst){const d=DEF(inst.id),p={};(d?.params||[]).forEach(x=>p[x.k]=inst.p&&inst.p[x.k]!=null?inst.p[x.k]:x.v);return p}
 function instC(inst,i){const d=DEF(inst.id);return(inst.c&&inst.c[i])||(d?.colors||[])[i]||BLUE}
+const instCD=(inst,i)=>cx(instC(inst,i));// the colour as drawn: black turns light in dark mode, white turns dark in light mode
 function instW(inst,ci,def){return(inst.w&&inst.w[ci])||def||(DEF(inst.id)||{}).lw||1.5}// lw: the indicator's default thickness (EMA, SMA: 1)
 function instName(inst,full){const d=DEF(inst.id);if(!d)return inst.id;if(full)return d.name;
   if(d.multi){const p=instP(inst),on=[];for(let i=1;i<=d.multi;i++)if(p["o"+i])on.push(p["l"+i]);return d.short+(on.length?" "+on.join(" "):"")+(p.src&&p.src!=="close"?" "+p.src:"")}
@@ -239,7 +258,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
     const pf=pi?fmtFor(m):pxFmt(),ser=[];
-    (r?r.plots:[]).forEach((pl,k)=>{const col=instC(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots",...DOT};
+    (r?r.plots:[]).forEach((pl,k)=>{const col=instCD(inst,pl.ci??k),base={priceFormat:pf,priceLineVisible:false,lastValueVisible:!!pi,title:"",crosshairMarkerVisible:pl.t!=="dots",...DOT};
       if(d.range&&k===0){const g=d.view||d.range;base.autoscaleInfoProvider=()=>({priceRange:{minValue:g[0],maxValue:g[1]}})}// RSI opens zoomed to 20-80 (d.view); drag its price column to see more
       let s;
       if(pl.t==="hist")s=CH.chart.addSeries(L.HistogramSeries,{...base,color:col},pi);
@@ -247,7 +266,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       else s=CH.chart.addSeries(L.LineSeries,{...base,color:col,lineWidth:instW(inst,pl.ci??k,pl.w),lineStyle:pl.ls||0},pi);
       ser.push(s)});
     if(ser.length&&d.hl)d.hl.forEach(v=>ser[ser.length-1].createPriceLine({price:v,color:c.lvl,lineWidth:1,lineStyle:2,axisLabelVisible:!!d.band,axisLabelColor:c.bg,axisLabelTextColor:c.text}));// banded oscillators show their levels (70, 50, 30) on the scale
-    if(ser.length&&d.band){const bp=new BandPrim(d.band,instC(inst,0));ser[0].attachPrimitive(bp)}
+    if(ser.length&&d.band){const bp=new BandPrim(d.band,instCD(inst,0));ser[0].attachPrimitive(bp)}
     if(pi)CH.chart.priceScale("right",pi).applyOptions({autoScale:true,mode:LightweightCharts.PriceScaleMode.Normal,invertScale:!!S.inv,scaleMargins:d.view?{top:0,bottom:0}:d.range?{top:.03,bottom:.03}:{top:.25,bottom:.08}});
     inst._s=ser}
   CH.indS=S.inds.flatMap(x=>x._s||[]);
@@ -599,7 +618,7 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
   if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
-  const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instC(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
+  const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instCD(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
   if(inst._pane){const up='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',dn='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     // each lower panel: ⌃ folds its row to the name (Invert is the chart's own button and flips every panel)
     if(inst.fold)return`<div class="lg-r" data-u="${inst.u}"><button class="lg-b lg-fold" data-pfold="${inst.u}" aria-label="Show ${esc(instName(inst))}">${dn}<span>${esc(instName(inst))}</span></button></div>`;
@@ -1084,6 +1103,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
   const draw=()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide),a=CH.chart&&CH.chart.priceScale("right",0).options().autoScale;
     const dk=colors().dark;
     body.innerHTML=`<div class="st-g">Theme</div><div class="mo-row"><button class="mo-c${dk?"":" on"}" data-mo="light">Light</button><button class="mo-c${dk?" on":""}" data-mo="dark">Dark</button></div>
+      <div class="st-g">Candle colours (${dk?"dark":"light"} mode)</div><div class="mo-row">${(dk?DSETS:CSETS).map(([k,n,u,d])=>`<button class="mo-c${k===candleSet()[0]?" on":""}" data-cs="${k}"><span class="cs-sw"><i style="background:${u}"></i><i style="background:${d}"></i></span>${n}</button>`).join("")}</div>
       <div class="st-g">Chart type</div><div class="mo-row">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
       <div class="st-g">Price column</div><div class="mo-row"><button class="mo-c${a?" on":""}" data-mo="auto">Auto</button><button class="mo-c${S.log?" on":""}" data-mo="log">Log</button><button class="mo-c${S.inv?" on":""}" data-mo="inv">Invert</button><button class="mo-c" data-mo="reset">Reset chart</button></div>
       <div class="st-g">Gann</div><div class="mo-row"><button class="mo-c${g?" on":""}" data-mo="gann">◆ Cubes &amp; Squares ${g?"on":"off"}</button>${g?`<button class="mo-c" data-mo="gset">Cubes settings</button>`:""}</div>
@@ -1091,7 +1111,8 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
       <div class="st-g">Lists</div><div class="mo-row"><button class="mo-c" data-mo="iv">All timeframes and favourites</button><button class="mo-c" data-mo="wl">Watchlists</button></div>
       <div class="st-g">Account</div><div class="mo-row"><button class="mo-c" data-mo="nostr">${window.cgSync?esc(cgSync.label()):"Nostr sign-in"}</button></div>`};
   draw();
-  body.onclick=e=>{const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]");
+  body.onclick=e=>{const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]"),cs=e.target.closest("[data-cs]");
+    if(cs){if(colors().dark)S.cuD=cs.dataset.cs;else S.cuL=cs.dataset.cs;save();chartTheme();legend();draw();return}
     if(t){setType(t.dataset.ty);draw()}
     else if(m){const k=m.dataset.mo;
       if(k==="auto"){fitAll()}
@@ -1271,7 +1292,7 @@ class DrawPrim{
     const fg=colors().ink,bg=colors().bg;
     target.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{x.lineCap="round";x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";
       for(const d of items){if(!d._pre&&!dVis(d))continue;const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))continue;
-        const c=d.c==="#111111"?fg:d.c,w=d.w||2,sel=D.sel===d.id;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=w;x.setLineDash(d._pre?[5,4]:LSD[d.ls||0]);x.globalAlpha=d.o??1;const[a,b]=P;
+        const c=d.c==="#111111"?fg:cx(d.c),w=d.w||2,sel=D.sel===d.id;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=w;x.setLineDash(d._pre?[5,4]:LSD[d.ls||0]);x.globalAlpha=d.o??1;const[a,b]=P;
         x.beginPath();
         if(d.type==="hline"){x.moveTo(0,a[1]);x.lineTo(m.width,a[1]);x.stroke();x.globalAlpha=1;tag(x,fp(d.pts[0].p),m.width-6,a[1]-4,c,"right")}
         else if(d.type==="vline"){x.moveTo(a[0],0);x.lineTo(a[0],m.height);x.stroke()}
