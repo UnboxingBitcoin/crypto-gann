@@ -17,7 +17,7 @@
 <script>/* the chart opens first: start its library downloading now, alongside the page */
 if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?v=2","indicators.js?v=11"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=44">
+<link rel="stylesheet" href="style.css?v=45">
 </head>
 <body data-v="coins">
 <div class="wrap">
@@ -46,6 +46,7 @@ if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?
         <div class="cg-ur" id="cg-ur"><button class="cg-urb" id="cg-undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="cg-urb" id="cg-redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div>
         <div class="cg-dsel" id="cg-dsel"></div>
         <div class="cg-hint" id="cg-hint"></div>
+        <div class="cg-dstep" id="cg-dstep" role="status"></div>
         <div class="cg-status" id="cg-status">Loading chart…</div>
         <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
       </div>
@@ -65,6 +66,7 @@ if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?
           <button class="tvb-b" id="cg-alerts" aria-label="Price alerts" title="Price alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button>
           <button class="tvb-b" id="cg-more" aria-label="Chart type, price column, Cubes and lists" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
         </div>
+        <div class="cg-dbar" id="cg-dbar"></div>
       </div>
     </div>
     <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Reset chart in ••• puts the whole chart back. At the bottom, swipe the coin or the timeframe up and down to change it, or tap it for the full list (the timeframe list is also where you add a custom interval). Tap the coin badge for your watchlists; ☆ at the top adds the coin to the selected list. Auto, Log and Invert sit at the bottom right of the chart. Under the price is the coin's futures funding rate. The pencil opens drawing tools with undo and redo under them, and ••• holds chart type, Log, Invert, Cubes, undo and redo. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
@@ -287,7 +289,7 @@ let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
 <script src="motion.js?v=1"></script>
-<script src="chart.js?v=68"></script>
+<script src="chart.js?v=69"></script>
 <script src="vendor/nostr-tools.js?v=1" defer></script>
 <script src="nostr-sync.js?v=5" defer></script>
 <script src="alerts.js?v=3" defer></script>
