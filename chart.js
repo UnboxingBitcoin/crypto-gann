@@ -599,7 +599,27 @@ function legend(p){
       out.push([top+4,indRow(inst,i)])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
   if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,x])=>{const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
-  else out.forEach(([t,x],k)=>{const d=old[k];if(d.style.top!==t+"px")d.style.top=t+"px";if(d._h!==x){d._h=x;d.innerHTML=x}})}
+  else out.forEach(([t,x],k)=>{const d=old[k];if(d.style.top!==t+"px")d.style.top=t+"px";if(d._h!==x){d._h=x;d.innerHTML=x}});
+  grips()}
+// Dec 20: the line above each lower panel no longer drags (a swipe meant for the chart kept resizing RSI). A small grip in the middle
+// of that line is the only way to change a panel's height: drag it up for a taller panel, down for a shorter one.
+function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
+  if(CH.chart&&CH.panes&&!D.tool){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
+    for(let i=1;i<ps.length;i++){if(!m[i]||m[i].fold)continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
+      want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(w/2)})}}
+  const old=[...plot.querySelectorAll(".cg-grip")];
+  while(old.length>want.length)old.pop().remove();
+  want.forEach((g,k)=>{let d=old[k];if(!d){d=document.createElement("div");d.className="cg-grip";d.setAttribute("role","separator");
+      d.setAttribute("aria-orientation","horizontal");d.setAttribute("aria-label","Drag to change the panel height");d.innerHTML="<i></i>";plot.appendChild(d);gripDrag(d)}
+    d._i=g.i;d._u=g.u;const t=g.y+"px",l=g.x+"px";if(d.style.top!==t)d.style.top=t;if(d.style.left!==l)d.style.left=l})}
+function gripDrag(d){let st=null;
+  d.addEventListener("pointerdown",e=>{if(e.button>0)return;e.preventDefault();e.stopPropagation();const inst=S.inds.find(x=>x.u===d._u);if(!inst)return;
+    st={y:e.clientY,h:inst.ph||(CH.paneSet&&CH.paneSet[d._i])||PANE_DEF(),inst,raf:0};try{d.setPointerCapture(e.pointerId)}catch(x){}d.classList.add("on")});
+  d.addEventListener("pointermove",e=>{if(!st)return;e.preventDefault();const H=q("#cg-chart").clientHeight;
+    st.inst.ph=Math.round(Math.min(Math.max(40,st.h+(st.y-e.clientY)),Math.max(60,H*.7)));
+    if(!st.raf)st.raf=requestAnimationFrame(()=>{if(st)st.raf=0;sizePanes()})});
+  const end=()=>{if(!st)return;st=null;d.classList.remove("on");save();sizePanes()};
+  d.addEventListener("pointerup",end);d.addEventListener("pointercancel",end);d.addEventListener("lostpointercapture",end)}
 function symHead(){const n=q("#cg-nm"),nm=symName(S.sym);if(n&&n.textContent!==nm)n.textContent=nm;const b=lgB(S.sym);
   ["#cg-logo","#cg-wlb"].forEach(s=>{const l=q(s);if(l&&l.dataset.b!==b){l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}})}
 function header(){symHead();const el=q("#cg-px");if(!el)return;if(!CH.bars.length){el.innerHTML="";return}const b=CH.bars[CH.bars.length-1];
@@ -1256,7 +1276,7 @@ function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolv
 function create(){
   const L=LightweightCharts,el=q("#cg-chart");
   CH.chart=L.createChart(el,{autoSize:true,
-    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:true}},
+    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:false}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7},

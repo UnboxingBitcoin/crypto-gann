@@ -737,3 +737,10 @@ nav .in.gl>button svg{transition:color .22s .06s}
 #cg-sc #cg-lvl{width:42px;min-width:42px;flex:none}
 .cg-card.full>#cg-sc #cg-lvl{width:46px;min-width:46px}
 @media (max-width:370px){#cg-sc #cg-macd{width:26px;font-size:7.5px}#cg-sc #cg-lvl,.cg-card.full>#cg-sc #cg-lvl{width:36px;min-width:36px}}
+
+/* Dec 20: the grip in the middle of the line above each lower panel (RSI, MACD…): the only way to change a panel's height */
+.cg-grip{position:absolute;z-index:6;width:48px;height:22px;margin:-11px 0 0 -24px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:ns-resize;-webkit-tap-highlight-color:transparent}
+.cg-grip i{display:block;width:30px;height:6px;border-radius:4px;background:var(--card);border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.12);transition:background .15s,border-color .15s,transform .15s}
+@media (hover:hover){.cg-grip:hover i{border-color:var(--tv)}}
+.cg-grip.on i{background:var(--tv);border-color:var(--tv);transform:scaleX(1.15)}
+@media (pointer:coarse){.cg-grip{width:60px;height:26px;margin:-18px 0 0 -30px;align-items:flex-start;padding-top:15px}}/* the touch area reaches higher than lower so the RSI gear just under the line stays easy to tap */
