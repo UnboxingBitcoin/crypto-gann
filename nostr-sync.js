@@ -7,18 +7,22 @@
 const NT=window.NT,IG=window.CG;if(!NT||!IG)return;
 const KIND=30078,APP_TAG="crypto-gann",DPRE="cg1:",SET_D=DPRE+"set",DD=DPRE+"d:";
 const DEFAULT_RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://nostr.mom"];
-const FIELDS=["wls","wi","inds","gannP","fav","cust","type","tf","tfLo","tfHi","tfW","log","inv","dMag","dHide","frP","legFold","ntfy"];
+const FIELDS=["wls","wi","inds","gannP","fav","cust","type","tf","tfLo","tfHi","tfW","log","inv","dMag","dHide","frP","legFold","ntfy","tfBar","dKeep","d45","dLast"];
+const NEWF=["tfBar","dKeep","d45","dLast"];// added Dec 20 (the floating drawing bar's spot, dsPos, stays on each device: screens differ)
 // drawings: one entry per localStorage key, "cg-draw" for BTCUSDT and "cg-draw:SYMBOL" for the others
 const DKEY=/^cg-draw(:[A-Z0-9]{2,20}(\.\d{1,2})?)?$/;
 const ns={mode:null,pk:null,sk:null,ck:null,relays:DEFAULT_RELAYS.slice(),remember:true,lastSync:null,status:"",showKey:false,fresh:false};
 const relayState={},lastTs={},evCache={},dirty=new Set();
-let pushing=false,tapped=false,pubTimer=null,syncing=false,syncAgain=false,applying=false,box=null,lastPull=0,lastFlush=0,chipEl=null,chipT=null;
+let setAhead=false,pushing=false,tapped=false,pubTimer=null,syncing=false,syncAgain=false,applying=false,box=null,lastPull=0,lastFlush=0,chipEl=null,chipT=null;
 /* Relays limit how fast one device may write. To stay under every relay's limit:
-   - chart changes are saved together: 20 s after the last change, at most once a minute (or now, with the Sync button on the chart)
+   - chart changes are saved 2 s after the last change, at most once every 10 s, and at once when you leave the app (Dec 20: was 20 s / 1 min)
    - each relay gets at most one message every 1.5 s and 12 a minute
    - a relay that answers "rate limited" (or similar) is left alone for 2 minutes, then 4, 8… up to 30
-   - checking the relays for changes from other devices: on opening, then at most every 10 minutes, asking only for newer events */
-const AUTO_IDLE=20000,AUTO_GAP=60000,GAP=1500,PER_MIN=12,PULL_EVERY=600000;
+   - checking the relays for changes from other devices: on opening, every 5 minutes while the app is open, and on coming back to it,
+     asking only for newer events
+   Each chart setting keeps its own time of change, so the newest change of each setting wins (Dec 20: before, the whole block of
+   settings went by one time, and a device whose settings the app itself had changed on an update could overwrite another device's). */
+const AUTO_IDLE=2000,AUTO_GAP=10000,GAP=1500,PER_MIN=12,PULL_EVERY=300000,BACK_AFTER=15000;
 const RATE=/rate.?limit|too many|slow down|throttl|banned|blocked|spam|try again later|limit exceeded/i;
 const tsUse={t:0,n:0};
 const $=s=>box&&box.querySelector(s),esc=IG.esc,toast=IG.toast;
@@ -26,13 +30,26 @@ const $=s=>box&&box.querySelector(s),esc=IG.esc,toast=IG.toast;
 /* ---------- what is synced, and when it last changed on this device ---------- */
 let meta={set:null,d:{}};try{const m=JSON.parse(localStorage.getItem("cg-sync")||"null");if(m&&typeof m==="object"){meta.set=m.set||null;meta.d=m.d||{}}}catch(e){}
 const saveMeta=()=>{try{localStorage.setItem("cg-sync",JSON.stringify(meta))}catch(e){}};
-const setJSON=()=>{const o={};FIELDS.forEach(k=>{if(IG.S[k]!==undefined)o[k]=IG.S[k]});return JSON.stringify(o,(k,v)=>k[0]==="_"?undefined:v)};// live chart objects on indicators start with "_"
+const noLive=(k,v)=>k[0]==="_"?undefined:v;// live chart objects on indicators start with "_"
+const setJSON=()=>{const o={};FIELDS.forEach(k=>{if(IG.S[k]!==undefined)o[k]=IG.S[k]});return JSON.stringify(o,noLive)};
+const fj=k=>IG.S[k]===undefined?undefined:JSON.stringify(IG.S[k],noLive);
 const drawJSON=k=>{try{return localStorage.getItem(k)||"[]"}catch(e){return"[]"}};
 // first run: what is already here counts as old (updated 0 or 1), so a newer copy on the relays wins
 if(!meta.set)meta.set={u:0,h:setJSON()};
+// each setting's time of change (meta.set.f). Moving from one time for all: every setting takes the old time, except new
+// settings that are still at their defaults, which count as never changed
+let migrated=false;
+if(!meta.set.f||typeof meta.set.f!=="object"){const u=meta.set.u||0,TFB0=JSON.stringify(["5m","10m","15m","1h","4h","1d","1w","1M"]);meta.set.f={};
+  FIELDS.forEach(k=>{const j=fj(k);meta.set.f[k]=NEWF.includes(k)&&(j===undefined||(k==="tfBar"&&j===TFB0))?0:u});migrated=true}
+// what the app itself changed on opening (new defaults after an update, for example) is not a change of yours, so it gets no new time
+const rebase=()=>{meta.set.fh={};FIELDS.forEach(k=>{meta.set.fh[k]=fj(k)});meta.set.h=setJSON()};
+const setU=()=>Math.max(1,...FIELDS.map(k=>+meta.set.f[k]||0));
+rebase();
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&DKEY.test(k)){const key=k;if(!meta.d[key])meta.d[key]={u:1,h:drawJSON(key)}}}}catch(e){}
 saveMeta();
-function touch(){if(applying)return;const h=setJSON();if(h===meta.set.h)return;meta.set={u:Date.now(),h};saveMeta();markDirty(SET_D)}
+function touch(){if(applying)return;const now=Date.now();let ch=false;
+  FIELDS.forEach(k=>{const j=fj(k);if(j!==meta.set.fh[k]){meta.set.fh[k]=j;meta.set.f[k]=now;ch=true}});
+  if(!ch)return;meta.set.u=now;meta.set.h=setJSON();saveMeta();markDirty(SET_D)}
 function touchD(key){if(applying||!key||!DKEY.test(key))return;const h=drawJSON(key),m=meta.d[key];if(m&&m.h===h)return;meta.d[key]={u:Date.now(),h};saveMeta();markDirty(DD+key)}
 
 /* ---------- login ---------- */
@@ -95,9 +112,9 @@ async function relayPub(url,ev){if(resting(url))return{ok:false,msg:"resting"};a
 const enc=async t=>ns.mode==="ext"?window.nostr.nip44.encrypt(ns.pk,t):NT.nip44.v2.encrypt(t,ns.ck);
 const dec=async c=>ns.mode==="ext"?window.nostr.nip44.decrypt(ns.pk,c):NT.nip44.v2.decrypt(c,ns.ck);
 const sign=async tpl=>ns.mode==="ext"?window.nostr.signEvent(tpl):NT.finalizeEvent(tpl,ns.sk);
-const localU=d=>d===SET_D?Math.max(meta.set.u,1):((meta.d[d.slice(DD.length)]||{}).u||0);
+const localU=d=>d===SET_D?setU():((meta.d[d.slice(DD.length)]||{}).u||0);
 function objFor(d){
-  if(d===SET_D)return Object.assign(JSON.parse(setJSON()),{updated:localU(d)});
+  if(d===SET_D)return Object.assign(JSON.parse(setJSON()),{updated:localU(d),fu:Object.assign({},meta.set.f)});
   if(d.startsWith(DD)){const key=d.slice(DD.length);if(!meta.d[key]||!DKEY.test(key))return null;let list=[];try{list=JSON.parse(drawJSON(key))}catch(e){}return{list,updated:localU(d)}}
   return null}
 const localDs=()=>[SET_D].concat(Object.keys(meta.d).map(k=>DD+k));
@@ -132,9 +149,12 @@ async function pullRelay(url,since){const have={},items=[],seen=new Set();let un
     until=minTs}
   return{items,have,complete}}
 function applyRemote(d,obj){if(!obj||typeof obj!=="object")return false;const u=+obj.updated||0;
-  if(d===SET_D){if(u<=meta.set.u)return false;
-    applying=true;try{IG._tf=IG.S.tf;FIELDS.forEach(k=>{if(obj[k]!==undefined)IG.S[k]=obj[k]});IG.quiet();IG.apply("set")}catch(e){}finally{applying=false}
-    meta.set={u,h:setJSON()};saveMeta();return true}
+  if(d===SET_D){// setting by setting: the newer change wins. Copies saved before Dec 20 have one time for all their settings
+    const fu=obj.fu&&typeof obj.fu==="object"?obj.fu:null,ru=k=>fu?(+fu[k]||0):u,f=meta.set.f,take=FIELDS.filter(k=>obj[k]!==undefined&&ru(k)>(+f[k]||0));
+    if(FIELDS.some(k=>fj(k)!==undefined&&(+f[k]||0)>(obj[k]===undefined?0:ru(k))))setAhead=true;// this device has newer changes: send them
+    if(!take.length)return false;
+    applying=true;try{IG._tf=IG.S.tf;take.forEach(k=>{IG.S[k]=obj[k]});IG.quiet();IG.apply("set")}catch(e){}finally{applying=false}
+    take.forEach(k=>{f[k]=ru(k)});meta.set.u=setU();rebase();saveMeta();return true}
   if(d.startsWith(DD)){const key=d.slice(DD.length),m=meta.d[key];if(!DKEY.test(key))return false;if(m&&u<=m.u)return false;if(!Array.isArray(obj.list))return false;
     applying=true;try{if(obj.list.length)localStorage.setItem(key,JSON.stringify(obj.list));else localStorage.removeItem(key);IG.apply("d",key)}catch(e){}finally{applying=false}
     meta.d[key]={u,h:drawJSON(key)};saveMeta();return true}
@@ -148,13 +168,14 @@ function mergeFirst(results){const best={};
   const rs=best[SET_D];if(rs&&rs.obj&&Array.isArray(rs.obj.wls)){
     // The relays' chart settings always win on a device's first sync (bug fixed Dec 15: the newer copy won, and a new device's
     // untouched defaults were usually newer, so they replaced the real settings everywhere). Only watchlists this device has are added.
-    meta.set.u=0;const loc=Object.assign(JSON.parse(setJSON()),{updated:0}),lw=true;
+    meta.set.u=0;FIELDS.forEach(k=>{meta.set.f[k]=0});const loc=Object.assign(JSON.parse(setJSON()),{updated:0}),lw=true;
     const o=JSON.parse(JSON.stringify(lw?rs.obj:loc)),other=(lw?loc:rs.obj).wls||[];if(!Array.isArray(o.wls))o.wls=[];
     for(const w of other){if(!w||!Array.isArray(w.s))continue;const t=o.wls.find(x=>x&&x.n===w.n);
       if(!t){if(w.s.length)o.wls.push(JSON.parse(JSON.stringify(w)));continue}
       if(!Array.isArray(t.s))t.s=[];const have=new Set(t.s);for(const x of w.s)if(typeof x==="string"&&!have.has(x)){t.s.push(x);have.add(x)}}
     const same=JSON.stringify({...o,updated:0})===JSON.stringify({...rs.obj,updated:0});
-    if(!same){o.updated=now;rs.obj=o;markDirty(SET_D)}}
+    if(!same){const fu={};FIELDS.forEach(k=>{fu[k]=rs.obj.fu&&typeof rs.obj.fu==="object"?(+rs.obj.fu[k]||0):(+rs.obj.updated||0)});fu.wls=now;
+      o.updated=now;o.fu=fu;rs.obj=o;markDirty(SET_D)}}
   for(const d of Object.keys(best)){if(!d.startsWith(DD))continue;const key=d.slice(DD.length),it=best[d];if(!it.obj||!Array.isArray(it.obj.list))continue;
     let mine=[];try{mine=JSON.parse(drawJSON(key))}catch(e){}if(!Array.isArray(mine)||!mine.length)continue;
     const seen=new Set(it.obj.list.map(x=>JSON.stringify(x))),extra=mine.filter(x=>!seen.has(JSON.stringify(x)));
@@ -164,11 +185,12 @@ function mergeFirst(results){const best={};
 // otherwise only events newer than the last check
 async function syncNow(full){if(!ns.pk)return;if(syncing){syncAgain=true;return}
   if(!ns.fullDone||ns.merge)full=true;const since=full?0:Math.max(0,Math.floor((ns.pulledAt||0)/1000)-300);
-  syncing=true;lastPull=Date.now();setStatus("Syncing…");let got=0;
+  syncing=true;lastPull=Date.now();setStatus("Syncing…");let got=0;setAhead=false;
   try{const results=await Promise.all(ns.relays.map(async url=>{try{return Object.assign({url},await pullRelay(url,since))}catch(e){return{url,fail:true}}}));
     if(results.some(r=>!r.fail)){ns.pulledAt=lastPull;if(full)ns.fullDone=true}
     if(ns.merge&&results.some(r=>!r.fail)){ns.merge=false;mergeFirst(results)}
     for(const r of results){if(r.fail)continue;for(const it of r.items){lastTs[it.d]=Math.max(lastTs[it.d]||0,it.ts);if(applyRemote(it.d,it.obj))got++}}
+    if(setAhead)markDirty(SET_D);// this device changed settings the relays don't have yet (another device saved over them): send them
     const built={};let okRelays=0;
     for(const r of results){if(r.fail||!r.complete)continue;okRelays++;
       for(const d of localDs()){const u=localU(d);if(r.have[d]!==undefined&&r.have[d]>=u)continue;
@@ -233,7 +255,7 @@ function init(){let o=null;try{o=JSON.parse(localStorage.getItem("cg-nostr")||"n
     ns.remember=o.remember!==false;ns.lastSync=o.lastSync||null;
     if(o.nsec){try{setLocalKey(parseKey(o.nsec))}catch(e){}}
     else if(o.mode==="ext"){let n=0;const tryExt=async()=>{if(window.nostr&&window.nostr.nip44){try{ns.pk=await window.nostr.getPublicKey();ns.mode="ext";render();syncNow()}catch(e){}}else if(n++<10)setTimeout(tryExt,500)};tryExt()}}
-  if(ns.pk)syncNow(true)}
+  if(ns.pk){syncNow(true);if(migrated)markDirty(SET_D)}}
 /* ---------- Sync button on the chart: shows when there are changes not yet on the relays ---------- */
 function chip(st){if(!chipEl){const card=document.querySelector("#cg-card .cg-plot");if(!card)return;// the chart area
     chipEl=document.createElement("button");chipEl.className="ns-chip";chipEl.type="button";chipEl.setAttribute("aria-live","polite");
@@ -247,9 +269,13 @@ function chip(st){if(!chipEl){const card=document.querySelector("#cg-card .cg-pl
   chipEl.textContent=t;chipEl.className="ns-chip "+cls;chipEl.hidden=!t;
   chipEl.title=dirty.size?"Changes saved on this device. Tap to save them to Nostr now.":""}
 window.addEventListener("online",()=>syncNow());
+// leaving the app: save what's waiting at once. Coming back: check the relays for changes made on another device
 document.addEventListener("visibilitychange",()=>{if(!ns.pk)return;
-  if(document.hidden){if(dirty.size)flush()}// leaving the page: save what's waiting
-  else if(Date.now()-lastPull>PULL_EVERY)syncNow()});
+  if(document.hidden){if(dirty.size)flush()}
+  else if(Date.now()-lastPull>BACK_AFTER)syncNow()});
+window.addEventListener("pagehide",()=>{if(ns.pk&&dirty.size)flush()});
+// while the app stays open: check the relays every 5 minutes
+setInterval(()=>{if(ns.pk&&!document.hidden&&!syncing&&Date.now()-lastPull>=PULL_EVERY-1000)syncNow()},15000);
 window.cgSync={touch,touchD,open,label,syncNow,_ns:ns,_io:{relayReq,relayPub,sign}};
 init();
 })();
