@@ -30,7 +30,7 @@ function dmi(B,n){const up=B.h.map((x,i)=>i?x-B.h[i-1]:null),dn=B.l.map((x,i)=>i
   const pdm=up.map((u,i)=>i&&u>dn[i]&&u>0?u:i?0:null),mdm=dn.map((d,i)=>i&&d>up[i]&&d>0?d:i?0:null);
   const atr=rma(tr(B),n),p=mul(div(rma(pdm,n),atr),100),m=mul(div(rma(mdm,n),atr),100);
   const dx=p.map((x,i)=>x==null||m[i]==null?null:x+m[i]===0?0:100*Math.abs(x-m[i])/(x+m[i]));return{p,m,adx:rma(dx,n)}}
-const histCol=(d,up="#26a69a",dn="#ef5350",up2="#b2dfdb",dn2="#ffcdd2")=>d.map((x,i)=>x==null?null:x>=0?(i&&d[i-1]!=null&&x<d[i-1]?up2:up):(i&&d[i-1]!=null&&x>d[i-1]?dn2:dn));
+const histCol=(d,up="#00875a",dn="#d32f2f",up2="#80c3ad",dn2="#e99797")=>d.map((x,i)=>x==null?null:x>=0?(i&&d[i-1]!=null&&x<d[i-1]?up2:up):(i&&d[i-1]!=null&&x>d[i-1]?dn2:dn));
 const L=(n,d,ci=0,x={})=>({n,t:"line",d,ci,...x}),H=(n,d,cs,x={})=>({n,t:"hist",d,cs,...x});
 const len=(v=14,l="Length")=>({k:"n",l,v,min:1,max:500,step:1});
 const SRC={close:B=>B.c,open:B=>B.o,high:B=>B.h,low:B=>B.l,hl2,hlc3,ohlc4:B=>B.c.map((x,i)=>(B.o[i]+B.h[i]+B.l[i]+x)/4)};
@@ -52,7 +52,7 @@ const IND=[
     {k:"whole",l:"Cubes across the whole chart (off = near price, like the Bitcoin tab)",v:false,b:1},{k:"lab",l:"Show labels",v:true,b:1},{k:"nP",l:"Primary cube lines above and below price",v:2,min:1,max:12,step:1},{k:"nS",l:"Secondary cube lines above and below price",v:2,min:1,max:12,step:1},{k:"nT",l:"Tertiary cube lines above and below price",v:4,min:1,max:12,step:1},{k:"opP",l:"Primary cube opacity (%)",v:40,min:5,max:100,step:5},{k:"opS",l:"Secondary cube opacity (%)",v:30,min:5,max:100,step:5},{k:"opT",l:"Tertiary cube opacity (%)",v:20,min:5,max:100,step:5},{k:"op",l:"Squares opacity (%)",v:25,min:5,max:100,step:5},{k:"lw",l:"Line thickness (1 to 4)",v:1,min:1,max:4,step:1}],
   colors:["#1565c0","#26c6da","#d81b60","#6d4c41","#ef6c00","#8e24aa"],cnames:["Primary","Secondary","Tertiary","Square","Square of 9","Square of 12"]},
 /* ---- on the price ---- */
-{id:"vol",name:"Volume",group:"over",params:[],colors:["#26a69a","#ef5350"],special:true},
+{id:"vol",name:"Volume",group:"over",params:[],colors:["#00875a","#d32f2f"],special:true},
 {id:"sma",lw:1,name:"Moving Averages SMA (several lengths in one)",short:"SMA",group:"over",multi:8,params:maP(),colors:["#2962ff80","#00bcd480","#43a04780","#ff980080","#f2364580","#8e24aa80","#79554880","#e91e6380"],calc:maCalc(sma,"SMA")},
 {id:"ema",lw:1,name:"Exponential Moving Averages EMA (several lengths in one)",short:"EMA",group:"over",multi:8,params:maP(),colors:["#ff980080","#2962ff80","#43a04780","#e91e6380","#f2364580","#8e24aa80","#00bcd480","#79554880"],calc:maCalc(ema,"EMA")},
 {id:"wma",name:"Weighted Moving Average (WMA)",short:"WMA",group:"over",params:[len(20),src],colors:["#00bcd4"],calc:(B,p)=>({plots:[L("WMA",wma(S(B,p),p.n))]})},

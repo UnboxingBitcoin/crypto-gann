@@ -5,11 +5,11 @@
 (()=>{
 // The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=6";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=12";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
-const UP="#26a69a",DN="#ef5350",BLUE="#2962ff";
+const UP="#00875a",DN="#d32f2f",BLUE="#2962ff";// Dec 20: deeper green and red ("I want the red and green color very dark"; were #26a69a and #ef5350)
 // b: Binance interval fetched; n: how many of those make one bar (built here); g: how bars group (for building and for Coinbase)
 const TFS=[
   {k:"1m",l:"1m",sec:60,b:"1m",cb:60},{k:"5m",l:"5m",sec:300,b:"5m",cb:300},{k:"15m",l:"15m",sec:900,b:"15m",cb:900},
@@ -195,7 +195,7 @@ function mainData(){const b=CH.bars;
   if(S.type==="line"||S.type==="area")return b.map(x=>({time:x.time,value:x.close}));
   if(S.type==="ha")return heikin(b);
   return b.map(x=>({time:x.time,open:x.open,high:x.high,low:x.low,close:x.close}))}
-function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?"rgba(38,166,154,.45)":"rgba(239,83,80,.45)"}))}
+function volData(b){return b.map(x=>({time:x.time,value:x.volume,color:x.close>=x.open?"rgba(0,135,90,.5)":"rgba(211,47,47,.5)"}))}
 function scaleOpts(){const L=LightweightCharts;return{mode:S.log?L.PriceScaleMode.Logarithmic:L.PriceScaleMode.Normal,invertScale:!!S.inv}}
 
 /* ---------- indicators ---------- */
@@ -218,7 +218,7 @@ function fmtFor(m){// series price format for a lower panel, by the size of its 
   const d=m>=1?2:m>=.01?4:6;return{type:"custom",minMove:10**-d,formatter:v=>nf(d).format(v)}}
 function compute(inst,B){const d=DEF(inst.id);inst._r=null;if(!d||!d.calc)return;try{inst._r=d.calc(B,instP(inst))}catch(e){console.warn("indicator",inst.id,e)}}
 function plotData(pl,from=0){const o=[];for(let i=from;i<pl.d.length;i++){const v=pl.d[i],t=tAt(i);
-  if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||"#26a69a"});else o.push({time:t,value:v})}return o}
+  if(v==null||!isFinite(v))o.push({time:t});else if(pl.t==="hist")o.push({time:t,value:v,color:pl.cs&&pl.cs[i]||UP});else o.push({time:t,value:v})}return o}
 function clearInds(){// removes every indicator line that is on the chart, also those of indicators already taken out of the list
   // (a removed EMA or other line on the main chart used to stay there, because only listed indicators were cleared)
   const all=new Set([...(CH.indS||[]),...S.inds.flatMap(x=>x._s||[])]);all.forEach(s=>{try{CH.chart.removeSeries(s)}catch(e){}});CH.indS=[];
@@ -1055,9 +1055,17 @@ function undo(d){if(HI.t)recNow();const j=HI.i+d;if(j<0||j>=HI.st.length)return;
   undoUI();toast(d<0?"Undone":"Redone")}
 
 /* ---------- more: chart type, price column, Cubes, timeframes ---------- */
+// Dec 20: ••• › Theme › Dark puts the whole site on the black Noir theme (the chart, its panels and sheets go dark); Light goes back to the
+// light theme used before. The site's own theme picker (header) still has every theme.
+function setDark(on){const cur=document.documentElement.getAttribute("data-theme")||"pista",isD=["night","noir"].includes(cur);if(on===isD)return;
+  try{if(on)localStorage.setItem("cg-theme-light",cur)}catch(e){}
+  let back="pista";try{back=localStorage.getItem("cg-theme-light")||"pista"}catch(e){}
+  if(window.applyTheme)applyTheme(on?"noir":back);COL=null;chartTheme();redraw()}
 function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart",body);
   const draw=()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide),a=CH.chart&&CH.chart.priceScale("right",0).options().autoScale;
-    body.innerHTML=`<div class="st-g">Chart type</div><div class="mo-row">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
+    const dk=colors().dark;
+    body.innerHTML=`<div class="st-g">Theme</div><div class="mo-row"><button class="mo-c${dk?"":" on"}" data-mo="light">Light</button><button class="mo-c${dk?" on":""}" data-mo="dark">Dark</button></div>
+      <div class="st-g">Chart type</div><div class="mo-row">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
       <div class="st-g">Price column</div><div class="mo-row"><button class="mo-c${a?" on":""}" data-mo="auto">Auto</button><button class="mo-c${S.log?" on":""}" data-mo="log">Log</button><button class="mo-c${S.inv?" on":""}" data-mo="inv">Invert</button><button class="mo-c" data-mo="reset">Reset chart</button></div>
       <div class="st-g">Gann</div><div class="mo-row"><button class="mo-c${g?" on":""}" data-mo="gann">◆ Cubes &amp; Squares ${g?"on":"off"}</button>${g?`<button class="mo-c" data-mo="gset">Cubes settings</button>`:""}</div>
       <div class="st-g">Undo</div><div class="mo-row"><button class="mo-c" data-mo="undo"${HI.i<=0?" disabled":""}>Undo</button><button class="mo-c" data-mo="redo"${HI.i>=HI.st.length-1?" disabled":""}>Redo</button></div>
@@ -1069,6 +1077,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
     else if(m){const k=m.dataset.mo;
       if(k==="auto"){fitAll()}
       else if(k==="log"||k==="inv"){S[k]=!S[k];save();toolbar();scaleApply()}
+      else if(k==="dark"||k==="light"){setDark(k==="dark");draw()}
       else if(k==="reset"){closeSheet();resetView();return}
       else if(k==="gann"){const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}
       else if(k==="gset"){const x=S.inds.find(z=>z.id==="gann"&&!z.hide);if(x)openSettings(x.u);return}
@@ -1203,7 +1212,11 @@ function tToL(at){// absolute time -> fractional bar index on the current chart
 function lToT(l){const b=CH.bars,n=b.length,s=tf().sec;let t;
   if(l<=0)t=b[0].time+l*s;else if(l>=n-1)t=ftAt(l-n+1);else{const i=Math.floor(l);t=b[i].time+(l-i)*(b[i+1].time-b[i].time)}
   return Math.round(t-shift())}
-const xOf=pt=>{const l=tToL(pt.t);return l==null?null:CH.chart.timeScale().logicalToCoordinate(l)};
+// bar number -> x on screen. The chart's own conversion takes whole bar numbers only: a point between two bars (a 1h drawing seen on
+// 2h, 3h or 4h falls inside a bar) came back as 0, the left edge, so the drawing vanished there (Dec 20). Between bars, go part way.
+function lx(l){const ts=CH.chart.timeScale(),i=Math.floor(l),f=l-i,a=ts.logicalToCoordinate(i);if(a==null)return null;if(!f)return a;
+  const b=ts.logicalToCoordinate(i+1);return b==null?a+f*ts.options().barSpacing:a+f*(b-a)}
+const xOf=pt=>{const l=tToL(pt.t);return l==null?null:lx(l)};
 const yOf=pt=>CH.main.priceToCoordinate(pt.p);
 // snap: the magnet pulls to the nearest candle's open, high, low or close within 16 px (placing a point). snap "weak": within 6 px only,
 // for dragging a point of a drawing, so the point follows the finger instead of sticking and jumping (Dec 20 bug: "moves little bit and stops")
