@@ -668,7 +668,7 @@ function dropSheet(now){document.querySelectorAll(".cg-sgh").forEach(g=>g.remove
   if(now||!window.cgMotion||cgMotion.still()){w.remove();return}
   w.classList.replace("cg-sheet","cg-sgh");w.classList.remove("re");w.setAttribute("aria-hidden","true");w.inert=true;
   const done=()=>w.remove();w.addEventListener("animationend",e=>{if(e.target===w.firstElementChild)done()});setTimeout(done,320)}
-function closeSheet(now){closePal();dropSheet(now===true);document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
+function closeSheet(now){closePal();if(typeof D!=="undefined"&&D.cfg)dSetEnd();dropSheet(now===true);document.body.classList.remove("cg-sheet-on");try{if(WV.on){wvDraw();wvLoad()}}catch(e){}}
 const h2el=html=>{const t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstElementChild};
 const GROUPS=[["gann","Gann"],["over","On the price"],["pane","In their own panel"]];
 let pickQ="";
@@ -1128,11 +1128,11 @@ function ptAt(x,y,snap){const l=CH.chart.timeScale().coordinateToLogical(x);let 
   if(snap&&D.magnet){const i=Math.round(l),b=CH.bars[i];if(b){let best=null;for(const v of[b.open,b.high,b.low,b.close]){const yy=CH.main.priceToCoordinate(v);if(yy!=null&&Math.abs(yy-y)<16&&(best==null||Math.abs(yy-y)<Math.abs(CH.main.priceToCoordinate(best)-y)))best=v}
     if(best!=null)return{t:lToT(i),p:best}}}
   return{t:lToT(l),p}}
-function segDist(px,py,x1,y1,x2,y2,ray){const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;let u=L?((px-x1)*dx+(py-y1)*dy)/L:0;u=ray?Math.max(0,u):Math.max(0,Math.min(1,u));
+function segDist(px,py,x1,y1,x2,y2,ray){const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;let u=L?((px-x1)*dx+(py-y1)*dy)/L:0;u=ray==="both"?u:ray?Math.max(0,u):Math.max(0,Math.min(1,u));
   return Math.hypot(px-(x1+u*dx),py-(y1+u*dy))}
-function hit(d,x,y){const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))return Infinity;const[a,b]=P;
+function hit(d,x,y){if(!dVis(d))return Infinity;const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))return Infinity;const[a,b]=P;
   switch(d.type){case"hline":return Math.abs(y-a[1]);case"vline":return Math.abs(x-a[0]);
-    case"trend":return segDist(x,y,a[0],a[1],b[0],b[1]);case"ray":return segDist(x,y,a[0],a[1],b[0],b[1],true);
+    case"trend":return d.xl&&d.xr?segDist(x,y,a[0],a[1],b[0],b[1],"both"):d.xl?segDist(x,y,b[0],b[1],a[0],a[1],true):segDist(x,y,a[0],a[1],b[0],b[1],!!d.xr);case"ray":return segDist(x,y,a[0],a[1],b[0],b[1],true);
     case"text":{const w=(d.text||"").length*7.5+12;return x>=a[0]-4&&x<=a[0]+w&&y>=a[1]-20&&y<=a[1]+6?0:Infinity}
     default:{const l=Math.min(a[0],b[0]),r=Math.max(a[0],b[0]),t=Math.min(a[1],b[1]),bt=Math.max(a[1],b[1]);
       if(d.type==="fib"&&x>=l-6&&x<=r+6){let m=Infinity;for(const f of FIB)m=Math.min(m,Math.abs(y-(b[1]+(a[1]-b[1])*f)));if(m<10)return m}
@@ -1150,12 +1150,13 @@ class DrawPrim{
     if(D.pend)items.push({...D.pend,pts:[D.pend.pts[0],D.hover||D.pend.pts[0]],_pre:1});
     const fg=colors().ink,bg=colors().bg;
     target.useMediaCoordinateSpace(({context:x,mediaSize:m})=>{x.lineCap="round";x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";
-      for(const d of items){const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))continue;
+      for(const d of items){if(!d._pre&&!dVis(d))continue;const P=d.pts.map(p=>[xOf(p),yOf(p)]);if(P.some(q=>q[0]==null||q[1]==null))continue;
         const c=d.c==="#111111"?fg:d.c,w=d.w||2,sel=D.sel===d.id;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=w;x.setLineDash(d._pre?[5,4]:LSD[d.ls||0]);x.globalAlpha=d.o??1;const[a,b]=P;
         x.beginPath();
         if(d.type==="hline"){x.moveTo(0,a[1]);x.lineTo(m.width,a[1]);x.stroke();x.globalAlpha=1;tag(x,fp(d.pts[0].p),m.width-6,a[1]-4,c,"right")}
         else if(d.type==="vline"){x.moveTo(a[0],0);x.lineTo(a[0],m.height);x.stroke()}
-        else if(d.type==="trend"){x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()}
+        else if(d.type==="trend"){const dx=b[0]-a[0],dy=b[1]-a[1],k=dx||dy?(m.width+m.height)*4/Math.hypot(dx,dy):0;
+          x.moveTo(d.xl?a[0]-dx*k:a[0],d.xl?a[1]-dy*k:a[1]);x.lineTo(d.xr?b[0]+dx*k:b[0],d.xr?b[1]+dy*k:b[1]);x.stroke()}
         else if(d.type==="ray"){const dx=b[0]-a[0],dy=b[1]-a[1],k=dx||dy?(m.width+m.height)*4/Math.hypot(dx,dy):0;x.moveTo(a[0],a[1]);x.lineTo(a[0]+dx*k,a[1]+dy*k);x.stroke()}
         else if(d.type==="rect"){x.fillStyle=alpha(c,.14);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
         else if(d.type==="fib"){const l=Math.min(a[0],b[0]),r=Math.max(a[0],b[0]),p0=d.pts[0].p,p1=d.pts[1].p;x.lineWidth=1;
@@ -1165,11 +1166,25 @@ class DrawPrim{
         else if(d.type==="measure"){const p0=d.pts[0].p,p1=d.pts[1].p,ch=p1-p0,up=ch>=0,col=up?"#089981":"#f23645",bars=Math.round(tToL(d.pts[1].t)-tToL(d.pts[0].t));
           x.fillStyle=alpha(col,.16);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo((a[0]+b[0])/2,a[1]);x.lineTo((a[0]+b[0])/2,b[1]);x.moveTo(a[0],(a[1]+b[1])/2);x.lineTo(b[0],(a[1]+b[1])/2);x.stroke();
           const t=`${up?"+":""}${fp(ch)} (${up?"+":""}${(ch/p0*100).toFixed(2)}%) · ${bars} bars`;tag(x,t,(a[0]+b[0])/2,up?Math.min(a[1],b[1])-6:Math.max(a[1],b[1])+20,col,"center",true)}
-        else if(d.type==="text"){x.textBaseline="bottom";x.font="600 13px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";const tw=x.measureText(d.text||"").width;
-          x.fillStyle=alpha(bg.startsWith("#")?bg:"#ffffff",.8);x.fillRect(a[0]-3,a[1]-18,tw+6,20);x.fillStyle=c;x.fillText(d.text||"",a[0],a[1]);x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif"}
+        else if(d.type==="text"){const fs=d.fs||13;x.textBaseline="bottom";x.font=dFont(d,fs);const tw=x.measureText(d.text||"").width;
+          x.globalAlpha=1;x.fillStyle=alpha(bg.startsWith("#")?bg:"#ffffff",.8);x.fillRect(a[0]-3,a[1]-fs-5,tw+6,fs+7);x.globalAlpha=d.o??1;x.fillStyle=c;x.fillText(d.text||"",a[0],a[1]);x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif"}
+        if(d.text&&d.type!=="text"&&!d._pre)dText(x,d,P,m,c);
         x.globalAlpha=1;if(sel||d._pre){x.setLineDash([]);const hc=colors().dark?"#6e95ff":"#2962ff",R=sel?(coarse()?9:7):4.5;
           for(const q of(d.type==="text"?[]:P)){x.beginPath();x.arc(q[0]==null?0:q[0],d.type==="vline"?m.height/2:q[1],R,0,7);x.fillStyle=bg;x.fill();x.lineWidth=2;x.strokeStyle=sel?hc:c;x.stroke()}}}
       x.setLineDash([])})}}
+const dFont=(d,fs)=>`${d.fi?"italic ":""}${d.fb?"700":"500"} ${fs}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;
+// a line's own text (Text tab): above, on or below the line, at its start, middle or end, turned with the line
+function dText(x,d,P,m,lc){const fs=d.fs||14,tv=d.tv||"top",th=d.th||"center",[a,b]=P;x.save();x.setLineDash([]);
+  x.font=dFont(d,fs);x.fillStyle=d.tc?d.tc:lc;x.globalAlpha=d.tc?(d.to??1):Math.max(d.to??1,.85);
+  const off=tv==="top"?-4:tv==="bottom"?4:0;x.textBaseline=tv==="top"?"bottom":tv==="bottom"?"top":"middle";
+  if(d.type==="hline"){x.textAlign=th;x.fillText(d.text,th==="left"?8:th==="right"?m.width-86:m.width/2,a[1]+off)}
+  else if(d.type==="vline"){x.translate(a[0],th==="left"?m.height-8:th==="right"?8:m.height/2);x.rotate(-Math.PI/2);x.textAlign=th==="left"?"left":th==="right"?"right":"center";x.fillText(d.text,0,off)}
+  else if(d.type==="rect"){const l=Math.min(a[0],b[0]),r=Math.max(a[0],b[0]),t=Math.min(a[1],b[1]),bt=Math.max(a[1],b[1]);x.textAlign=th;
+    x.textBaseline=tv==="top"?"top":tv==="bottom"?"bottom":"middle";x.fillText(d.text,th==="left"?l+6:th==="right"?r-6:(l+r)/2,tv==="top"?t+5:tv==="bottom"?bt-5:(t+bt)/2)}
+  else{let p=a,q2=b;if(b[0]<a[0]){p=b;q2=a}const ang=Math.atan2(q2[1]-p[1],q2[0]-p[0]);
+    const at=th==="left"?p:th==="right"?q2:[(p[0]+q2[0])/2,(p[1]+q2[1])/2];x.translate(at[0],at[1]);x.rotate(ang);
+    x.textAlign=th==="left"?"left":th==="right"?"right":"center";x.fillText(d.text,th==="left"?4:th==="right"?-4:0,off)}
+  x.restore()}
 function dSelForTags(){if(D.hide)return null;if(D.drag&&D.drag.moved)return D.drag.s;return D.tool?null:D.list.find(d=>d.id===D.sel)||null}
 // a date as the time axis shows it on the crosshair: "Sun 13 Dec '26 13:30" (no time on daily and longer timeframes)
 function fmtDT(t){const d=new Date((t+shift())*1000),W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],z=n=>String(n).padStart(2,"0");
@@ -1188,50 +1203,94 @@ function drawUI(){const open=q("#cg-card").classList.contains("drawing");
     +`<span class="dt-sep"></span><button class="dt${D.magnet?" on":""}" data-dt="magnet" title="Magnet: snap to open, high, low or close" aria-label="Magnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></svg></button>`
     +`<button class="dt${D.hide?" on":""}" data-dt="hide" title="${D.hide?"Show":"Hide"} drawings" aria-label="Hide drawings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${D.hide?'<path d="M4 4l16 16"/>':""}</svg></button>`
     +`<button class="dt${D.clr?" warn":""}" data-dt="clear" title="Delete all drawings" aria-label="Delete all drawings">${D.clr?"Delete all?":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}</button>`;
-  // Dec 20: the selected drawing's toolbar sits at the top of the chart, like TradingView's: colour, width, line style, 45°, delete, more
+  // the selected drawing's floating bar, like TradingView's (Dec 20): grip to move it, line colour, text colour, width, style, 45°, delete, •••
   const s=D.list.find(d=>d.id===D.sel),e=q("#cg-dsel");e.classList.toggle("on",!!s&&!D.tool);
   const ic=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-  if(s){const col=s.c==="#111111"?"var(--ink)":alpha(s.c,s.o??1),lines=s.type!=="text";
-    e.innerHTML=`<button class="dt ds-col" data-de="col" aria-label="Colour" aria-expanded="${!!D.colOpen}">${ic('<path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/>')}<i style="background:${col}"></i></button>`
-      +(s.type==="text"?`<button class="dt ds-txt" data-de="edit">Edit</button>`:"")
+  if(s){const col=s.c==="#111111"?"var(--ink)":alpha(s.c,s.o??1),lines=s.type!=="text",tcol=alpha(s.tc||(s.c==="#111111"?"#787b86":s.c),s.to??1);
+    e.innerHTML=`<button class="dt ds-grip" data-de="grip" aria-label="Move this bar">${ic('<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>')}</button>`
+      +(s.lock?`<button class="dt on" data-de="lock" aria-label="Unlock drawing" title="Locked: tap to unlock">${ic('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}</button>`:"")
+      +`<button class="dt ds-col" data-de="col" aria-label="Line colour">${ic('<path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/>')}<i style="background:${col}"></i></button>`
+      +(lines?`<button class="dt ds-col" data-de="tcol" aria-label="Text colour">${ic('<path d="M6 5h12M12 5v13"/>')}<i style="background:${tcol}"></i></button>`:`<button class="dt ds-txt" data-de="edit">Edit</button>`)
       +(lines?`<button class="dt ds-w" data-de="w" aria-label="Line width">${s.w||2}px</button><button class="dt ds-ls" data-de="ls" aria-label="Line style"><i class="ls${s.ls||0}"></i></button>`:"")
       +(/^(trend|ray)$/.test(s.type)?`<button class="dt${S.d45?" on":""}" data-de="a45" aria-label="Keep to 45°" aria-pressed="${!!S.d45}" title="Keep to 45° steps">${ic('<path d="M4 20h16M4 20L16 8"/><path d="M10 20a6 6 0 0 0-1.8-4.2"/>')}</button>`:"")
-      +`<button class="dt" data-de="del" aria-label="Delete drawing">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}</button><button class="dt" data-de="more" aria-label="More">${ic('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')}</button>`
-      +(D.colOpen?`<div class="ds-pal">${DCOL.map(c=>`<button class="sw${s.c===c?" on":""}" data-col="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join("")}<label class="ds-op">Opacity<input type="range" min="10" max="100" step="5" value="${Math.round((s.o??1)*100)}" data-op aria-label="Opacity"><b>${Math.round((s.o??1)*100)}%</b></label></div>`:"")}
-  else D.colOpen=false;
+      +`<button class="dt" data-de="del" aria-label="Delete drawing">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}</button><button class="dt" data-de="more" aria-label="More">${ic('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')}</button>`;
+    dselPlace()}
+  dmode();
   q("#cg-draw").classList.toggle("on",open);grips()}// the panel grips hide while drawing (Dec 20)
-function drawMore(s){const body=h2el(`<div class="cg-set dm-list">${s.type==="text"?"":`<button class="dm-r" data-m="coord">Coordinates</button>`}<button class="dm-r" data-m="clone">Clone</button><button class="dm-r dm-del" data-m="del">Remove</button></div>`);
+function dselPlace(){const e=q("#cg-dsel"),pl=q("#cg-card .cg-plot");if(!e||!pl)return;const P=S.dsPos;
+  if(!P){e.style.left=e.style.top=e.style.transform=e.style.bottom="";return}
+  const W=pl.clientWidth,H=pl.clientHeight,w=e.offsetWidth||240,h=e.offsetHeight||40;
+  e.style.transform="none";e.style.bottom="auto";e.style.left=Math.max(4,Math.min(W-w-4,P.x*W))+"px";e.style.top=Math.max(4,Math.min(H-h-4,P.y*H))+"px"}
+// the bottom pills turn into the drawing pills (magnet and the rest) while the drawing tools are open, like TradingView's phone app
+function dmode(){const c=q("#cg-card");if(!c)return;c.classList.toggle("dtool",!!D.tool||c.classList.contains("drawing"));dbar()}
+function drawMore(s){const body=h2el(`<div class="cg-set dm-list"><button class="dm-r" data-m="set">Settings</button>${s.type==="text"?"":`<button class="dm-r" data-m="coord">Coordinates</button>`}<button class="dm-r" data-m="lock">${s.lock?"Unlock":"Lock"}</button><button class="dm-r" data-m="clone">Clone</button><button class="dm-r dm-del" data-m="del">Remove</button></div>`);
   body.onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;closeSheet();
-    if(b.dataset.m==="coord"){setTimeout(()=>drawCoords(s),0);return}
-    if(b.dataset.m==="clone"){const ts=CH.chart.timeScale(),n={...s,id:Date.now().toString(36),pts:s.pts.map(p=>{const y=yOf(p),l=tToL(p.t);const pp=y==null?p.p:CH.main.coordinateToPrice(y+18);return{t:l==null?p.t:lToT(l+3),p:pp??p.p}})};void ts;D.list.push(n);D.sel=n.id}
+    if(b.dataset.m==="coord"||b.dataset.m==="set"){setTimeout(()=>dSet(s,b.dataset.m==="coord"?"coord":"style"),0);return}
+    if(b.dataset.m==="lock"){s.lock=!s.lock;if(!s.lock)delete s.lock;toast(s.lock?"Drawing locked":"Drawing unlocked")}else
+    if(b.dataset.m==="clone"){const ts=CH.chart.timeScale(),n={...s,lock:undefined,id:Date.now().toString(36),pts:s.pts.map(p=>{const y=yOf(p),l=tToL(p.t);const pp=y==null?p.p:CH.main.coordinateToPrice(y+18);return{t:l==null?p.t:lToT(l+3),p:pp??p.p}})};void ts;D.list.push(n);D.sel=n.id}
     else{D.list=D.list.filter(d=>d!==s);D.sel=null}
     dsave();drawUI();redraw()};
   sheet(DTOOLS.find(z=>z[0]===s.type)?.[1]||"Drawing",body)}
-/* Coordinates (Dec 20): type the price of each point, step its bar left or right, and set a line's length in bars, like TradingView's Coordinates tab */
+/* Drawing settings (Dec 20, like TradingView's): double tap a drawing, or ••• › Settings. Tabs Style, Text, Coordinates and Visibility;
+   changes show at once, Cancel puts the drawing back as it was, Ok keeps them */
 function pStep(p){const v=Math.abs(p)*.001||.01,e=10**Math.floor(Math.log10(v)),f=v/e;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*e}
-function drawCoords(s){const n=s.type==="hline"||s.type==="vline"||s.type==="text"?1:2,noP=s.type==="vline",noT=s.type==="hline",bars=()=>Math.round(tToL(s.pts[1].t)-tToL(s.pts[0].t));
-  let h="";for(let i=0;i<n;i++){h+=(n>1?`<div class="dc-pt">Point ${i+1}</div>`:"")
-    +(noP?"":`<div class="dc-r"><span>Price</span><button class="dc-s" data-dc="p-${i}" aria-label="Lower price">−</button><input class="pk-q" type="text" inputmode="decimal" data-pi="${i}" aria-label="Point ${i+1} price"><button class="dc-s" data-dc="p+${i}" aria-label="Raise price">+</button></div>`)
-    +(noT?"":`<div class="dc-r"><span>Bar</span><button class="dc-s" data-dc="t-${i}" aria-label="One bar left">‹</button><div class="dc-d" data-ti="${i}"></div><button class="dc-s" data-dc="t+${i}" aria-label="One bar right">›</button></div>`)}
-  if(n>1)h+=`<div class="dc-pt">Length</div><div class="dc-r"><span>Bars</span><button class="dc-s" data-dc="l-" aria-label="Shorter">−</button><input class="pk-q" type="text" inputmode="numeric" data-len aria-label="Length in bars"><button class="dc-s" data-dc="l+" aria-label="Longer">+</button></div>`;
-  const body=h2el(`<div class="cg-set">${h}<div class="st-btns"><button class="pk-b pri" data-ok>Done</button></div></div>`);
+const VIS=[["m","Minutes",3600],["h","Hours",86400],["d","Days",604800],["w","Weeks",2592000],["M","Months",Infinity]];
+const visKey=()=>{const sec=tf().sec;return VIS.find(v=>sec<v[2])[0]};
+const dVis=d=>!d.vis||!d.vis.includes(visKey());
+const FS=[10,11,12,14,16,20,24,28,32,40];
+function dSet(s,tab){const snap=JSON.stringify(s),isT=s.type==="text",n=/^(hline|vline|text)$/.test(s.type)?1:2,noP=s.type==="vline",noT=s.type==="hline";
+  let cur=tab||"style";const TABS=[["style","Style"],["text","Text"],...(isT?[]:[["coord","Coordinates"]]),["vis","Visibility"]];if(isT&&cur==="coord")cur="text";
+  const sw=(k,c,a)=>`<button type="button" class="cp-sw" data-sc="${k}" aria-label="Colour" style="--c:${cJoin(cParse(c).h,a)}"></button>`;
+  const lc=()=>s.c==="#111111"?colors().ink:s.c,tc=()=>s.tc||(s.c==="#111111"?colors().ink:s.c);
+  const pane=()=>{if(cur==="style")return isT?`<div class="st-r"><span>Colour</span><span class="sp"></span>${sw("c",lc(),s.o??1)}</div>`
+      :`<div class="st-r"><span>Line</span><span class="sp"></span>${sw("c",lc(),s.o??1)}<select data-sf="w" aria-label="Width">${[1,2,3,4].map(v=>`<option value="${v}"${(s.w||2)==v?" selected":""}>${v}px</option>`).join("")}</select><select data-sf="ls" aria-label="Line style">${["Solid","Dashed","Dotted"].map((v,i)=>`<option value="${i}"${(s.ls||0)==i?" selected":""}>${v}</option>`).join("")}</select></div>`
+        +(s.type==="trend"?`<label class="st-r"><input type="checkbox" data-sf="xl"${s.xl?" checked":""}><span>Extend left</span></label><label class="st-r"><input type="checkbox" data-sf="xr"${s.xr?" checked":""}><span>Extend right</span></label>`:"")
+        +`<label class="st-r"><input type="checkbox" data-sf="lock"${s.lock?" checked":""}><span>Lock (can't be moved until unlocked)</span></label>`;
+    if(cur==="text")return`<div class="ds-trow">${sw("t",isT?lc():tc(),isT?(s.o??1):(s.to??1))}<select data-sf="fs" aria-label="Font size">${FS.map(v=>`<option${(s.fs||(isT?13:14))==v?" selected":""}>${v}</option>`).join("")}</select><button type="button" class="ds-b${s.fb?" on":""}" data-sf="fb" aria-label="Bold" aria-pressed="${!!s.fb}"><b>B</b></button><button type="button" class="ds-b${s.fi?" on":""}" data-sf="fi" aria-label="Italic" aria-pressed="${!!s.fi}"><i>I</i></button></div>
+      <textarea class="pk-q ds-ta" data-sf="text" rows="4" maxlength="200" placeholder="Add text">${esc(s.text||"")}</textarea>`
+      +(isT?"":`<div class="st-r ds-al"><span>Text alignment</span><span class="sp"></span><select data-sf="tv" aria-label="Vertical">${[["top","Top"],["middle","Middle"],["bottom","Bottom"]].map(([k,l])=>`<option value="${k}"${(s.tv||"top")===k?" selected":""}>${l}</option>`).join("")}</select><select data-sf="th" aria-label="Horizontal">${[["left","Left"],["center","Center"],["right","Right"]].map(([k,l])=>`<option value="${k}"${(s.th||"center")===k?" selected":""}>${l}</option>`).join("")}</select></div>`);
+    if(cur==="coord"){let h="";for(let i=0;i<n;i++){h+=`<div class="dc-pt">#${i+1} (${[noP?"":"price",noT?"":"bar"].filter(Boolean).join(", ")})</div>`
+        +(noP?"":`<div class="dc-r"><span>Price</span><button class="dc-s" data-dc="p-${i}" aria-label="Lower price">−</button><input class="pk-q" type="text" inputmode="decimal" data-pi="${i}" aria-label="Point ${i+1} price"><button class="dc-s" data-dc="p+${i}" aria-label="Raise price">+</button></div>`)
+        +(noT?"":`<div class="dc-r"><span>Bar</span><button class="dc-s" data-dc="t-${i}" aria-label="One bar left">−</button><input class="pk-q" type="text" inputmode="numeric" data-ti="${i}" aria-label="Point ${i+1} bar"><button class="dc-s" data-dc="t+${i}" aria-label="One bar right">+</button></div><div class="dc-dt" data-td="${i}"></div>`)}
+      if(n>1)h+=`<div class="dc-pt">Length</div><div class="dc-r"><span>Bars</span><button class="dc-s" data-dc="l-" aria-label="Shorter">−</button><input class="pk-q" type="text" inputmode="numeric" data-len aria-label="Length in bars"><button class="dc-s" data-dc="l+" aria-label="Longer">+</button></div>`;
+      return h}
+    return`<p class="ds-note">Show this drawing on</p>`+VIS.map(([k,l])=>`<label class="st-r"><input type="checkbox" data-vis="${k}"${(s.vis||[]).includes(k)?"":" checked"}><span>${l}</span></label>`).join("")};
+  const body=h2el(`<div class="cg-set ds-set"><div class="ds-tabs" role="tablist"></div><div class="ds-pane"></div><div class="ds-foot"><button type="button" class="pk-b" data-x="more" aria-label="More">•••</button><span class="sp"></span><button type="button" class="pk-b" data-x="cancel">Cancel</button><button type="button" class="pk-b pri" data-x="ok">Ok</button></div></div>`);
+  const bar=i=>Math.round(tToL(s.pts[i].t)),bars=()=>bar(1)-bar(0);
   const fill=()=>{body.querySelectorAll("[data-pi]").forEach(e=>{if(e!==document.activeElement)e.value=fp(s.pts[+e.dataset.pi].p).replace(/,/g,"")});
-    body.querySelectorAll("[data-ti]").forEach(e=>{e.textContent=fmtDT(s.pts[+e.dataset.ti].t)});
+    body.querySelectorAll("[data-ti]").forEach(e=>{if(e!==document.activeElement)e.value=bar(+e.dataset.ti)});
+    body.querySelectorAll("[data-td]").forEach(e=>{e.textContent=fmtDT(s.pts[+e.dataset.td].t)});
     const L=body.querySelector("[data-len]");if(L&&L!==document.activeElement)L.value=bars()};
-  const upd=()=>{fill();dsave();drawUI();redraw()};
+  const show=()=>{body.querySelector(".ds-tabs").innerHTML=TABS.map(([k,l])=>`<button role="tab" type="button" data-tab="${k}" class="${k===cur?"on":""}" aria-selected="${k===cur}">${l}</button>`).join("");
+    body.querySelector(".ds-pane").innerHTML=pane();fill()};
+  const live=()=>{fill();redraw();drawUI()};
   const atBar=(i,l)=>{s.pts[i]={...s.pts[i],t:lToT(l)}};
-  body.onclick=e=>{const b=e.target.closest("[data-dc]");if(b){const k=b.dataset.dc,i=+k.slice(2)||0;
+  body.addEventListener("click",e=>{const t=e.target.closest("[data-tab]");if(t){cur=t.dataset.tab;show();return}
+    const sc=e.target.closest("[data-sc]");if(sc){const k=sc.dataset.sc,txt=k==="t"&&!isT;
+      openPal(sc,txt?tc():lc(),txt?(s.to??1):(s.o??1),(h,a)=>{if(txt){s.tc=h;s.to=a}else{s.c=h;s.o=a}live()});return}
+    const b=e.target.closest("[data-sf=fb],[data-sf=fi]");if(b){const k=b.dataset.sf;s[k]=!s[k];if(!s[k])delete s[k];b.classList.toggle("on",!!s[k]);live();return}
+    const d=e.target.closest("[data-dc]");if(d){const k=d.dataset.dc,i=+k.slice(2)||0;
       if(k[0]==="p"){const p=s.pts[i].p;s.pts[i]={...s.pts[i],p:+(p+(k[1]==="+"?1:-1)*pStep(p)).toPrecision(12)}}
-      else if(k[0]==="t")atBar(i,Math.round(tToL(s.pts[i].t))+(k[1]==="+"?1:-1));
-      else{const b2=bars()+(k[1]==="+"?1:-1);if(b2===0)return;atBar(1,Math.round(tToL(s.pts[0].t))+b2)}
-      upd();return}
-    if(e.target.closest("[data-ok]"))closeSheet()};
-  body.onchange=e=>{const t=e.target;
-    if(t.dataset.pi!=null){const v=parseFloat(t.value.replace(/[^0-9.\-]/g,""));if(isFinite(v)&&v>0)s.pts[+t.dataset.pi]={...s.pts[+t.dataset.pi],p:v}}
-    else if(t.dataset.len!=null){const v=parseInt(t.value,10);if(isFinite(v)&&v!==0)atBar(1,Math.round(tToL(s.pts[0].t))+v)}
-    t.blur();upd()};
-  body.onkeydown=e=>{if(e.key==="Enter"&&e.target.matches("input"))e.target.dispatchEvent(new Event("change",{bubbles:true}))};
-  sheet("Coordinates",body);fill()}
+      else if(k[0]==="t")atBar(i,bar(i)+(k[1]==="+"?1:-1));
+      else{const b2=bars()+(k[1]==="+"?1:-1);if(b2===0)return;atBar(1,bar(0)+b2)}
+      live();return}
+    const x=e.target.closest("[data-x]");if(!x)return;const k=x.dataset.x;
+    if(k==="ok"){D.cfg=null;closeSheet();dsave();drawUI();redraw()}
+    else if(k==="cancel")closeSheet();
+    else if(k==="more"){D.cfg=null;closeSheet(true);if(D.list.includes(s)){dsave();drawMore(s)}}});
+  body.addEventListener("input",e=>{const t=e.target,k=t.dataset.sf;if(k==="text"){s.text=t.value;redraw()}});
+  body.addEventListener("change",e=>{const t=e.target,k=t.dataset.sf;
+    if(k==="w"||k==="ls"||k==="fs")s[k]=+t.value;else if(k==="tv"||k==="th")s[k]=t.value;
+    else if(k==="xl"||k==="xr"||k==="lock"){if(t.checked)s[k]=true;else delete s[k]}
+    else if(t.dataset.vis){const v=new Set(s.vis||[]);t.checked?v.delete(t.dataset.vis):v.add(t.dataset.vis);s.vis=[...v];if(!s.vis.length)delete s.vis}
+    else if(t.dataset.pi!=null){const v=parseFloat(t.value.replace(/[^0-9.\-]/g,""));if(isFinite(v)&&v>0)s.pts[+t.dataset.pi]={...s.pts[+t.dataset.pi],p:v};t.blur()}
+    else if(t.dataset.ti!=null){const v=parseInt(t.value,10);if(isFinite(v))atBar(+t.dataset.ti,v);t.blur()}
+    else if(t.dataset.len!=null){const v=parseInt(t.value,10);if(isFinite(v)&&v!==0)atBar(1,bar(0)+v);t.blur()}
+    live()});
+  body.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input"))e.target.dispatchEvent(new Event("change",{bubbles:true}))});
+  sheet(DTOOLS.find(z=>z[0]===s.type)?.[1]||"Drawing",body);show();
+  D.cfg={s,snap}}// closing any other way than Ok (✕, Cancel, a tap outside) puts the drawing back
+function dSetEnd(){const c=D.cfg;if(!c)return;D.cfg=null;const o=JSON.parse(c.snap);Object.keys(c.s).forEach(k=>delete c.s[k]);Object.assign(c.s,o);redraw();drawUI()}
 function askText(cur,done){const body=h2el(`<div class="cg-set"><label class="st-r"><input class="pk-q" type="text" maxlength="80" placeholder="Your note" value="${esc(cur||"")}"></label><div class="st-btns"><button class="pk-b pri" data-ok>Add</button></div></div>`);
   sheet("Text",body);const i=body.querySelector("input");setTimeout(()=>i.focus(),50);
   const ok=()=>{const v=i.value.trim();closeSheet();done(v)};body.querySelector("[data-ok]").onclick=ok;i.onkeydown=e=>{if(e.key==="Enter")ok()}}
@@ -1239,7 +1298,9 @@ function onChartClick(p){if(!p||!p.point||(p.paneIndex||0)!==0||!CH.main)return;
   const{x,y}=p.point;
   if(D.tool){if(D.cm)return;const pt=ptAt(x,y,true);if(!pt)return;placePt(D.pend?ang45(pt):pt);return}
   if(D.hide)return;let best=null,bd=coarse()?16:10;for(const d of D.list){const h=hit(d,x,y);if(h<bd){bd=h;best=d}}
-  D.sel=best?best.id:null;if(best)q("#cg-card").classList.add("drawing");drawUI();redraw()}
+  const now=Date.now(),dbl=best&&D.lt&&D.lt.id===best.id&&now-D.lt.t<450;D.lt=best?{id:best.id,t:now}:null;
+  D.sel=best?best.id:null;if(best)q("#cg-card").classList.add("drawing");drawUI();redraw();
+  if(dbl){D.lt=null;dSet(best,best.type==="text"?"text":"style")}}
 // place the next point of the drawing being made (a mouse click, or a tap that sets the point under the touch cursor)
 function placePt(pt){const def=DTOOLS.find(z=>z[0]===D.tool);if(!def||!pt)return;
   if(def[2]===2&&!D.pend){D.pend={id:Date.now().toString(36),type:D.tool,pts:[pt],c:D.tool==="fib"?"#ff9800":DCOL[0],w:LW(D.tool),...LO(D.tool)};D.mv=false;D.hover=pt;stepUI();redraw();return}
@@ -1266,7 +1327,7 @@ function curStop(){D.cm=false;D.cur=null;try{CH.chart.clearCrosshairPosition()}c
 function chartNav(on){if(!CH.chart)return;if(!on){CH.chart.applyOptions({handleScroll:false,handleScale:false});return}
   CH.chart.applyOptions({handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:q("#cg-card").classList.contains("full")},handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true},mouseWheel:true,pinch:true}})}
 // the step strip at the top of the chart: "1 of 4  Move cursor to start point", with a bin that cancels
-function stepUI(){const el=q("#cg-dstep");if(!el)return;const def=D.tool&&DTOOLS.find(z=>z[0]===D.tool);q("#cg-card").classList.toggle("dtool",!!def);
+function stepUI(){const el=q("#cg-dstep");if(!el)return;const def=D.tool&&DTOOLS.find(z=>z[0]===D.tool);dmode();
   if(!def){el.classList.remove("on");dbar();return}
   const n=def[2],i=D.pend?1:0,mv=!!D.mv||!D.cm,tap=coarse()?"Tap":"Click",last=i===n-1;
   const t=!mv?(i===0?(n===1?"Move cursor to the point":"Move cursor to start point"):"Move cursor to next point"):(last?`${tap} to finish up`:`${tap} to set first point`);
@@ -1274,9 +1335,10 @@ function stepUI(){const el=q("#cg-dstep");if(!el)return;const def=D.tool&&DTOOLS
   el.innerHTML=`<span class="ds-n">${num}</span><span class="ds-t">${t}</span><button class="ds-x" aria-label="Cancel drawing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`;
   el.classList.add("on");el.querySelector(".ds-x").onclick=()=>setTool(null);dbar()}
 // while a tool is on, the bottom pills become: back, the tool in use, then magnet, hide drawings and keep drawing
-function dbar(){const b=q("#cg-dbar");if(!b)return;const def=D.tool&&DTOOLS.find(z=>z[0]===D.tool);if(!def){b.innerHTML="";return}
+function dbar(){const b=q("#cg-dbar");if(!b)return;const open=q("#cg-card").classList.contains("drawing");if(D.tool)D.last=D.tool;
+  const def=DTOOLS.find(z=>z[0]===(D.tool||D.last||S.dLast||"trend"));if(!D.tool&&!open){b.innerHTML="";return}if(D.tool&&S.dLast!==D.tool){S.dLast=D.tool;quiet()}
   const ic=(p,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||1.8}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-  b.innerHTML=`<div class="tvb-pill db-l"><button class="tvb-b" data-db="back" aria-label="Stop drawing">${ic('<path d="M15 5l-7 7 7 7"/>',2)}</button><button class="tvb-b db-tool" data-db="tool" aria-label="${def[1]}">${ic(def[3])}</button></div>
+  b.innerHTML=`<div class="tvb-pill db-l"><button class="tvb-b" data-db="back" aria-label="Stop drawing">${ic('<path d="M15 5l-7 7 7 7"/>',2)}</button><button class="tvb-b db-tool${D.tool?"":" off"}" data-db="tool" data-t="${def[0]}" aria-label="${def[1]}">${ic(def[3])}</button></div>
   <span class="tvb-gap"></span><div class="tvb-pill db-r"><button class="tvb-b${D.magnet?" on":""}" data-db="magnet" aria-label="Magnet" aria-pressed="${D.magnet}">${ic('<path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/>')}</button>
   <button class="tvb-b${D.hide?" on":""}" data-db="hide" aria-label="Hide drawings" aria-pressed="${D.hide}">${ic('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'+(D.hide?'<path d="M4 4l16 16"/>':""))}</button>
   <button class="tvb-b${D.keep?" on":""}" data-db="keep" aria-label="Keep drawing" aria-pressed="${!!D.keep}" title="Keep drawing: the tool stays on after each drawing">${ic('<path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/><rect x="14" y="15" width="7" height="6" rx="1"/><path d="M15.5 15v-1.5a2 2 0 0 1 4 0V15"/>')}</button></div>`}
@@ -1299,7 +1361,9 @@ function initDraw(){
     // (also while a finger drags a drawing or one of its points: otherwise the browser takes the touch over as a page swipe half way)
     void inMain}
   q("#cg-dbar").onclick=e=>{const b=e.target.closest("[data-db]");if(!b)return;const k=b.dataset.db;
-    if(k==="back"||k==="tool"){setTool(null);q("#cg-card").classList.add("drawing");drawUI()}
+    if(k==="back"&&!D.tool){q("#cg-card").classList.remove("drawing");D.sel=null;drawUI();redraw()}
+    else if(k==="tool"&&!D.tool){setTool(b.dataset.t||D.last||S.dLast||"trend")}
+    else if(k==="back"||k==="tool"){setTool(null);q("#cg-card").classList.add("drawing");drawUI()}
     else if(k==="magnet"){D.magnet=S.dMag=!D.magnet;save();drawUI();if(D.cm)curShow()}
     else if(k==="hide"){D.hide=S.dHide=!D.hide;save();drawUI();redraw()}
     else if(k==="keep"){D.keep=S.dKeep=!D.keep;save()}
@@ -1314,25 +1378,32 @@ function initDraw(){
     else if(k==="hide"){D.hide=S.dHide=!D.hide;save();D.sel=null;drawUI();redraw()}
     else if(k==="clear"){if(!D.list.length)return;if(D.clr){D.list=[];D.sel=null;D.clr=false;dsave();toast("Drawings deleted")}else{D.clr=true;setTimeout(()=>{if(D.clr){D.clr=false;drawUI()}},3000)}drawUI();redraw()}
     else setTool(D.tool===k?null:k)};
-  q("#cg-dsel").oninput=e=>{const r=e.target.closest("[data-op]"),s=D.list.find(d=>d.id===D.sel);if(!r||!s)return;s.o=+r.value/100;r.nextElementSibling.textContent=r.value+"%";
-    const i=q("#cg-dsel .ds-col i");if(i)i.style.background=s.c==="#111111"?"":alpha(s.c,s.o);redraw()};
-  q("#cg-dsel").onchange=e=>{if(e.target.closest("[data-op]"))dsave()};
-  q("#cg-dsel").onclick=e=>{if(e.target.closest(".ds-op"))return;const s=D.list.find(d=>d.id===D.sel);if(!s)return;const c=e.target.closest("[data-col]"),a=e.target.closest("[data-de]"),k=a&&a.dataset.de;
-    if(c){s.c=c.dataset.col;D.colOpen=false}
-    else if(k==="col"){D.colOpen=!D.colOpen;drawUI();return}
-    else if(k==="w")s.w=(s.w||2)%4+1;
+  q("#cg-dsel").onclick=e=>{const s=D.list.find(d=>d.id===D.sel);if(!s)return;const a=e.target.closest("[data-de]"),k=a&&a.dataset.de;
+    if(k==="grip")return;
+    if(k==="col"||k==="tcol"){const txt=k==="tcol";openPal(a,txt?(s.tc||(s.c==="#111111"?colors().ink:s.c)):(s.c==="#111111"?colors().ink:s.c),txt?(s.to??1):(s.o??1),(h,al)=>{if(txt){s.tc=h;s.to=al}else{s.c=h;s.o=al}
+        const i=a.querySelector("i");if(i)i.style.background=alpha(h,al);redraw();clearTimeout(D.pt);D.pt=setTimeout(dsave,400)});return}
+    if(k==="w")s.w=(s.w||2)%4+1;
     else if(k==="ls")s.ls=((s.ls||0)+1)%3;
+    else if(k==="lock"){delete s.lock;toast("Drawing unlocked")}
     else if(k==="a45"){S.d45=!S.d45;save();if(S.d45&&s.pts.length===2){s.pts[1]=ang45(s.pts[1],s.pts[0],s.type)}}
     else if(k==="del"){D.list=D.list.filter(d=>d!==s);D.sel=null}
-    else if(k==="edit"){askText(s.text,v=>{if(v){s.text=v;dsave();redraw()}});return}
+    else if(k==="edit"){dSet(s,"text");return}
     else if(k==="more"){drawMore(s);return}
     else return;dsave();drawUI();redraw()};
+  // the six dots move the bar anywhere on the chart; the place is kept
+  {const bar=q("#cg-dsel");let g=null;
+    bar.addEventListener("pointerdown",e=>{if(!e.target.closest('[data-de="grip"]'))return;e.preventDefault();e.stopPropagation();closePal();
+      const pl=q("#cg-card .cg-plot").getBoundingClientRect(),r=bar.getBoundingClientRect();g={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top,pl};try{bar.setPointerCapture(e.pointerId)}catch(x){}});
+    bar.addEventListener("pointermove",e=>{if(!g||g.id!==e.pointerId)return;e.preventDefault();S.dsPos={x:(e.clientX-g.dx-g.pl.left)/g.pl.width,y:(e.clientY-g.dy-g.pl.top)/g.pl.height};dselPlace()});
+    const up=e=>{if(!g||g.id!==e.pointerId)return;g=null;try{bar.releasePointerCapture(e.pointerId)}catch(x){}save()};
+    bar.addEventListener("pointerup",up);bar.addEventListener("pointercancel",up);
+    bar.addEventListener("touchmove",e=>{if(g&&e.cancelable)e.preventDefault()},{passive:false})}
   // drag a selected drawing (or one of its points) to move it
   const el=q("#cg-chart");
   el.addEventListener("pointerdown",e=>{D.tap={x:e.clientX,y:e.clientY,t:Date.now(),id:e.pointerId};const s=D.list.find(d=>d.id===D.sel);if(!s||D.tool||D.hide)return;
     const pe=CH.chart.panes()[0].getHTMLElement(),r=pe.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(y>r.height||x>CH.chart.paneSize(0).width)return;
     const hr=e.pointerType==="mouse"?14:26;let k=-1;s.pts.forEach((p,i)=>{const px=xOf(p),py=s.type==="vline"?y:yOf(p);if(px!=null&&py!=null&&Math.hypot(px-x,py-y)<hr)k=i});
-    if(k<0&&hit(s,x,y)>12)return;
+    if(k<0&&hit(s,x,y)>12)return;if(s.lock)return;// a locked drawing stays where it is
     D.drag={s,k,x0:x,y0:y,orig:s.pts.map(p=>({...p})),l0:s.pts.map(p=>tToL(p.t)),moved:false,r};
     CH.chart.applyOptions({handleScroll:false,handleScale:false});el.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation()},{capture:true});
   el.addEventListener("pointermove",e=>{const g=D.drag;if(!g)return;const x=e.clientX-g.r.left,y=e.clientY-g.r.top;if(Math.hypot(x-g.x0,y-g.y0)>3)g.moved=true;if(!g.moved)return;
