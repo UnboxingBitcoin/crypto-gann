@@ -396,7 +396,9 @@ function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
 class KeyPrim{
   constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
-  updateAllViews(){this.lv=this.inst?lvlLevels(this.inst):[]}
+  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,b.length&&b[b.length-1].close,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
+    // worked out again only when the levels' data, the latest price or the settings change, not on every frame of a drag (Dec 20)
+    if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst)}}
   paneViews(){return[this.pv]}
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst),dk=colors().dark;
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
@@ -417,20 +419,31 @@ class GannPrim{
   detached(){this.series=null;this.req=null}
   range(){const s=this.series;if(!s||!CH.chart)return[null,null];const h=CH.chart.paneSize(0).height,a=s.coordinateToPrice(0),b=s.coordinateToPrice(h);
     if(a==null||b==null)return[null,null];return[Math.max(1e-9,Math.min(a,b)),Math.max(a,b)]}
-  updateAllViews(){if(!this.inst)return;const[lo,hi]=this.range();this.lv=gannLevels(this.inst,lo,hi);
-    const p=instP(this.inst),s=this.series,show=p.lab&&!p.whole;
-    const{ink,bg,dark}=colors(),ys=show?stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s):[];
-    this.av=show?this.lv.map((l,i)=>{const col=gCol(instC(this.inst,l.ci)),op=gOp(p,l.ci),y=ys[i];return{coordinate:()=>y??-100,text:()=>fp(l.p),textColor:()=>dark?"#131722":ink,backColor:()=>dark?solidA(col,.53,bg):solidA(col,op,bg),visible:()=>y!=null,tickVisible:()=>false}}):[]}
+  // the chart calls this on every frame of a drag: the levels and the price tags' text and colours are worked out again only when
+  // the latest price, the settings, the theme or (for cubes across the whole chart) the visible prices change (Dec 20)
+  updateAllViews(){if(!this.inst)return;const p=instP(this.inst),b=CH.bars,last=b.length?b[b.length-1].close:0,C=colors();
+    let lo=null,hi=null;if(p.whole)[lo,hi]=this.range();
+    const k=[last,JSON.stringify(p),JSON.stringify(this.inst.c||0),C.dark,C.bg,C.ink,p.whole?lo+"|"+hi:""].join("§");
+    if(k!==this.k){this.k=k;this.lv=gannLevels(this.inst,lo,hi);
+      this.tags=this.lv.map(l=>{const col=gCol(instC(this.inst,l.ci));return{t:axF(l.p),bc:C.dark?solidA(col,.53,C.bg):solidA(col,gOp(p,l.ci),C.bg)}});this.av=null}
+    const s=this.series,show=p.lab&&!p.whole;if(!show){this.av=[];return}
+    const ys=stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s);this.ys=ys;
+    if(!this.av||this.av.length!==this.lv.length){const tc=C.dark?"#131722":C.ink;
+      this.av=this.lv.map((l,i)=>({coordinate:()=>this.ys[i]??-100,text:()=>this.tags[i].t,textColor:()=>tc,backColor:()=>this.tags[i].bc,visible:()=>this.ys[i]!=null,tickVisible:()=>false}))}}
   paneViews(){return[this.pv]}
   priceAxisViews(){return this.av||[]}
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst);
     // thin solid lines for every level: one screen pixel, drawn on the device pixel grid so they stay crisp
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
       const w=Math.max(1,Math.round(vr*(p.lw||1)));x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";x.setLineDash([]);
-      for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
+      const labs=[];for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
         const col=gCol(instC(inst,l.ci)),op=gOpD(p,l.ci);
         x.globalAlpha=op;x.fillStyle=col;x.fillRect(0,Y-Math.floor(w/2),m.width,w);
-        if(p.lab){x.globalAlpha=Math.min(1,op*1.8);x.fillText(l.lab,Math.round(7*hr),Y-Math.round(2*vr))}}
+        if(p.lab)labs.push([Y,l.lab,Math.min(1,op*1.8),col])}
+      // names at the left edge: levels close together used to print their names on top of each other ("S +2" over "T +4");
+      // each name now steps down below the one above it
+      labs.sort((a,b)=>a[0]-b[0]);let lastY=-1e9;const lh=Math.round(11*vr);
+      for(const[Y,t,a,c]of labs){const ty=Math.max(Y-Math.round(2*vr),lastY+lh);lastY=ty;x.globalAlpha=a;x.fillStyle=c;x.fillText(t,Math.round(7*hr),ty)}
       x.globalAlpha=1})}
 }
 
