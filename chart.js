@@ -1626,7 +1626,7 @@ function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolv
 function create(){
   const L=LightweightCharts,el=q("#cg-chart");
   CH.chart=L.createChart(el,{autoSize:true,
-    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:11,attributionLogo:true,panes:{enableResize:false}},
+    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:11,attributionLogo:false,panes:{enableResize:false}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7},
