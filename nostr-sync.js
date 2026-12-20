@@ -7,7 +7,7 @@
 const NT=window.NT,IG=window.CG;if(!NT||!IG)return;
 const KIND=30078,APP_TAG="crypto-gann",DPRE="cg1:",SET_D=DPRE+"set",DD=DPRE+"d:";
 const DEFAULT_RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://nostr.mom"];
-const FIELDS=["wls","wi","inds","gannP","fav","cust","type","tf","tfLo","tfHi","tfW","log","inv","dMag","dHide","frP","legFold","ntfy","tfBar","dKeep","d45","dLast"];
+const FIELDS=["wls","wi","inds","gannP","fav","cust","type","tf","tfLo","tfHi","tfW","log","inv","dMag","dHide","frP","legFold","ntfy","tfBar","dKeep","d45","dLast","cuL","cuD"];
 const NEWF=["tfBar","dKeep","d45","dLast"];// added Dec 20 (the floating drawing bar's spot, dsPos, stays on each device: screens differ)
 // drawings: one entry per localStorage key, "cg-draw" for BTCUSDT and "cg-draw:SYMBOL" for the others
 const DKEY=/^cg-draw(:[A-Z0-9]{2,20}(\.\d{1,2})?)?$/;
