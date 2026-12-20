@@ -1130,7 +1130,10 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
 // automatically puts the chart on the auto mode ... I don't want it"); Log still turns Auto on, since the old range doesn't fit a log scale
 function scaleApply(k){if(!CH.chart)return;const ps=CH.chart.priceScale("right",0),o=scaleOpts();let keep=null;
   if(k==="inv"&&!ps.options().autoScale)try{keep=ps.getVisibleRange()}catch(e){}
-  if(k!=="inv")o.autoScale=true;ps.applyOptions(o);if(keep)try{ps.setVisibleRange(keep)}catch(e){}// same prices, upside down
+  if(k!=="inv")o.autoScale=true;ps.applyOptions(o);
+  // same prices, upside down. On a Log scale the library reads prices back but takes its own log units when setting them, so convert
+  // (Dec 20 bug: with Log on, the range came back wrong, the candles left the scale and the safety net turned Auto on)
+  if(keep){const L=x=>Math.log10(Math.abs(x)+1e-4)+4;try{ps.setVisibleRange(S.log?{from:L(keep.from),to:L(keep.to)}:keep)}catch(e){}}
   (S.inds||[]).forEach(x=>{if(x._pane)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!S.inv})}catch(_){}});// Invert flips every indicator panel with the price
   syncAuto();legend()}
 function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
