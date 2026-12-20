@@ -722,7 +722,7 @@ nav .in.gl>button svg{transition:color .22s .06s}
 @media (pointer:coarse){.cg-al-plus{width:16px;height:16px;margin:0;border-radius:5px}.cg-al-plus svg{width:11px;height:11px}.cg-al-plus::before{inset:-10px}}
 
 /* Dec 16: Key levels button: an icon like Cubes, kept narrow so the row still fits small phones */
-#cg-lvl{display:inline-flex;align-items:center;justify-content:center;padding:0}
+
 @media (max-width:440px){#cg-sc{gap:3px}#cg-sc button[data-sc],#cg-sc #cg-ema,#cg-sc #cg-macd{padding-left:7px;padding-right:7px}#cg-sc .cg-scb{width:30px;min-width:30px;flex:none}}
 @media (max-width:370px){#cg-sc{gap:2px}#cg-sc button[data-sc],#cg-sc #cg-ema,#cg-sc #cg-macd{padding-left:5px;padding-right:5px;font-size:12px}#cg-sc .cg-scb{width:27px;min-width:27px}}
 
@@ -733,11 +733,13 @@ nav .in.gl>button svg{transition:color .22s .06s}
    Key levels a little wider */
 #cg-sc{left:4px;justify-content:flex-end;pointer-events:none}
 #cg-sc>*{pointer-events:auto}
-#cg-sc button[data-sc=log]{order:-1;margin-right:auto}
+#cg-sc button[data-sc=log]{order:-1}
+/* Dec 20: the Key levels button sits right of Log, the same size ("give it right of 'log' button, same size as log") */
+#cg-sc #cg-lvl{order:-1;margin-right:auto}
 #cg-sc #cg-macd{width:30px;min-width:0;padding:0;font-size:8.5px;letter-spacing:-.03em;flex:none;overflow:hidden}
-#cg-sc #cg-lvl{width:42px;min-width:42px;flex:none}
-.cg-card.full>#cg-sc #cg-lvl{width:46px;min-width:46px}
-@media (max-width:370px){#cg-sc #cg-macd{width:26px;font-size:7.5px}#cg-sc #cg-lvl,.cg-card.full>#cg-sc #cg-lvl{width:36px;min-width:36px}}
+
+
+@media (max-width:370px){#cg-sc #cg-macd{width:26px;font-size:7.5px}}
 
 /* Dec 20: the grip in the middle of the line above each lower panel (RSI, MACD…): the only way to change a panel's height */
 .cg-grip{position:absolute;z-index:6;width:48px;height:22px;margin:-11px 0 0 -24px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:ns-resize;-webkit-tap-highlight-color:transparent}
