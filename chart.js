@@ -797,19 +797,50 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Tim
       save();if(S.tf===k){S.tf="1d";CH.keep=null;toolbar();reload()}else toolbar();draw()}
     else if(a){closeSheet();setTf(a.dataset.go)}
     else if(b){const k=b.dataset.star,i=S.fav.indexOf(k);if(i>=0){if(S.fav.length>1)S.fav.splice(i,1)}else S.fav.push(k);save();toolbar();draw()}}}
-/* quick timeframe row (Dec 20): a row of buttons above the coin and timeframe wheels; one tap switches, no rolling. ✎ picks which */
-function tfBar(){const el=q("#cg-tfb");if(!el)return;const A=allTfs(),ks=S.tfBar.filter(k=>A.some(t=>t.k===k));
-  el.innerHTML=ks.map(k=>{const t=A.find(x=>x.k===k);return`<button type="button" class="tfb-b${k===S.tf?" on":""}" data-tfb="${k}" aria-pressed="${k===S.tf}" aria-label="${ivName(t)}">${t.l}</button>`}).join("")
-    +`<button type="button" class="tfb-e" data-tfbe="1" aria-label="Choose the quick timeframes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>`;
-  el.onclick=e=>{const b=e.target.closest("[data-tfb]");if(b){setTf(b.dataset.tfb);return}if(e.target.closest("[data-tfbe]"))tfBarEdit()};
-  const on=el.querySelector(".tfb-b.on");if(on&&el.scrollWidth>el.clientWidth)on.scrollIntoView({block:"nearest",inline:"nearest"})}
+/* sideways timeframe wheel (Dec 20): above the coin and timeframe wheels. The timeframe in use sits in the middle; swipe left or right and
+   the one that stops in the middle is picked (no pop-up list). Tap one to bring it to the middle. ✎ picks which ones, as many as you like */
+const TW={pos:0,keys:[],anim:0};const TWW=56;// item width
+function twKeys(){const A=allTfs(),ks=S.tfBar.filter(k=>A.some(t=>t.k===k));if(!ks.includes(S.tf)&&A.some(t=>t.k===S.tf))ks.push(S.tf);
+  const sec=k=>A.find(t=>t.k===k).sec;return ks.sort((a,b)=>sec(a)-sec(b))}
+function tfBar(){const el=q("#cg-tfb");if(!el)return;const A=allTfs(),ks=twKeys();
+  if(!el.querySelector(".tfw")||ks.join()!==TW.keys.join()){TW.keys=ks;
+    el.innerHTML=`<div class="tfw" role="listbox" aria-label="Timeframe: swipe left or right, or tap one"><div class="tfw-in">${ks.map((k,i)=>{const t=A.find(x=>x.k===k);return`<button type="button" class="tfw-i" role="option" data-tfb="${k}" data-i="${i}" aria-label="${ivName(t)}">${t.l}</button>`}).join("")}</div></div>`
+      +`<button type="button" class="tfb-e" data-tfbe="1" aria-label="Choose the timeframes on this wheel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>`;
+    el.querySelector(".tfb-e").onclick=()=>tfBarEdit();twWire(el.querySelector(".tfw"));TW.pos=Math.max(0,ks.indexOf(S.tf));twDraw();return}
+  const i=ks.indexOf(S.tf);if(i>=0&&!TW.drag&&!TW.anim&&Math.round(TW.pos)!==i)twTo(i,false);else twDraw()}
+function twDraw(){const w=q("#cg-tfb .tfw");if(!w)return;const inn=w.firstElementChild,cw=w.clientWidth||300;
+  inn.style.transform=`translateX(${(cw/2-(TW.pos+.5)*TWW).toFixed(1)}px)`;
+  inn.querySelectorAll(".tfw-i").forEach((b,i)=>{const d=Math.abs(i-TW.pos),on=TW.keys[i]===S.tf;b.style.opacity=(d<.5?1:Math.max(.22,.62-(d-1)*.12)).toFixed(2);
+    b.classList.toggle("mid",d<.5);b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
+function twTo(i,pick){i=Math.max(0,Math.min(TW.keys.length-1,i));const from=TW.pos,t0=performance.now(),dur=Math.min(380,140+Math.abs(i-from)*60);cancelAnimationFrame(TW.anim);
+  let last=Math.round(from);
+  const step=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);TW.pos=from+(i-from)*e;if(Math.round(TW.pos)!==last){last=Math.round(TW.pos);if(pick)buzz()}twDraw();
+    if(k<1)TW.anim=requestAnimationFrame(step);else{TW.anim=0;TW.pos=i;twDraw();if(pick&&TW.keys[i]!==S.tf)setTf(TW.keys[i])}};
+  TW.anim=requestAnimationFrame(step)}
+function twWire(w){let g=null;
+  w.addEventListener("pointerdown",e=>{if(e.button>0)return;cancelAnimationFrame(TW.anim);TW.anim=0;g={id:e.pointerId,x:e.clientX,p:TW.pos,moved:false,last:Math.round(TW.pos),hist:[[e.clientX,performance.now()]]};
+    try{w.setPointerCapture(e.pointerId)}catch(x){}});
+  w.addEventListener("pointermove",e=>{if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x;if(!g.moved&&Math.abs(dx)<6)return;g.moved=true;TW.drag=true;
+    const n=TW.keys.length;let p=g.p-dx/TWW;if(p<0)p=p*.35;if(p>n-1)p=n-1+(p-n+1)*.35;TW.pos=p;
+    const r=Math.round(Math.max(0,Math.min(n-1,p)));if(r!==g.last){g.last=r;buzz()}
+    g.hist.push([e.clientX,performance.now()]);if(g.hist.length>6)g.hist.shift();twDraw()});
+  const up=e=>{if(!g||g.id!==e.pointerId)return;const G=g;g=null;TW.drag=false;try{w.releasePointerCapture(e.pointerId)}catch(x){}
+    if(!G.moved){if(e.type!=="pointerup")return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest(".tfw-i");if(b)twTo(+b.dataset.i,true);return}
+    const h=G.hist,a=h[0],z=h[h.length-1],dt=Math.max(1,z[1]-a[1]),v=(z[0]-a[0])/dt;// px per ms
+    const fling=Math.abs(v)>.3?-v*180/TWW:0;twTo(Math.round(TW.pos+fling),true)};
+  w.addEventListener("pointerup",up);w.addEventListener("pointercancel",up);
+  w.addEventListener("touchmove",e=>{if(TW.drag&&e.cancelable)e.preventDefault()},{passive:false});
+  // a mouse wheel or trackpad: one step per notch
+  w.addEventListener("wheel",e=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;if(Math.abs(d)<4)return;e.preventDefault();clearTimeout(TW.wt);
+    TW.wt=setTimeout(()=>twTo(Math.round(TW.pos)+(d>0?1:-1),true),40)},{passive:false});
+  new ResizeObserver(()=>twDraw()).observe(w)}
 function tfBarEdit(){const body=h2el(`<div class="cg-set tfb-set"></div>`);sheet("Quick timeframes",body);
-  const draw=()=>{const A=allTfs();body.innerHTML=`<p class="ds-note">Tick up to 10 timeframes for the row above the wheels.</p>`
+  const draw=()=>{const A=allTfs();body.innerHTML=`<p class="ds-note">Tick the timeframes for the sideways wheel above the coin wheel, as many as you like.</p>`
     +TGR.map(([g,f])=>{const ts=A.filter(f);return ts.length?`<div class="st-g">${g}</div>`+ts.map(t=>`<label class="st-r"><input type="checkbox" data-k="${t.k}"${S.tfBar.includes(t.k)?" checked":""}><span>${t.l}</span><span class="tfb-d">${ivName(t)}${t.c?" · custom":""}</span></label>`).join(""):""}).join("")
     +`<div class="st-btns"><button type="button" class="pk-b" data-cust="1">Add a custom interval</button><button type="button" class="pk-b" data-def="1">Reset</button><button type="button" class="pk-b pri" data-ok="1">Done</button></div>`};
   draw();
   body.onchange=e=>{const c=e.target.closest("[data-k]");if(!c)return;const k=c.dataset.k,A=allTfs();
-    if(c.checked){if(S.tfBar.length>=10){c.checked=false;toast("Up to 10 timeframes");return}S.tfBar.push(k)}else S.tfBar=S.tfBar.filter(x=>x!==k);
+    if(c.checked)S.tfBar.push(k);else S.tfBar=S.tfBar.filter(x=>x!==k);
     const sec=k=>(A.find(t=>t.k===k)||{sec:1e12}).sec;S.tfBar.sort((a,b)=>sec(a)-sec(b));save();tfBar()};
   body.onclick=e=>{if(e.target.closest("[data-ok]"))closeSheet();else if(e.target.closest("[data-cust]"))openIntervals();
     else if(e.target.closest("[data-def]")){S.tfBar=TFB0.slice();if(!S.cust.includes("10m"))S.cust.push("10m");save();toolbar();draw()}}}
