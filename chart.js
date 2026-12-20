@@ -425,14 +425,17 @@ class KeyPrim{
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst),dk=colors().dark;
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
       x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";
-      const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y);let lastY=-1e9;
+      const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
         const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a);x.strokeStyle=hh;x.lineWidth=w;x.setLineDash([]);
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
         x.beginPath();x.moveTo(X0,Y+.5);x.lineTo(m.width,Y+.5);x.stroke();
-        // label at the right end of the line, in the empty space after the latest candle; close labels step down so none covers another
-        if(p.lab){let ty=Math.max(Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.setLineDash([]);x.globalAlpha=Math.min(1,Math.max(.7,c.a));x.fillStyle=hh;
-          x.textAlign="right";x.fillText(l.lab+" "+fp(l.p),m.width-Math.round(6*hr),ty);x.textAlign="left"}}
+        if(p.lab){const g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7)g.t.push(l.lab);else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:Math.min(1,Math.max(.7,c.a))})}}
+      // labels at the right end of the lines, in the empty space after the latest candle. Levels at the same price share one label
+      // ("QL ML WL DL 91,394.94") so labels stay next to their lines on long timeframes; close labels step down so none covers another
+      x.setLineDash([]);x.textAlign="right";
+      for(const g of labs){const ty=Math.max(g.Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.globalAlpha=g.a;x.fillStyle=g.c;x.fillText(g.t.join(" ")+" "+fp(g.p),m.width-Math.round(6*hr),ty)}
+      x.textAlign="left";
       x.setLineDash([]);x.globalAlpha=1})}
 }
 class GannPrim{
