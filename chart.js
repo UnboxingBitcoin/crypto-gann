@@ -164,7 +164,12 @@ function chartTheme(){if(!CH.chart)return;const c=colors();
   if(CH.chart&&CH.main)buildInds()}
 window.chartTheme=chartTheme;
 const PX={type:"custom",minMove:.01,formatter:v=>fp(v)};
-const pxFmt=()=>{const l=CH.bars.length?CH.bars[CH.bars.length-1].close:1000;return{type:"custom",minMove:Math.pow(10,-dec(l)),formatter:v=>fp(v)}};
+/* the price column (Dec 20: "the price column is too wide. Make it 15% smaller"): no thousands commas there, one decimal from 10,000 up
+   (like TradingView), and round numbers on the scale itself; the legend and the sheets keep the full price */
+const axF=v=>{if(v==null||isNaN(v))return"";return Math.abs(v)>=1e4?v.toFixed(1):v.toFixed(dec(v))};
+const axTicks=ps=>{if(!ps.length)return[];let st=Infinity;for(let i=1;i<ps.length;i++)st=Math.min(st,Math.abs(ps[i]-ps[i-1]));
+  return ps.map(v=>Math.abs(v)>=1000?v.toFixed(st>=1||!isFinite(st)?0:st>=.1?1:2):axF(v))};
+const pxFmt=()=>{const l=CH.bars.length?CH.bars[CH.bars.length-1].close:1000;return{type:"custom",minMove:Math.pow(10,-dec(l)),formatter:axF,tickmarksFormatter:axTicks}};
 // the dot where the crosshair meets a line (RSI, moving averages): tiny but still there (Dec 19: "extremely small but existing")
 const DOT={crosshairMarkerRadius:1.5,crosshairMarkerBorderWidth:0};
 function mainSeries(){
@@ -601,7 +606,7 @@ function legend(p){
 function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
   if(CH.chart&&CH.panes&&!D.tool&&!D.pend&&!q("#cg-card").classList.contains("drawing")){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
     for(let i=1;i<ps.length;i++){if(!m[i])continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
-      want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(w/2)})}}
+      want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(plot.clientWidth/2)})}}
   const old=[...plot.querySelectorAll(".cg-grip")];
   while(old.length>want.length)old.pop().remove();
   want.forEach((g,k)=>{let d=old[k];if(!d){d=document.createElement("div");d.className="cg-grip";d.setAttribute("role","separator");
@@ -1193,7 +1198,7 @@ class DrawPrim{
   attached(x){this.req=x.requestUpdate}detached(){this.req=null}
   updateAllViews(){}paneViews(){return[this.pv]}
   priceAxisViews(){const s=dSelForTags();if(!s||s.type==="vline")return[];const hc=colors().dark?"#6e95ff":"#2962ff";
-    return s.pts.slice(0,s.type==="hline"?1:2).map(p=>({coordinate:()=>yOf(p)??-100,text:()=>fp(p.p),textColor:()=>"#fff",backColor:()=>hc,visible:()=>yOf(p)!=null,tickVisible:()=>false}))}
+    return s.pts.slice(0,s.type==="hline"?1:2).map(p=>({coordinate:()=>yOf(p)??-100,text:()=>axF(p.p),textColor:()=>"#fff",backColor:()=>hc,visible:()=>yOf(p)!=null,tickVisible:()=>false}))}
   timeAxisViews(){const s=dSelForTags();if(!s||s.type==="hline"||s.type==="text")return[];const hc=colors().dark?"#6e95ff":"#2962ff";
     return s.pts.slice(0,s.type==="vline"?1:2).map(p=>({coordinate:()=>xOf(p)??-100,text:()=>fmtDT(p.t),textColor:()=>"#fff",backColor:()=>hc,visible:()=>xOf(p)!=null,tickVisible:()=>false}))}
   draw(target){if(!CH.main||!CH.bars.length)return;const items=D.hide?[]:D.list.slice();
@@ -1509,13 +1514,13 @@ function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolv
 function create(){
   const L=LightweightCharts,el=q("#cg-chart");
   CH.chart=L.createChart(el,{autoSize:true,
-    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:12,attributionLogo:true,panes:{enableResize:false}},
+    layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:11,attributionLogo:true,panes:{enableResize:false}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
     timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7},
     handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
-  CH.fut=CH.chart.addSeries(L.LineSeries,{color:"rgba(0,0,0,0)",lineVisible:false,pointMarkersVisible:false,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});// holds only empty future bars, so the time axis shows dates to the right
+  CH.fut=CH.chart.addSeries(L.LineSeries,{color:"rgba(0,0,0,0)",lineVisible:false,pointMarkersVisible:false,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:pxFmt()});// holds only empty future bars, so the time axis shows dates to the right
   mainSeries();chartTheme();
   CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);legend(p);if(window.cgAlerts)cgAlerts.cross(p)});
   CH.chart.subscribeClick(p=>{if(window.cgAlerts)cgAlerts.tap(p)});
@@ -1571,7 +1576,7 @@ async function reload(force){
       if(need>0&&(CH.raw||CH.bars).length+need>JUMP_MAX)k.mt=null;// this timeframe can't reach that far back: show the latest candles
       else if(need>0){CH.fillKeep=k;status(`Loading ${base()} candles from ${new Date(k.mt*1000).toLocaleDateString("en-IN",{month:"short",year:"numeric"})}…`);
         await fillTo(ms,g);if(g!==CH.gen)return;CH.fillKeep=null}}
-    CH.busy=false;status("");CH.main.applyOptions({priceFormat:pxFmt()});drawAll();buildInds(false);
+    CH.busy=false;status("");CH.main.applyOptions({priceFormat:pxFmt()});try{CH.fut.applyOptions({priceFormat:pxFmt()})}catch(e){}drawAll();buildInds(false);
     const mid=k&&!k.end&&k.mt!=null?tToL(k.mt):null;
     // last candle on screen: it stays at the same spot, with the same zoom; looking back in history: the same dates stay in view
     if(k&&k.end){const e=CH.bars.length-1+k.gap;CH.chart.timeScale().setVisibleLogicalRange({from:e-w,to:e})}
