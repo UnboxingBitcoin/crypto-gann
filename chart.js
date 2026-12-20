@@ -47,6 +47,8 @@ if(!S.cuD2){S.cuD2=1;if(S.cuD)S.cuD="wy"}
 // Dec 20: Cubes lines 1 px and 50% ("need it at 1 px like light line only and at the 50% opacity by default"): saved Cubes settings move once
 if(!S.gnC){S.gnC=1;S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:55,opS:34,opT:21,opPD:70,opSD:50,opTD:30});g.c=g.c||[];g.c[0]="#1565c0";g.c[1]="#26c6da";g.c[2]="#f23645";delete g.cD};
   (S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: the cube colours above, once, on saved settings too ("Keep it default")
+// Dec 20: Key levels lines 1 px and 50% ("make the line 1px and 50% opacity"): saved widths go back to 1 and each colour keeps its hue at 50%
+if(!S.lv50){S.lv50=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{delete g.w;if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"80":c})})}
 if(!S.gn50){S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:50,opS:50,opT:50,op:50})};(S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
 if(!Array.isArray(S.inds)){// first visit, or settings from the first version of the tab
   const o=saved.ind||{vol:true},a=[];let u=1;
@@ -427,9 +429,9 @@ class KeyPrim{
       x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
-        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a);x.strokeStyle=hh;x.lineWidth=w;x.setLineDash([]);
+        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a);x.fillStyle=hh;
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
-        x.beginPath();x.moveTo(X0,Y+.5);x.lineTo(m.width,Y+.5);x.stroke();
+        x.fillRect(X0,Y-Math.floor(w/2),m.width-X0,w);// filled on the device pixel grid like the Cubes lines: a crisp 1 px line, not a 2 px blur
         if(p.lab){const g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7)g.t.push(l.lab);else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:Math.min(1,Math.max(.7,c.a))})}}
       // labels at the right end of the lines, in the empty space after the latest candle. Levels at the same price share one label
       // ("QL ML WL DL 91,394.94") so labels stay next to their lines on long timeframes; close labels step down so none covers another
