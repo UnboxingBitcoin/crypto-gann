@@ -165,7 +165,12 @@ async def main():
             # Key levels button: day, week, month and quarter levels appear, solid, 50% opaque, with an opacity slider in the settings
             await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)
             n = await pg.evaluate("CH.kp&&CH.kp.lv?CH.kp.lv.length:0")
-            ok(n >= 28, f"Key levels draw day, week, month and quarter lines (got {n})")
+            # Dec 20: quarter and month lines always show (14); day and week lines only within 3% of the price, so their count depends on the candles
+            ok(n >= 14, f"Key levels draw quarter and month lines, plus day and week lines near the price (got {n})")
+            far = await pg.evaluate("(()=>{const lp=CH.bars[CH.bars.length-1].close;return CH.kp.lv.filter(l=>l.ci<=1&&Math.abs(l.p-lp)>lp*.03+1e-9).length})()")
+            ok(far == 0, f"no day or week line further than 3% from the price (got {far})")
+            st = await pg.evaluate("CH.kp.lv.every(l=>l.i!=null)")
+            ok(st, "every Key levels line knows the candle where its period starts")
             labs = await pg.evaluate("CH.kp.lv.map(l=>l.lab).join(' ')")
             ok(" QO " in " "+labs+" " and " PQC " in " "+labs+" ", "quarter levels are there: QO, QH, QL and PQO..PQC")
             ok(await pg.evaluate("CH.kp.lv.every(l=>!l.dash)"), "no dashed key levels")
