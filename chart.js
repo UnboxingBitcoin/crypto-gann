@@ -1187,8 +1187,11 @@ function lToT(l){const b=CH.bars,n=b.length,s=tf().sec;let t;
   return Math.round(t-shift())}
 const xOf=pt=>{const l=tToL(pt.t);return l==null?null:CH.chart.timeScale().logicalToCoordinate(l)};
 const yOf=pt=>CH.main.priceToCoordinate(pt.p);
+// snap: the magnet pulls to the nearest candle's open, high, low or close within 16 px (placing a point). snap "weak": within 6 px only,
+// for dragging a point of a drawing, so the point follows the finger instead of sticking and jumping (Dec 20 bug: "moves little bit and stops")
 function ptAt(x,y,snap){const l=CH.chart.timeScale().coordinateToLogical(x);let p=CH.main.coordinateToPrice(y);if(l==null||p==null)return null;
-  if(snap&&D.magnet){const i=Math.round(l),b=CH.bars[i];if(b){let best=null;for(const v of[b.open,b.high,b.low,b.close]){const yy=CH.main.priceToCoordinate(v);if(yy!=null&&Math.abs(yy-y)<16&&(best==null||Math.abs(yy-y)<Math.abs(CH.main.priceToCoordinate(best)-y)))best=v}
+  const lim=snap==="weak"?6:16;
+  if(snap&&D.magnet){const i=Math.round(l),b=CH.bars[i];if(b){let best=null;for(const v of[b.open,b.high,b.low,b.close]){const yy=CH.main.priceToCoordinate(v);if(yy!=null&&Math.abs(yy-y)<lim&&(best==null||Math.abs(yy-y)<Math.abs(CH.main.priceToCoordinate(best)-y)))best=v}
     if(best!=null)return{t:lToT(i),p:best}}}
   return{t:lToT(l),p}}
 function segDist(px,py,x1,y1,x2,y2,ray){const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy;let u=L?((px-x1)*dx+(py-y1)*dy)/L:0;u=ray==="both"?u:ray?Math.max(0,u):Math.max(0,Math.min(1,u));
@@ -1470,7 +1473,7 @@ function initDraw(){
     D.drag={s,k,x0:x,y0:y,orig:s.pts.map(p=>({...p})),l0:s.pts.map(p=>tToL(p.t)),moved:false,r};
     CH.chart.applyOptions({handleScroll:false,handleScale:false});el.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation()},{capture:true});
   el.addEventListener("pointermove",e=>{const g=D.drag;if(!g)return;const x=e.clientX-g.r.left,y=e.clientY-g.r.top;if(Math.hypot(x-g.x0,y-g.y0)>3)g.moved=true;if(!g.moved)return;
-    if(g.k>=0){const o=g.orig[g.k],ox=xOf(o),oy=yOf(o);let pt=ox==null||oy==null?ptAt(x,y,true):ptAt(ox+(x-g.x0),oy+(y-g.y0),true);
+    if(g.k>=0){const o=g.orig[g.k],ox=xOf(o),oy=yOf(o);let pt=ox==null||oy==null?ptAt(x,y,"weak"):ptAt(ox+(x-g.x0),oy+(y-g.y0),"weak");
       if(pt&&g.s.pts.length===2)pt=ang45(pt,g.s.pts[1-g.k],g.s.type);if(pt)g.s.pts[g.k]=pt}
     else{const ts=CH.chart.timeScale(),dl=ts.coordinateToLogical(x)-ts.coordinateToLogical(g.x0);
       g.s.pts=g.orig.map((p,i)=>{const y0=yOf(p),pp=CH.main.coordinateToPrice((y0??0)+(y-g.y0));return{t:lToT(g.l0[i]+dl),p:pp??p.p}})}
