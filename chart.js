@@ -1212,8 +1212,8 @@ function toolbar(){
   q("#cg-undo").onclick=()=>undo(-1);q("#cg-redo").onclick=()=>undo(1);undoUI();
   const g=S.inds.find(x=>x.id==="gann"&&!x.hide),gb=q("#cg-gann");if(gb){gb.classList.toggle("on",!!g);gb.setAttribute("aria-pressed",!!g);
     gb.onclick=()=>{const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}}
-  // EMA and MACD quick buttons beside Invert (Dec 15): each hides or shows every instance of its indicator, keeping its settings; adds one if there is none
-  [["cg-ema","ema","EMA"],["cg-macd","macd","MACD"],["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
+  // RSI and Key levels quick buttons (Dec 20: "Remove MACD and EMA shortcut ... and instead as RSI shortcut"; EMA and MACD stay in the indicator list): each hides or shows every instance of its indicator, keeping its settings; adds one if there is none
+  [["cg-rsi","rsi","RSI"],["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
     const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
     eb.onclick=()=>{const es=E();if(!es.length){addInd(id);return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id)}});// no "on"/"off" note: the lit button shows it (Dec 20: "don't want a label of notification saying invert on, or log on or macd on")
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
