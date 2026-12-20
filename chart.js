@@ -805,22 +805,25 @@ function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Tim
 /* sideways timeframe wheel (Dec 20): above the coin and timeframe wheels. The timeframe in use sits in the middle; swipe left or right and
    the one that stops in the middle is picked (no pop-up list). Tap one to bring it to the middle. ✎ picks which ones, as many as you like */
 const TW={pos:0,keys:[],anim:0};const TWW=45;// spacing at the middle (Dec 20: 20% closer than 56)
-const TWS=1.25,TWA=.33;// swipe speed (25% faster), angle per step on the curve (radians): items bend away and close up toward the edges
+const TWS=1.25,TWA=.33,TWK=16;// swipe speed (25% faster), angle per step on the curve (radians): items bend away and close up toward the edges
 function twKeys(){const A=allTfs(),ks=S.tfBar.filter(k=>A.some(t=>t.k===k));if(!ks.includes(S.tf)&&A.some(t=>t.k===S.tf))ks.push(S.tf);
   const sec=k=>A.find(t=>t.k===k).sec;return ks.sort((a,b)=>sec(a)-sec(b))}
 function tfBar(){const el=q("#cg-tfb");if(!el)return;const A=allTfs(),ks=twKeys();
   if(!el.querySelector(".tfw")||ks.join()!==TW.keys.join()){TW.keys=ks;
-    el.innerHTML=`<div class="tfw" role="listbox" aria-label="Timeframe: swipe left or right, or tap one"><div class="tfw-in">${ks.map((k,i)=>{const t=A.find(x=>x.k===k);return`<button type="button" class="tfw-i" role="option" data-tfb="${k}" data-i="${i}" aria-label="${ivName(t)}">${t.l}</button>`}).join("")}</div></div>`
+    TW.lab=ks.map(k=>A.find(x=>x.k===k));// slots, not items: a short list repeats around the loop so both sides stay full
+    el.innerHTML=`<div class="tfw" role="listbox" aria-label="Timeframe: swipe left or right, or tap one"><div class="tfw-in">${Array.from({length:2*TWK+1},()=>`<button type="button" class="tfw-i" role="option"></button>`).join("")}</div></div>`
       +`<button type="button" class="tfb-e" data-tfbe="1" aria-label="Choose the timeframes on this wheel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button>`;
     el.querySelector(".tfb-e").onclick=()=>tfBarEdit();twWire(el.querySelector(".tfw"));TW.pos=Math.max(0,ks.indexOf(S.tf));twDraw();return}
   const i=ks.indexOf(S.tf);if(i>=0&&!TW.drag&&!TW.anim&&twMod(Math.round(TW.pos))!==i)twTo(twNear(i,TW.pos),false);else twDraw()}
 // the wheel loops (Dec 20): after the longest timeframe comes the shortest again, both ways. TW.pos runs freely; the item shown at the
 // middle is keys[pos mod n], and each item is drawn at its nearest turn of the loop
 const twN=()=>TW.keys.length||1,twMod=x=>((x%twN())+twN())%twN(),twNear=(i,p)=>{const n=twN();let d=twMod(i-p);if(d>n/2)d-=n;return p+d};
-function twDraw(){const w=q("#cg-tfb .tfw");if(!w)return;const inn=w.firstElementChild,cw=w.clientWidth||300,Rr=TWW/TWA;
-  inn.querySelectorAll(".tfw-i").forEach((b,i)=>{const dd=twNear(i,TW.pos)-TW.pos,a=dd*TWA,vis=Math.abs(a)<1.15;// on a drum seen from the front: x = R·sin(angle)
-    b.style.visibility=vis?"":"hidden";if(vis){const x=Rr*Math.sin(a),sc=.72+.28*Math.cos(a);b.style.transform=`translateX(${(cw/2+x).toFixed(1)}px) translateX(-50%) scale(${sc.toFixed(3)})`}
-    const d=Math.abs(dd),on=TW.keys[i]===S.tf;b.style.opacity=(d<.5?1:Math.max(.2,.62-(d-1)*.13)).toFixed(2);
+function twDraw(){const w=q("#cg-tfb .tfw");if(!w)return;const inn=w.firstElementChild,cw=w.clientWidth||300,Rr=Math.max(120,cw/2-14),A=TWW/Rr;// the curve fills the whole width (Dec 20: "Stretch it up to the end of the screen, both sides")
+  const base=Math.round(TW.pos);
+  inn.querySelectorAll(".tfw-i").forEach((b,j)=>{const abs=base+j-TWK,i=twMod(abs),dd=abs-TW.pos,a=dd*A,aa=Math.abs(a),vis=aa<A*.6||(aa<1.45&&Rr*(Math.sin(aa)-Math.sin(aa-A))>=22);// stop where the curve would crowd them// on a drum seen from the front: x = R·sin(angle)
+    const t=TW.lab&&TW.lab[i];if(t&&b.dataset.tfb!==t.k){b.dataset.tfb=t.k;b.textContent=t.l;b.setAttribute("aria-label",ivName(t))}b.dataset.i=abs;
+    b.style.visibility=vis?"":"hidden";if(vis){const x=Rr*Math.sin(a),sc=.62+.38*Math.cos(a);b.style.transform=`translateX(${(cw/2+x).toFixed(1)}px) translateX(-50%) scale(${sc.toFixed(3)})`}
+    const d=Math.abs(dd),on=d<.5&&TW.keys[i]===S.tf;b.style.opacity=(d<.5?1:Math.max(.25,.62-(Math.abs(a)-A)*.35)).toFixed(2);
     b.classList.toggle("mid",d<.5);b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
 function twTo(i,pick){i=Math.round(i);const from=TW.pos,t0=performance.now(),dur=Math.min(380,140+Math.abs(i-from)*60);cancelAnimationFrame(TW.anim);
   let last=Math.round(from);
@@ -835,7 +838,7 @@ function twWire(w){let g=null;
     const r=Math.round(TW.pos);if(r!==g.last){g.last=r;buzz()}
     g.hist.push([e.clientX,performance.now()]);if(g.hist.length>6)g.hist.shift();twDraw()});
   const up=e=>{if(!g||g.id!==e.pointerId)return;const G=g;g=null;TW.drag=false;try{w.releasePointerCapture(e.pointerId)}catch(x){}
-    if(!G.moved){if(e.type!=="pointerup")return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest(".tfw-i");if(b)twTo(twNear(+b.dataset.i,TW.pos),true);return}
+    if(!G.moved){if(e.type!=="pointerup")return;const b=document.elementFromPoint(e.clientX,e.clientY)?.closest(".tfw-i");if(b)twTo(+b.dataset.i,true);return}
     const h=G.hist,a=h[0],z=h[h.length-1],dt=Math.max(1,z[1]-a[1]),v=(z[0]-a[0])/dt;// px per ms
     const fling=Math.abs(v)>.3?-v*TWS*180/TWW:0;twTo(Math.round(TW.pos+fling),true)};
   w.addEventListener("pointerup",up);w.addEventListener("pointercancel",up);
