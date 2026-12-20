@@ -111,11 +111,11 @@ async def main():
             ok(await pg.evaluate(GAP) == 18, "space stays 18 bars when newer candles are loaded")
             await pg.evaluate(f"window.__{PRE}Push({NEW})"); await pg.wait_for_timeout(300)
             ok(await pg.evaluate(GAP) == 18, "space stays 18 bars when a live candle starts")
-            for sel in ["#cg-ema", "#cg-macd", "#cg-gann", "[data-sc=auto]", "[data-sc=log]", "[data-sc=log]"]:
+            for sel in ["#cg-rsi", "#cg-rsi", "#cg-gann", "[data-sc=auto]", "[data-sc=log]", "[data-sc=log]"]:
                 await pg.click(sel); await pg.wait_for_timeout(350)
-            ok(await pg.evaluate(GAP) == 18, "space stays 18 bars after EMA, MACD, Cubes, Auto and Log")
+            ok(await pg.evaluate(GAP) == 18, "space stays 18 bars after RSI on and off, Cubes, Auto and Log")
             # RSI opens at 20-80
-            await pg.evaluate(f"{G}.S.inds.push({{u:99999,id:'rsi'}})"); await pg.click("#cg-ema"); await pg.wait_for_timeout(700)
+            await pg.click("#cg-rsi"); await pg.wait_for_timeout(700)  # the RSI button shows the RSI it added above (Dec 20)
             rg = await pg.evaluate(f"(()=>{{const x={G}.S.inds.find(z=>z.id==='rsi');const r=x&&x._s&&x._s[0].priceScale().getVisibleRange();return r?[Math.round(r.from),Math.round(r.to)]:null}})()")
             ok(rg == [15, 85], f"RSI opens at 15-85 (got {rg})")
             # panel height doesn't change when dragging a panel's price column

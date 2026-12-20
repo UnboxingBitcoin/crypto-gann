@@ -697,8 +697,8 @@ nav .in.gl>button svg{transition:color .22s .06s}
 .cg-whov .whov-r.on,.cg-whov.sym .whov-r.on{font-size:16px;font-weight:700;color:var(--ink)}
 
 /* Dec 15: seven buttons in the bottom-right row (Auto Log Invert EMA MACD ◆ ⤢): a little tighter on small phones */
-@media (max-width:400px){.cg-sc{gap:3px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:8px;padding-right:8px}}
-@media (max-width:340px){.cg-sc{gap:2px}.cg-sc button[data-sc],#cg-ema,#cg-macd{padding-left:5px;padding-right:5px;font-size:12px}.cg-sc #cg-gann,.cg-sc #cg-full{flex:none;width:28px}}
+@media (max-width:400px){.cg-sc{gap:3px}.cg-sc button[data-sc],#cg-rsi{padding-left:8px;padding-right:8px}}
+@media (max-width:340px){.cg-sc{gap:2px}.cg-sc button[data-sc],#cg-rsi{padding-left:5px;padding-right:5px;font-size:12px}.cg-sc #cg-gann,.cg-sc #cg-full{flex:none;width:28px}}
 /* Dec 15: at 320 px the second timeframe wheel was cut off (found by tests/ui_check.py) */
 @media (max-width:340px){.cg-tvb .tvb-r .tvb-b{width:29px}.cg-tvb .tvb-r .tvb-b svg{width:19px;height:19px}.cg-tvb .cg-symw{width:58px;min-width:50px}.cg-tvb #cg-wheel,.cg-tvb #cg-wheel2{width:32px}}
 
@@ -723,8 +723,8 @@ nav .in.gl>button svg{transition:color .22s .06s}
 
 /* Dec 16: Key levels button: an icon like Cubes, kept narrow so the row still fits small phones */
 
-@media (max-width:440px){#cg-sc{gap:3px}#cg-sc button[data-sc],#cg-sc #cg-ema,#cg-sc #cg-macd{padding-left:7px;padding-right:7px}#cg-sc .cg-scb{width:30px;min-width:30px;flex:none}}
-@media (max-width:370px){#cg-sc{gap:2px}#cg-sc button[data-sc],#cg-sc #cg-ema,#cg-sc #cg-macd{padding-left:5px;padding-right:5px;font-size:12px}#cg-sc .cg-scb{width:27px;min-width:27px}}
+@media (max-width:440px){#cg-sc{gap:3px}#cg-sc button[data-sc],#cg-sc #cg-rsi{padding-left:7px;padding-right:7px}#cg-sc .cg-scb{width:30px;min-width:30px;flex:none}}
+@media (max-width:370px){#cg-sc{gap:2px}#cg-sc button[data-sc],#cg-sc #cg-rsi{padding-left:5px;padding-right:5px;font-size:12px}#cg-sc .cg-scb{width:27px;min-width:27px}}
 
 /* Key levels: opacity slider under each colour row */
 .st-r.lv-op{padding-top:0;cursor:default}.st-r.lv-op span{flex:none;font-size:12.5px;color:var(--muted)}.st-r.lv-op input[type=range]{flex:1;min-width:0;margin:0;accent-color:var(--tv)}.st-r.lv-op .lv-pc{flex:none;min-width:40px;text-align:right;font:600 12.5px ui-monospace,Menlo,monospace}
@@ -736,10 +736,10 @@ nav .in.gl>button svg{transition:color .22s .06s}
 #cg-sc button[data-sc=log]{order:-1}
 /* Dec 20: the Key levels button sits right of Log, the same size ("give it right of 'log' button, same size as log") */
 #cg-sc #cg-lvl{order:-1;margin-right:auto}
-#cg-sc #cg-macd{width:30px;min-width:0;padding:0;font-size:8.5px;letter-spacing:-.03em;flex:none;overflow:hidden}
 
 
-@media (max-width:370px){#cg-sc #cg-macd{width:26px;font-size:7.5px}}
+
+
 
 /* Dec 20: the grip in the middle of the line above each lower panel (RSI, MACD…): the only way to change a panel's height */
 .cg-grip{position:absolute;z-index:6;width:48px;height:22px;margin:-11px 0 0 -24px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:ns-resize;-webkit-tap-highlight-color:transparent}
