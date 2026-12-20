@@ -43,8 +43,8 @@ const maP=()=>[src,...MAL.flatMap((n,i)=>[{k:"o"+(i+1),l:"Line "+(i+1),v:!!MAON[
 const maCalc=(f,nm)=>(B,p)=>{const s=S(B,p),plots=[];MAL.forEach((_,i)=>{if(p["o"+(i+1)])plots.push(L(nm+" "+p["l"+(i+1)],f(s,p["l"+(i+1)]),i))});return{plots}};
 const IND=[
 /* ---- Gann ---- */
-{id:"lvl",name:"Key levels: day, week, month and quarter open, high, low, close",short:"Key levels",group:"gann",special:true,
-  params:[{k:"D",l:"Today: open, high, low",v:true,b:1},{k:"PD",l:"Yesterday: open, high, low, close",v:true,b:1},{k:"W",l:"This week: open, high, low",v:true,b:1},{k:"PW",l:"Last week: open, high, low, close",v:true,b:1},{k:"M",l:"This month: open, high, low",v:true,b:1},{k:"PM",l:"Last month: open, high, low, close",v:true,b:1},{k:"Q",l:"This quarter: open, high, low",v:true,b:1},{k:"PQ",l:"Last quarter: open, high, low, close",v:true,b:1},{k:"lab",l:"Show labels",v:true,b:1}],
+{id:"lvl",name:"Key levels: quarter, month, week and day open, high, low, close",short:"Key levels",group:"gann",special:true,
+  params:[{k:"Q",l:"This quarter: open, high, low",v:true,b:1},{k:"PQ",l:"Last quarter: open, high, low, close",v:true,b:1},{k:"M",l:"This month: open, high, low",v:true,b:1},{k:"PM",l:"Last month: open, high, low, close",v:true,b:1},{k:"W",l:"This week: open, high, low",v:true,b:1},{k:"PW",l:"Last week: open, high, low, close",v:true,b:1},{k:"D",l:"Today: open, high, low",v:true,b:1},{k:"PD",l:"Yesterday: open, high, low, close",v:true,b:1},{k:"near",l:"Day and week lines show within this % of the price",v:3,min:.5,max:50,step:.5},{k:"lab",l:"Show labels",v:true,b:1}],
   colors:["#00000080","#4caf5080","#f2364580","#9c27b080"],cnames:["Day","Week","Month","Quarter"]},
 {id:"gann",name:"Gann Cubes & Squares",group:"gann",special:true,
   params:[{k:"P",l:"Primary cube",v:true,b:1},{k:"S",l:"Secondary cube",v:true,b:1},{k:"T",l:"Tertiary cube",v:true,b:1},

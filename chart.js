@@ -5,7 +5,7 @@
 (()=>{
 // The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=14";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=15";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -400,21 +400,27 @@ async function lvlLoad(force){const k=lvlKey();if(!force&&CH.lvl&&CH.lvl.k===k&&
 setInterval(()=>{if(S.inds.some(x=>x.id==="lvl"&&!x.hide)&&!document.hidden)lvlLoad(true)},6e4);
 function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)return[];const p=instP(inst),r=L.rows,last=CH.bars[CH.bars.length-1],lp=last?last.close:null;
   const O=0,wk=ot=>Math.floor(((ot+O)/864e5+3)/7),mo=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*12+d.getUTCMonth()},qt=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*4+Math.floor(d.getUTCMonth()/3)};
-  const grp=f=>{const out=[];for(const b of r){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
-  const D=r.map(b=>({o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),Q=grp(qt),out=[];
-  const put=(arr,cur,pre,ci,tag)=>{const a=arr[arr.length-1],b=arr[arr.length-2];
-    if(cur&&a){let h=a.h,l=a.l;if(lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:a.o,lab:tag+"O",ci},{p:h,lab:tag+"H",ci},{p:l,lab:tag+"L",ci})}
-    if(pre&&b)out.push({p:b.o,lab:"P"+tag+"O",ci},{p:b.h,lab:"P"+tag+"H",ci},{p:b.l,lab:"P"+tag+"L",ci},{p:b.c,lab:"P"+tag+"C",ci})};
-  put(D,p.D,p.PD,0,"D");put(W,p.W,p.PW,1,"W");put(M,p.M,p.PM,2,"M");put(Q,p.Q,p.PQ,3,"Q");return out}
+  const grp=f=>{const out=[];for(const b of r){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
+  const D=r.map(b=>({s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),Q=grp(qt),out=[];
+  // Dec 20: each line starts at its own period's first candle (s), and day and week lines show only near the price ("daily and weekly
+  // line only turn on if price is near 3% of the level")
+  const nr=Math.max(0,+p.near||3)/100,near=v=>lp==null||Math.abs(v-lp)<=lp*nr;
+  const put=(arr,cur,pre,ci,tag)=>{const a=arr[arr.length-1],b=arr[arr.length-2],o=[];
+    if(cur&&a){let h=a.h,l=a.l;if(lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}o.push({p:a.o,lab:tag+"O",ci,s:a.s},{p:h,lab:tag+"H",ci,s:a.s},{p:l,lab:tag+"L",ci,s:a.s})}
+    if(pre&&b)o.push({p:b.o,lab:"P"+tag+"O",ci,s:b.s},{p:b.h,lab:"P"+tag+"H",ci,s:b.s},{p:b.l,lab:"P"+tag+"L",ci,s:b.s},{p:b.c,lab:"P"+tag+"C",ci,s:b.s});
+    for(const x of o)if(ci>1||near(x.p))out.push(x)};
+  put(Q,p.Q,p.PQ,3,"Q");put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");return out}
+// the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
+function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
 const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
 function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c);if(m)return{h:"#"+m[1],a:m[2]?parseInt(m[2],16)/255:1};
   m=/rgba?\(([^)]+)\)/.exec(c);if(m){const v=m[1].split(",").map(Number);return{h:`rgb(${v[0]},${v[1]},${v[2]})`,a:v[3]??1}}return{h:c,a:1}}
 class KeyPrim{
   constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
-  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,b.length&&b[b.length-1].close,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
+  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
     // worked out again only when the levels' data, the latest price or the settings change, not on every frame of a drag (Dec 20)
-    if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst)}}
+    if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst);for(const l of this.lv)l.i=barAt(l.s)}}
   paneViews(){return[this.pv]}
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst),dk=colors().dark;
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
@@ -422,7 +428,8 @@ class KeyPrim{
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y);let lastY=-1e9;
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
         const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a);x.strokeStyle=hh;x.lineWidth=w;x.setLineDash([]);
-        x.beginPath();x.moveTo(0,Y+.5);x.lineTo(m.width,Y+.5);x.stroke();
+        const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
+        x.beginPath();x.moveTo(X0,Y+.5);x.lineTo(m.width,Y+.5);x.stroke();
         // label at the right end of the line, in the empty space after the latest candle; close labels step down so none covers another
         if(p.lab){let ty=Math.max(Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.setLineDash([]);x.globalAlpha=Math.min(1,Math.max(.7,c.a));x.fillStyle=hh;
           x.textAlign="right";x.fillText(l.lab+" "+fp(l.p),m.width-Math.round(6*hr),ty);x.textAlign="left"}}
@@ -833,6 +840,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   if(d.id==="lvl"){
     h+=`<div class="st-g">Levels</div>`+d.params.filter(x=>x.b&&x.k!=="lab").map(x=>`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`).join("");
     h+=`<div class="st-g">Colour and thickness</div>`+d.cnames.map((n,ci)=>`<label class="st-r"><span>${esc(n)}</span>${swatch(ci,instC(inst,ci),n+" colour")}${wSel(ci,instW(inst,ci,1))}</label>`+opRow(inst,ci,n)).join("");
+    const nx=d.params.find(x=>x.k==="near");if(nx)h+=`<label class="st-r"><span>${esc(nx.l)}</span><input type="number" inputmode="decimal" data-k="near" value="${p.near}" min="${nx.min}" max="${nx.max}" step="${nx.step}"></label>`;
     h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label>`;
   }else if(d.id==="gann"){
     const dkm=colors().dark;// colours and cube opacities shown and changed are the ones for the mode in use
