@@ -342,6 +342,16 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
 const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||25)/100))};// primary 40%, secondary 30%, tertiary 20% by default
+/* dark mode: the cube and square lines are drawn in a light version of their own colour and a little stronger, so they show on black
+   ("the red, blue and cyan is not visible ... choose some light color in the dark mode"). Saved colours and opacities stay as set. */
+const GLC=new Map();
+function gLite(c){if(GLC.has(c))return GLC.get(c);const v=rgbOf(c);if(!v){GLC.set(c,c);return c}
+  let[r,g,b]=v.map((x,i)=>i<3?x/255:x),mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn,h=0,sa=0;
+  if(d){sa=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}
+  l=Math.max(l,.76);sa=Math.min(sa,.9);const C=(1-Math.abs(2*l-1))*sa,X=C*(1-Math.abs((h/60)%2-1)),m=l-C/2;
+  const q=h<60?[C,X,0]:h<120?[X,C,0]:h<180?[0,C,X]:h<240?[0,X,C]:h<300?[X,0,C]:[C,0,X];
+  const o="#"+q.map(x=>Math.round((x+m)*255).toString(16).padStart(2,"0")).join("");GLC.set(c,o);return o}
+const gCol=c=>colors().dark?gLite(c):c,gOpD=(p,ci)=>{const o=gOp(p,ci);return colors().dark?Math.min(1,Math.max(.85,o*2.2)):o};
 function solidA(c,a,bg){// the soft label colour, made solid so the scale's own numbers don't show through
   const p=x=>{const m=/^#([0-9a-f]{6})$/i.exec(x);if(m){const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255]}const r=/rgba?\(([^)]+)\)/.exec(x);return r?r[1].split(",").slice(0,3).map(Number):null};
   const f=p(c),b=p(bg)||[255,255,255];if(!f)return c;const k=Math.min(1,Math.max(.18,a*1.6));return`rgb(${f.map((v,i)=>Math.round(v*k+b[i]*(1-k))).join(",")})`}
@@ -409,8 +419,8 @@ class GannPrim{
     if(a==null||b==null)return[null,null];return[Math.max(1e-9,Math.min(a,b)),Math.max(a,b)]}
   updateAllViews(){if(!this.inst)return;const[lo,hi]=this.range();this.lv=gannLevels(this.inst,lo,hi);
     const p=instP(this.inst),s=this.series,show=p.lab&&!p.whole;
-    const{ink,bg}=colors(),ys=show?stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s):[];
-    this.av=show?this.lv.map((l,i)=>{const col=instC(this.inst,l.ci),op=gOp(p,l.ci),y=ys[i];return{coordinate:()=>y??-100,text:()=>fp(l.p),textColor:()=>ink,backColor:()=>solidA(col,op,bg),visible:()=>y!=null,tickVisible:()=>false}}):[]}
+    const{ink,bg,dark}=colors(),ys=show?stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s):[];
+    this.av=show?this.lv.map((l,i)=>{const col=gCol(instC(this.inst,l.ci)),op=gOp(p,l.ci),y=ys[i];return{coordinate:()=>y??-100,text:()=>fp(l.p),textColor:()=>dark?"#131722":ink,backColor:()=>dark?solidA(col,.53,bg):solidA(col,op,bg),visible:()=>y!=null,tickVisible:()=>false}}):[]}
   paneViews(){return[this.pv]}
   priceAxisViews(){return this.av||[]}
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst)return;const p=instP(inst);
@@ -418,7 +428,7 @@ class GannPrim{
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
       const w=Math.max(1,Math.round(vr*(p.lw||1)));x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";x.setLineDash([]);
       for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
-        const col=instC(inst,l.ci),op=gOp(p,l.ci);
+        const col=gCol(instC(inst,l.ci)),op=gOpD(p,l.ci);
         x.globalAlpha=op;x.fillStyle=col;x.fillRect(0,Y-Math.floor(w/2),m.width,w);
         if(p.lab){x.globalAlpha=Math.min(1,op*1.8);x.fillText(l.lab,Math.round(7*hr),Y-Math.round(2*vr))}}
       x.globalAlpha=1})}
