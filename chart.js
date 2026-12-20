@@ -148,7 +148,9 @@ async function loadBars(){
 async function loadOlder(){
   if(CH.loading||CH.done||CH.src!=="Binance"||!CH.bars.length||CH.bars.length>=MAX_BARS)return;
   CH.loading=true;const g=CH.gen,t=tf();
-  try{const first=CH.raw?CH.raw[0].ot:CH.bars[0].ot,b=await bnKlines(t,"limit=1000&endTime="+(first-1));
+  try{const first=CH.raw?CH.raw[0].ot:CH.bars[0].ot;let b,err;
+    for(let k=0;k<3&&!b;k++){try{b=await bnKlines(t,"limit=1000&endTime="+(first-1))}catch(e){err=e;if(k<2)await new Promise(r=>setTimeout(r,1000*3**k));if(g!==CH.gen)return}}
+    if(!b){toast("Older candles didn't load. Scroll back to try again");throw err}// Dec 20: tried 3 times (1 s, 3 s apart); paging stays open
     if(g!==CH.gen)return;if(!b.length){CH.done=true;if(CH.raw){CH.bars=built(t);drawAll()}return}
     if(CH.raw){CH.raw=b.concat(CH.raw);CH.bars=built(t)}else CH.bars=b.concat(CH.bars);drawAll()}catch(e){}finally{CH.loading=false}}
 
@@ -439,20 +441,37 @@ function pushLive(b){// b: one bar from the live feed
   if(!CH.lf)CH.lf=requestAnimationFrame(()=>{CH.lf=0;if(fingerOn()){CH.lgDue=1;return}if(!CH.hover)legend();header()})}// once per frame, however many ticks arrive
 
 /* ---------- live feed ---------- */
-function stopLive(){if(CH.ws){CH.ws.onclose=null;try{CH.ws.close()}catch(e){}CH.ws=null}clearInterval(CH.poll);CH.poll=null;clearTimeout(CH.wsRetry)}
+function stopLive(){if(CH.ws){CH.ws.onclose=null;try{CH.ws.close()}catch(e){}CH.ws=null}clearInterval(CH.poll);CH.poll=null;clearTimeout(CH.wsRetry);clearInterval(CH.wsDog)}
+/* Dec 20, ideas from TerraCharts' live feed:
+   - after the live feed drops and comes back, the candles that closed meanwhile are fetched first (before, a candle that closed
+     during the gap kept the last price the feed had sent)
+   - a feed that stays connected but sends nothing for 60 s is restarted (mobile networks often leave such a dead connection)
+   - reconnects wait longer each time (1, 2, 4… up to 30 s, a little random), instead of every 3 s */
+const WS_SILENT=60000;
+async function refillLive(){// fetch candles that closed while the live feed was down, then carry on live
+  if(CH.src!=="Binance"||CH.tx||!CH.bars.length)return true;
+  const t=tf(),g=CH.gen,src=CH.raw||CH.bars,last=src[src.length-1];if(!last||last.ot==null)return true;
+  const b0=t.b?(allTfs().find(x=>x.k===t.b)||t):t,ms=b0.sec*1000,missed=Math.ceil((Date.now()-last.ot)/ms)+2;
+  if(missed>1000){reload();return false}
+  for(let i=0;i<3;i++){try{const b=await bnKlines(t,"limit="+Math.max(5,missed));if(g!==CH.gen)return false;
+      for(const x of b)if(x.ot>=last.ot)feed(x,t);return true}catch(e){await new Promise(r=>setTimeout(r,1000*3**i));if(g!==CH.gen)return false}}
+  return true}
 function startLive(i=0){
   stopLive();const g=CH.gen,p=spec();
   if(p&&CH.tx&&!p.live){setLive(false);return}// IBIT: the file is the latest there is
   const t=CH.tx?TF1D():tf(),tt=CH.tx||t;
   if(CH.src!=="Binance"&&!CH.tx)return startPoll();
   if(i>=BN_WS.length)return startPoll();
-  let opened=false;const ws=new WebSocket(BN_WS[i]+sym().toLowerCase()+"@kline_"+(t.b||t.k));CH.ws=ws;
-  ws.onopen=()=>{opened=true};
-  ws.onmessage=e=>{if(g!==CH.gen)return;try{const k=JSON.parse(e.data).k;if(!k)return;
+  let opened=false,last=Date.now();const ws=new WebSocket(BN_WS[i]+sym().toLowerCase()+"@kline_"+(t.b||t.k));CH.ws=ws;
+  ws.onopen=()=>{opened=true;last=Date.now();clearInterval(CH.wsDog);
+    CH.wsDog=setInterval(()=>{if(CH.ws!==ws){clearInterval(CH.wsDog);return}if(!document.hidden&&Date.now()-last>WS_SILENT)try{ws.close()}catch(e){}},10000)};
+  ws.onmessage=e=>{if(g!==CH.gen)return;last=Date.now();CH.wsTry=0;try{const k=JSON.parse(e.data).k;if(!k)return;
     feed({ot:k.t,time:toT(k.t,t),open:+k.o,high:+k.h,low:+k.l,close:+k.c,volume:+k.v},tt);setLive(true)}catch(x){}};
   ws.onerror=()=>{};
-  ws.onclose=()=>{if(g!==CH.gen||CH.ws!==ws)return;CH.ws=null;
-    if(!opened)startLive(i+1);else CH.wsRetry=setTimeout(()=>{if(CH.on)startLive(0)},3000)}}
+  ws.onclose=()=>{if(g!==CH.gen||CH.ws!==ws)return;CH.ws=null;clearInterval(CH.wsDog);setLive(false);
+    if(!opened)return startLive(i+1);
+    const n=CH.wsTry=(CH.wsTry||0)+1,wait=Math.min(30000,1000*2**(n-1))*(.75+Math.random()*.5);
+    CH.wsRetry=setTimeout(async()=>{if(!CH.on||g!==CH.gen||document.hidden)return;if(await refillLive()&&g===CH.gen&&!CH.ws)startLive(0)},wait)}}
 function startPoll(){clearInterval(CH.poll);const g=CH.gen;
   const run=async()=>{if(g!==CH.gen||document.hidden)return;const t=CH.tx?TF1D():tf(),tt=CH.tx||t;
     try{let b;if(CH.src==="Binance"||CH.tx)b=await bnKlines(t,"limit=2");else{b=await cbKlines(t);b=b.slice(-2)}
@@ -1076,7 +1095,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
     if(t){setType(t.dataset.ty);draw()}
     else if(m){const k=m.dataset.mo;
       if(k==="auto"){fitAll()}
-      else if(k==="log"||k==="inv"){S[k]=!S[k];save();toolbar();scaleApply()}
+      else if(k==="log"||k==="inv"){S[k]=!S[k];save();toolbar();scaleApply(k)}
       else if(k==="dark"||k==="light"){setDark(k==="dark");draw()}
       else if(k==="reset"){closeSheet();resetView();return}
       else if(k==="gann"){const x=S.inds.find(z=>z.id==="gann");if(x&&!x.hide)removeInd(x.u);else addInd("gann")}
@@ -1086,7 +1105,11 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
       else if(k==="nostr"){if(window.cgSync)cgSync.open();return}
       draw()}}}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
-function scaleApply(){if(!CH.chart)return;CH.chart.priceScale("right",0).applyOptions({...scaleOpts(),autoScale:true});
+// Dec 20: Invert keeps the price column as it was (Auto stays off if you had set the range yourself: "inverting the candle
+// automatically puts the chart on the auto mode ... I don't want it"); Log still turns Auto on, since the old range doesn't fit a log scale
+function scaleApply(k){if(!CH.chart)return;const ps=CH.chart.priceScale("right",0),o=scaleOpts();let keep=null;
+  if(k==="inv"&&!ps.options().autoScale)try{keep=ps.getVisibleRange()}catch(e){}
+  if(k!=="inv")o.autoScale=true;ps.applyOptions(o);if(keep)try{ps.setVisibleRange(keep)}catch(e){}// same prices, upside down
   (S.inds||[]).forEach(x=>{if(x._pane)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!S.inv})}catch(_){}});// Invert flips every indicator panel with the price
   syncAuto();legend()}
 function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
@@ -1118,7 +1141,7 @@ function toolbar(){
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
     if(k==="auto"){fitAll()}// no message (user, Dec 16)
-    else{S[k]=!S[k];save();toolbar();scaleApply();toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
+    else{S[k]=!S[k];save();toolbar();scaleApply(k);toast(`${k==="log"?"Log":"Invert"} ${S[k]?"on":"off"}`)}};
   // ☆ adds the coin in use to the selected watchlist (★ when it's in it; tap again to take it out)
   const st=q("#cg-star");if(st){const L=wl(),inL=L.s.includes(S.sym);st.textContent=inL?"★":"☆";st.classList.toggle("on",inL);
     st.setAttribute("aria-label",(inL?"Remove from ":"Add to ")+"watchlist "+L.n);st.title=(inL?"In ":"Add to ")+L.n;
@@ -1644,7 +1667,7 @@ async function open(){
   if(CH.bars.length)catchUp();else reload()}
 async function catchUp(){// back on the tab: fill in bars missed while away, keep the view
   const t=tf(),l=CH.bars[CH.bars.length-1];
-  if(!l||Date.now()-l.ot<2*t.sec*1000){startLive();day();header();return}
+  if(!l||Date.now()-l.ot<2*t.sec*1000){const g=CH.gen;refillLive().then(ok=>{if(ok&&g===CH.gen)startLive()});day();header();return}// the last candle may have closed while away
   if(CH.src!=="Binance"||t.n)return reload();
   const g=CH.gen;try{const b=await bnKlines(t,"limit=1000");if(g!==CH.gen)return;
     const f=b[0].time;CH.bars=CH.bars.filter(x=>x.time<f).concat(b);drawAll();header()}catch(e){}
@@ -1669,6 +1692,8 @@ window.__cgInfo=()=>({n:CH.bars.length,first:CH.bars[0]?new Date(CH.bars[0].ot).
 window.__cgRange=(p=0)=>{try{const r=CH.chart.priceScale("right",p).getVisibleRange();return{from:+r.from.toFixed(1),to:+r.to.toFixed(1)}}catch(e){return null}};// for tests
 window.chartRefresh=()=>{if(!CH.on)return;if(!CH.chart)open();else reload(true)};
 document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if(document.hidden)stopLive();else catchUp()});
+// the network came back: don't wait for the next retry
+window.addEventListener("online",()=>{if(!CH.on||!CH.chart||CH.ws||document.hidden)return;clearTimeout(CH.wsRetry);CH.wsTry=0;const g=CH.gen;refillLive().then(ok=>{if(ok&&g===CH.gen&&!CH.ws)startLive(0)})});
 // the site opens straight on the chart, in full screen (the user's ask). Leaving full screen shows the menu and the other tabs.
 // A link ending in #site opens the old start page instead.
 (()=>{if(location.hash==="#site")return;const b=q('nav button[data-v="chart"]');if(!b)return;b.click();setFull(true)})();
