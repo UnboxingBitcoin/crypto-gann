@@ -765,9 +765,9 @@ html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2
   .cg-dbar .db-tool{background:var(--tv-hov);border-radius:20px}
   .cg-dbar .tvb-gap{flex:1}
 }
-/* the selected drawing's toolbar, at the top of the chart */
-.cg-dsel{top:6px;bottom:auto;left:50%;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 80px);gap:2px;padding:3px 5px}
-.cg-card.drawing .cg-dsel{bottom:auto}
+/* the selected drawing's toolbar floats at the bottom of the chart, like TradingView's phone app, clear of the Sync button at the top (Dec 20) */
+.cg-dsel{top:auto;bottom:84px;left:50%;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 80px);gap:2px;padding:3px 5px}
+.cg-card.drawing .cg-dsel{bottom:84px}
 .cg-dsel .ds-col{position:relative}.cg-dsel .ds-col i{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px}
 .cg-dsel .ds-w{width:auto;padding:0 8px;font-size:13px;font-variant-numeric:tabular-nums}
 .cg-dsel .ds-ls i{display:block;width:18px;height:0;border-top:2px solid currentColor}
@@ -779,4 +779,16 @@ html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2
 .dm-r{text-align:left;padding:13px 6px;font-size:15px;font-weight:500;color:var(--ink);border-bottom:1px solid var(--tv-line)}
 .dm-r:last-child{border-bottom:0}.dm-r.dm-del{color:#f23645}
 .cg-dsel{flex-wrap:nowrap;width:max-content;max-width:none}
-.cg-dsel .ds-pal{position:absolute;top:calc(100% + 4px);left:0;right:0;flex-basis:auto;margin:0;padding:7px 6px;border:1px solid var(--tv-line);border-radius:10px;background:var(--card);box-shadow:0 3px 12px rgba(0,0,0,.12)}
+.cg-dsel .ds-pal{position:absolute;top:auto;bottom:calc(100% + 4px);left:0;right:0;flex-basis:auto;margin:0;padding:7px 6px;border:1px solid var(--tv-line);border-radius:10px;background:var(--card);box-shadow:0 3px 12px rgba(0,0,0,.12)}
+.cg-dsel{overflow:visible}
+.ds-op{flex-basis:100%;display:flex;align-items:center;gap:8px;padding:6px 4px 1px;font-size:12.5px;color:var(--muted)}
+.ds-op input{flex:1;min-width:0;accent-color:var(--tv)}
+.ds-op b{width:36px;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+/* Coordinates sheet: price and bar of each point, and the line's length in bars */
+.dc-pt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 2px 2px}
+.dc-pt:first-child{margin-top:2px}
+.dc-r{display:flex;align-items:center;gap:8px;padding:6px 2px}
+.dc-r>span{width:58px;flex:none;font-size:14px;color:var(--ink)}
+.dc-r .pk-q{flex:1;min-width:0;margin:0;text-align:center;font-variant-numeric:tabular-nums}
+.dc-r .dc-d{flex:1;min-width:0;text-align:center;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.dc-s{flex:none;width:40px;height:40px;border-radius:9px;border:1px solid var(--tv-line);background:var(--card);color:var(--ink);font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}
