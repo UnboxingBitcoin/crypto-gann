@@ -5,7 +5,7 @@
 (()=>{
 // The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=13";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=14";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -45,6 +45,8 @@ let saved={};try{saved=JSON.parse(localStorage.getItem("cg-chart")||"{}")}catch(
 Object.assign(S,saved);
 if(!S.cuD2){S.cuD2=1;if(S.cuD)S.cuD="wy"}
 // Dec 20: Cubes lines 1 px and 50% ("need it at 1 px like light line only and at the 50% opacity by default"): saved Cubes settings move once
+if(!S.gnC){S.gnC=1;S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:55,opS:34,opT:21,opPD:70,opSD:50,opTD:30});g.c=g.c||[];g.c[0]="#1565c0";g.c[1]="#26c6da";g.c[2]="#f23645";delete g.cD};
+  (S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: the cube colours above, once, on saved settings too ("Keep it default")
 if(!S.gn50){S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:50,opS:50,opT:50,op:50})};(S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
 if(!Array.isArray(S.inds)){// first visit, or settings from the first version of the tab
   const o=saved.ind||{vol:true},a=[];let u=1;
@@ -360,7 +362,11 @@ function gLite(c){if(GLC.has(c))return GLC.get(c);const v=rgbOf(c);if(!v){GLC.se
   l=Math.max(l,.76);sa=Math.min(sa,.9);const C=(1-Math.abs(2*l-1))*sa,X=C*(1-Math.abs((h/60)%2-1)),m=l-C/2;
   const q=h<60?[C,X,0]:h<120?[X,C,0]:h<180?[0,C,X]:h<240?[0,X,C]:h<300?[X,0,C]:[C,0,X];
   const o="#"+q.map(x=>Math.round((x+m)*255).toString(16).padStart(2,"0")).join("");GLC.set(c,o);return o}
-const gCol=c=>colors().dark?gLite(c):c,gOpD=(p,ci)=>{const o=gOp(p,ci);return o};// Dec 20: dark mode uses the set opacity too (50% by default), only the colour turns light
+/* Dec 20: the cubes have their own colours in dark mode ("In light mode, primary cube, blue color 55% opacity, secondary 34% opacity cyan
+   colour, tertiary 21% red. In dark mode: primary white 70%, secondary yellow 50%, tertiary 30% red. Keep it default."). Squares turn light. */
+const GDC=["#ffffff","#ffd600","#ff5252"];
+const gColI=(inst,ci)=>!colors().dark?instC(inst,ci):ci<3?((inst.cD&&inst.cD[ci])||GDC[ci]):gLite(instC(inst,ci));
+const gOpI=(p,ci)=>{if(!colors().dark||ci>2)return gOp(p,ci);const v=[p.opPD,p.opSD,p.opTD][ci];return Math.max(.05,Math.min(1,(+v||[70,50,30][ci])/100))};// Dec 20: dark mode uses the set opacity too (50% by default), only the colour turns light
 function solidA(c,a,bg){// the soft label colour, made solid so the scale's own numbers don't show through
   const p=x=>{const m=/^#([0-9a-f]{6})$/i.exec(x);if(m){const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255]}const r=/rgba?\(([^)]+)\)/.exec(x);return r?r[1].split(",").slice(0,3).map(Number):null};
   const f=p(c),b=p(bg)||[255,255,255];if(!f)return c;const k=Math.min(1,Math.max(.18,a*1.6));return`rgb(${f.map((v,i)=>Math.round(v*k+b[i]*(1-k))).join(",")})`}
@@ -433,9 +439,9 @@ class GannPrim{
   // the latest price, the settings, the theme or (for cubes across the whole chart) the visible prices change (Dec 20)
   updateAllViews(){if(!this.inst)return;const p=instP(this.inst),b=CH.bars,last=b.length?b[b.length-1].close:0,C=colors();
     let lo=null,hi=null;if(p.whole)[lo,hi]=this.range();
-    const k=[last,JSON.stringify(p),JSON.stringify(this.inst.c||0),C.dark,C.bg,C.ink,p.whole?lo+"|"+hi:""].join("§");
+    const k=[last,JSON.stringify(p),JSON.stringify(this.inst.c||0),JSON.stringify(this.inst.cD||0),C.dark,C.bg,C.ink,p.whole?lo+"|"+hi:""].join("§");
     if(k!==this.k){this.k=k;this.lv=gannLevels(this.inst,lo,hi);
-      this.tags=this.lv.map(l=>{const col=gCol(instC(this.inst,l.ci));return{t:axF(l.p),bc:mix30(col,C.bg)}});this.av=null}// tags at 30% ("i will only prefer cube price label of it is 30% opaque"), mixed into the background so the scale's numbers don't show through
+      this.tags=this.lv.map(l=>{const col=gColI(this.inst,l.ci);return{t:axF(l.p),bc:mix30(col,C.bg)}});this.av=null}// tags at 30% ("i will only prefer cube price label of it is 30% opaque"), mixed into the background so the scale's numbers don't show through
     const s=this.series,show=p.lab&&!p.whole;if(!show){this.av=[];return}
     const ys=stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s);this.ys=ys;
     if(!this.av||this.av.length!==this.lv.length){const tc=C.ink;
@@ -447,7 +453,7 @@ class GannPrim{
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
       const w=Math.max(1,Math.round(vr*(p.lw||1)));x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";x.setLineDash([]);
       const labs=[];for(const l of this.lv){const y=s.priceToCoordinate(l.p);if(y==null)continue;const Y=Math.round(y*vr);if(Y<-2||Y>m.height+2)continue;
-        const col=gCol(instC(inst,l.ci)),op=gOpD(p,l.ci);
+        const col=gColI(inst,l.ci),op=gOpI(p,l.ci);
         x.globalAlpha=op;x.fillStyle=col;x.fillRect(0,Y-Math.floor(w/2),m.width,w);
         if(p.lab)labs.push([Y,l.lab,Math.min(1,op*1.8),col])}
       // names at the left edge: levels close together used to print their names on top of each other ("S +2" over "T +4");
@@ -648,7 +654,7 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
   const gear=`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
   if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"],["Q","PQ"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
-  if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
+  if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${gColI(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instCD(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
@@ -735,10 +741,10 @@ function gannAttach(){// Cubes & Squares only draws on top of the candles, so tu
   if(inst){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;inst._pane=0;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;CH.gp.req&&CH.gp.req()}}
 function addInd(id){const d=DEF(id);if(!d)return;
   if(id==="gann"||id==="vol"||id==="lvl"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed(id);return ex}}
-  const inst={u:uid++,id};if(id==="gann"&&S.gannP){inst.p={...S.gannP.p};inst.c=S.gannP.c&&[...S.gannP.c]}
+  const inst={u:uid++,id};if(id==="gann"&&S.gannP){inst.p={...S.gannP.p};inst.c=S.gannP.c&&[...S.gannP.c];if(S.gannP.cD)inst.cD=[...S.gannP.cD]}
   S.inds.push(inst);changed(id);return inst}
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
-  if(x.id==="gann")S.gannP={p:x.p,c:x.c};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
+  if(x.id==="gann")S.gannP={p:x.p,c:x.c,cD:x.cD};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const w=document.createElement("div");w.className="cg-sheet"+(re?" re":"");
   w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
@@ -829,8 +835,9 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     h+=`<div class="st-g">Colour and thickness</div>`+d.cnames.map((n,ci)=>`<label class="st-r"><span>${esc(n)}</span>${swatch(ci,instC(inst,ci),n+" colour")}${wSel(ci,instW(inst,ci,1))}</label>`+opRow(inst,ci,n)).join("");
     h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label>`;
   }else if(d.id==="gann"){
-    h+=`<div class="st-g">Levels</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${swatch(ci,cJoin(cParse(instC(inst,ci)).h,gOp(p,Math.min(ci,3))),d.cnames[ci]+" colour")}</label>`).join("");
-    h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
+    const dkm=colors().dark;// colours and cube opacities shown and changed are the ones for the mode in use
+    h+=`<div class="st-g">Levels${dkm?" (dark mode colours)":""}</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${swatch(ci,cJoin(cParse(gColI(inst,ci)).h,gOpI(p,Math.min(ci,3))),d.cnames[ci]+" colour")}</label>`).join("");
+    h+=`<div class="st-g">Display</div>`+d.params.filter(x=>!GT.some(g=>g[0]===x.k)&&(dkm?!["opP","opS","opT"].includes(x.k):!x.dk)).map(x=>x.b?`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`:`<label class="st-r"><span>${esc(x.l)}</span><input type="number" inputmode="decimal" data-k="${x.k}" value="${p[x.k]}" min="${x.min}" max="${x.max}" step="${x.step}"></label>`).join("");
   }else{
     if(d.multi){const p2=instP(inst);h+=`<div class="st-g">Lines</div>`+Array.from({length:d.multi},(_,i)=>`<div class="st-r ma-r"><input type="checkbox" data-k="o${i+1}" ${p2["o"+(i+1)]?"checked":""} aria-label="Show line ${i+1}"><span>${d.short}</span><input type="number" inputmode="numeric" data-k="l${i+1}" value="${p2["l"+(i+1)]}" min="1" max="2000" step="1" aria-label="Line ${i+1} length">${swatch(i,instC(inst,i),"Line "+(i+1)+" colour")}${wSel(i,instW(inst,i,1.5))}</div>`).join("")}
     const ps0=d.multi?d.params.filter(x=>x.ma==null):d.params;
@@ -856,11 +863,11 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     if(el.dataset.w){inst.w=inst.w||[];inst.w[+el.dataset.w]=parseFloat(el.value);apply()}};
   body.onclick=e=>{const sw=e.target.closest(".cp-sw");
     if(sw){e.preventDefault();const ci=+sw.dataset.cp;
-      if(d.id==="gann"){const ok=["opP","opS","opT","op"][Math.min(ci,3)];openPal(sw,instC(inst,ci),gOp(p,Math.min(ci,3)),(hx,al)=>{inst.c[ci]=hx;inst.p[ok]=Math.max(5,Math.round(al*100));const n=body.querySelector(`[data-k="${ok}"]`);if(n)n.value=inst.p[ok];apply()})}
+      if(d.id==="gann"){const dkm=colors().dark&&ci<3,ok=(dkm?["opPD","opSD","opTD"]:["opP","opS","opT","op"])[Math.min(ci,3)];openPal(sw,cParse(gColI(inst,ci)).h,gOpI(instP(inst),Math.min(ci,3)),(hx,al)=>{if(dkm){inst.cD=inst.cD||[];inst.cD[ci]=hx}else inst.c[ci]=hx;inst.p[ok]=Math.max(5,Math.round(al*100));const n=body.querySelector(`[data-k="${ok}"]`);if(n)n.value=inst.p[ok];apply()})}
       else{const c0=cParse(instC(inst,ci));openPal(sw,c0.h,c0.a,(hx,al)=>{inst.c[ci]=cJoin(hx,al);if(d.id==="lvl")opSync(ci);apply()})}
       return}
     const a=e.target.closest("[data-act]");if(!a)return;const k=a.dataset.act;
-    if(k==="reset"){inst.p={};inst.c=[];inst.w=[];changed(inst.id);openSettings(u)}
+    if(k==="reset"){inst.p={};inst.c=[];inst.w=[];delete inst.cD;changed(inst.id);openSettings(u)}
     else if(k==="hide"){inst.hide=!inst.hide;changed(inst.id);closeSheet()}
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
@@ -1633,13 +1640,21 @@ function resetView(){if(!CH.chart)return;const ts=CH.chart.timeScale();if(S.inds
 const addScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
 function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolve();
   return CH.libP||(CH.libP=Promise.all([window.LightweightCharts?0:addScript(LIB),window.IND?0:addScript(INDJS)]).catch(e=>{CH.libP=null;throw e}))}
+/* Dec 20: the weekday with the date ("need day with the dates too in horizontal row"): day ticks read "Mon 15", the crosshair's
+   date "Mon 15 Dec '26" (with the time on intraday charts). Month and year ticks stay as they were. */
+const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function tickFmt(t,type){if(type!==2||typeof t!=="number")return null;const d=new Date(t*1000);return WD[d.getUTCDay()]+" "+d.getUTCDate()}
+function crossFmt(t){if(typeof t!=="number")return"";const d=new Date(t*1000),p=n=>String(n).padStart(2,"0");
+  let s=`${WD[d.getUTCDay()]} ${p(d.getUTCDate())} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;
+  if(tf().sec<86400&&!CH.dly)s+=` ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;return s}
 function create(){
   const L=LightweightCharts,el=q("#cg-chart");
   CH.chart=L.createChart(el,{autoSize:true,
     layout:{fontFamily:"-apple-system,BlinkMacSystemFont,'Trebuchet MS',Roboto,Ubuntu,sans-serif",fontSize:11,attributionLogo:false,panes:{enableResize:false}},
     crosshair:{mode:L.CrosshairMode.Normal},
     rightPriceScale:{scaleMargins:{top:.18,bottom:.26},...scaleOpts()},
-    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7},
+    timeScale:{timeVisible:true,secondsVisible:false,rightOffset:0,barSpacing:7,tickMarkFormatter:tickFmt},
+    localization:{timeFormatter:crossFmt},
     handleScroll:{vertTouchDrag:q("#cg-card").classList.contains("full")},kineticScroll:{touch:true,mouse:false},
     handleScale:{axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}}});
   CH.fut=CH.chart.addSeries(L.LineSeries,{color:"rgba(0,0,0,0)",lineVisible:false,pointMarkersVisible:false,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,priceFormat:pxFmt()});// holds only empty future bars, so the time axis shows dates to the right
