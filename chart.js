@@ -5,7 +5,7 @@
 (()=>{
 // The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=12";
+const LIB="vendor/lightweight-charts.standalone.production.js?v=2",INDJS="indicators.js?v=13";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -43,7 +43,9 @@ const S={tf:"1d",type:"candles",log:false,inv:false,inds:null,gannP:null,sym:"BT
 const HI={st:[],i:-1,mute:0,t:0};// undo / redo history
 let saved={};try{saved=JSON.parse(localStorage.getItem("cg-chart")||"{}")}catch(e){}
 Object.assign(S,saved);
-if(!S.cuD2){S.cuD2=1;if(S.cuD)S.cuD="wy"}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
+if(!S.cuD2){S.cuD2=1;if(S.cuD)S.cuD="wy"}
+// Dec 20: Cubes lines 1 px and 50% ("need it at 1 px like light line only and at the 50% opacity by default"): saved Cubes settings move once
+if(!S.gn50){S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:50,opS:50,opT:50,op:50})};(S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
 if(!Array.isArray(S.inds)){// first visit, or settings from the first version of the tab
   const o=saved.ind||{vol:true},a=[];let u=1;
   if(o.vol)a.push({u:u++,id:"vol"});
@@ -348,7 +350,7 @@ function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P
   r["Primary cube −1"]=cb(e);r["Primary cube +1"]=cb(e+1);
   [[f,"Secondary",10],[g,"Tertiary",100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach(k=>r[`${nm} cube −${-k}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
   r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;return r}
-const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||25)/100))};// primary 40%, secondary 30%, tertiary 20% by default
+const gOp=(p,ci)=>{const v=[p.opP,p.opS,p.opT][ci]??p.op;return Math.max(.05,Math.min(1,(+v||50)/100))};// 50% by default (Dec 20)
 /* dark mode: the cube and square lines are drawn in a light version of their own colour and a little stronger, so they show on black
    ("the red, blue and cyan is not visible ... choose some light color in the dark mode"). Saved colours and opacities stay as set. */
 const GLC=new Map();
@@ -358,7 +360,7 @@ function gLite(c){if(GLC.has(c))return GLC.get(c);const v=rgbOf(c);if(!v){GLC.se
   l=Math.max(l,.76);sa=Math.min(sa,.9);const C=(1-Math.abs(2*l-1))*sa,X=C*(1-Math.abs((h/60)%2-1)),m=l-C/2;
   const q=h<60?[C,X,0]:h<120?[X,C,0]:h<180?[0,C,X]:h<240?[0,X,C]:h<300?[X,0,C]:[C,0,X];
   const o="#"+q.map(x=>Math.round((x+m)*255).toString(16).padStart(2,"0")).join("");GLC.set(c,o);return o}
-const gCol=c=>colors().dark?gLite(c):c,gOpD=(p,ci)=>{const o=gOp(p,ci);return colors().dark?Math.min(1,Math.max(.85,o*2.2)):o};
+const gCol=c=>colors().dark?gLite(c):c,gOpD=(p,ci)=>{const o=gOp(p,ci);return o};// Dec 20: dark mode uses the set opacity too (50% by default), only the colour turns light
 function solidA(c,a,bg){// the soft label colour, made solid so the scale's own numbers don't show through
   const p=x=>{const m=/^#([0-9a-f]{6})$/i.exec(x);if(m){const n=parseInt(m[1],16);return[n>>16,(n>>8)&255,n&255]}const r=/rgba?\(([^)]+)\)/.exec(x);return r?r[1].split(",").slice(0,3).map(Number):null};
   const f=p(c),b=p(bg)||[255,255,255];if(!f)return c;const k=Math.min(1,Math.max(.18,a*1.6));return`rgb(${f.map((v,i)=>Math.round(v*k+b[i]*(1-k))).join(",")})`}
