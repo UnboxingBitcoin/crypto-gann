@@ -255,22 +255,15 @@ function paneInsts(){const m=[];for(const inst of S.inds){if(!inst._s||!inst._s[
 function paneHs(n,H){const m=paneInsts(),hs=[];let sum=0;for(let i=1;i<n;i++){hs[i]=Math.max(40,(m[i]&&m[i].ph)||PANE_DEF());sum+=hs[i]}
   const cap=H?H*.7:1/0;if(sum>cap){const f=cap/sum;for(let i=1;i<n;i++)hs[i]=Math.max(36,Math.floor(hs[i]*f))}return hs}
 function fitPanes(){// main chart on top, the lower panels under it at their own heights
-  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;const H=el.clientHeight,hs=paneHs(ps.length,H);
+  if(!CH.chart)return;const el=q("#cg-chart"),ps=CH.chart.panes();if(ps.length<2)return;let ta=0;try{ta=CH.chart.timeScale().height()||0}catch(e){}const H=el.clientHeight-ta,hs=paneHs(ps.length,H);// the date row is not panel space (Dec 20)
   let sum=0;for(let i=1;i<ps.length;i++)sum+=hs[i]+1;const h0=Math.max(120,H-sum);CH.paneSet=hs;
   if(Math.abs(ps[0].getHeight()-h0)<2&&ps.slice(1).every((p,i)=>Math.abs(p.getHeight()-hs[i+1])<2))return;
   if(ps[0].setStretchFactor){ps[0].setStretchFactor(h0);for(let i=1;i<ps.length;i++)ps[i].setStretchFactor(hs[i])}else{ps[0].setHeight(h0);for(let i=1;i<ps.length;i++)ps[i].setHeight(hs[i])}}
-// Only a drag on the line between panels changes a panel's height. Heights are read when the finger goes down and again after it
-// lifts; a panel whose height moved by more than 3 px gets its saved height moved by the same amount. (Fixed Dec 15: before, any
-// touch on the chart, such as dragging the RSI price column, saved the panel's measured height, a few px under the set height, so
-// it shrank a little on every touch.)
-const paneNow=()=>{try{return CH.chart.panes().map(p=>Math.round(p.getHeight()))}catch(e){return null}};
-document.addEventListener("pointerdown",e=>{const c=q("#cg-chart");CH.hsDown=c&&c.contains(e.target)&&CH.chart?paneNow():null},true);
-document.addEventListener("pointerup",()=>{const d=CH.hsDown;CH.hsDown=null;if(d)setTimeout(()=>paneDragged(d),80)},true);
-function paneDragged(d){if(!CH.chart||!CH.paneSet)return;const now=paneNow(),m=paneInsts();if(!now||now.length!==d.length)return;let ch=false;
-  for(let i=1;i<now.length;i++){const dh=now[i]-d[i];if(m[i]&&Math.abs(dh)>3){m[i].ph=Math.max(40,Math.round((m[i].ph||CH.paneSet[i]||PANE_DEF())+dh));ch=true}}
-  if(ch){save();sizePanes()}}
+// Dec 20: panel heights change only through the grip (grips() below). The old hook that compared panel heights at the start and
+// end of every touch is gone: a touch that began while panels were being rebuilt (a timeframe change) saved the rebuild as a drag.
 function sizePanes(cb){const el=q("#cg-chart"),full=q("#cg-card").classList.contains("full"),n=CH.panes||0;
   const H0=el.clientHeight,hs=paneHs(n+1).slice(1,4);el.style.setProperty("--cgx",full?"0px":hs.reduce((a,b)=>a+b,0)+"px");CH.fitAt=Date.now();
+  if(CH.chart)fitPanes();// at once too: a panel rebuilt on a timeframe change was 2 px tall for a frame until the next one
   requestAnimationFrame(()=>{if(!CH.chart)return;fitPanes();cb&&cb();requestAnimationFrame(()=>{fitPanes();legend()})})}
 function fillInds(recompute=true){if(!CH.chart||!CH.bars.length)return;const B=bArr();
   for(const inst of S.inds){if(!inst._s)continue;
@@ -604,7 +597,7 @@ function legend(p){
 // Dec 20: the line above each lower panel no longer drags (a swipe meant for the chart kept resizing RSI). A small grip in the middle
 // of that line is the only way to change a panel's height: drag it up for a taller panel, down for a shorter one.
 function grips(){const plot=q(".cg-plot");if(!plot)return;const want=[];
-  if(CH.chart&&CH.panes&&!D.tool){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
+  if(CH.chart&&CH.panes&&!D.tool&&!D.pend&&!q("#cg-card").classList.contains("drawing")){const ps=CH.chart.panes(),m=paneInsts(),top0=plot.getBoundingClientRect().top,w=CH.chart.paneSize(0).width;
     for(let i=1;i<ps.length;i++){if(!m[i])continue;const pe=ps[i].getHTMLElement&&ps[i].getHTMLElement();if(!pe)continue;
       want.push({i,u:m[i].u,y:Math.round(pe.getBoundingClientRect().top-top0),x:Math.round(w/2)})}}
   const old=[...plot.querySelectorAll(".cg-grip")];
@@ -1186,7 +1179,7 @@ function drawUI(){const open=q("#cg-card").classList.contains("drawing");
   if(s)e.innerHTML=DCOL.map(c=>`<button class="sw${s.c===c?" on":""}" data-col="${c}" style="background:${c}" aria-label="Colour"></button>`).join("")
     +(s.type==="text"?`<button class="dt" data-de="edit">Edit</button>`:["1","2","3"].map(w=>`<button class="dt wd${(s.w||2)==+w?" on":""}" data-w="${w}" aria-label="Line width ${w}"><i style="height:${w}px"></i></button>`).join(""))
     +`<button class="dt" data-de="del" aria-label="Delete drawing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button class="dt" data-de="done" aria-label="Done">✓</button>`;
-  q("#cg-draw").classList.toggle("on",open)}
+  q("#cg-draw").classList.toggle("on",open);grips()}// the panel grips hide while drawing (Dec 20)
 function askText(cur,done){const body=h2el(`<div class="cg-set"><label class="st-r"><input class="pk-q" type="text" maxlength="80" placeholder="Your note" value="${esc(cur||"")}"></label><div class="st-btns"><button class="pk-b pri" data-ok>Add</button></div></div>`);
   sheet("Text",body);const i=body.querySelector("input");setTimeout(()=>i.focus(),50);
   const ok=()=>{const v=i.value.trim();closeSheet();done(v)};body.querySelector("[data-ok]").onclick=ok;i.onkeydown=e=>{if(e.key==="Enter")ok()}}
@@ -1295,7 +1288,7 @@ function create(){
   // a drag that starts on the chart can end over anything (a legend, a button): listen for its end on the whole page
   ["pointerdown","touchstart"].forEach(ev=>el.addEventListener(ev,()=>{CH.pd=1},{passive:true,capture:true}));
   ["pointerup","mouseup","touchend","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>{if(CH.pd){CH.pd=0;after()}},{passive:true,capture:true}));
-  new ResizeObserver(()=>requestAnimationFrame(()=>{if(Date.now()-(CH.fitAt||0)<1500)fitPanes();legend()})).observe(el);
+  new ResizeObserver(()=>requestAnimationFrame(()=>{fitPanes();legend()})).observe(el);// any size change keeps each panel at its own height (Dec 20)
   q("#cg-latest").onclick=()=>toLatest();
   q("#cg-full").onclick=()=>setFull(!q("#cg-card").classList.contains("full"));
   toolbar();initDraw();histReset()}
