@@ -744,3 +744,39 @@ nav .in.gl>button svg{transition:color .22s .06s}
 @media (hover:hover){.cg-grip:hover i{border-color:var(--tv)}}
 .cg-grip.on i{background:var(--tv);border-color:var(--tv);transform:scaleX(1.15)}
 @media (pointer:coarse){.cg-grip{width:60px;height:26px;margin:-18px 0 0 -30px;align-items:flex-start;padding-top:14px}}/* the touch area reaches higher than lower so the RSI gear just under the line stays easy to tap */
+
+/* ---------- Dec 20: drawing like TradingView's phone app ---------- */
+/* the step strip: "1 of 4  Move cursor to start point" with a bin that cancels */
+.cg-dstep{display:none;position:absolute;left:6px;right:6px;top:6px;z-index:8;align-items:center;gap:10px;padding:0 4px 0 8px;height:36px;border-radius:9px;background:#131722;color:#fff;font-size:13.5px;font-weight:600;box-shadow:0 3px 12px rgba(0,0,0,.18)}
+.cg-dstep.on{display:flex}
+.cg-dstep .ds-n{flex:none;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.16);font-size:12px;font-variant-numeric:tabular-nums}
+.cg-dstep .ds-t{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-dstep .ds-x{flex:none;width:32px;height:30px;display:flex;align-items:center;justify-content:center;color:#fff;border-radius:7px}
+.cg-dstep .ds-x svg{width:19px;height:19px}
+.cg-card.dtool .cg-legend,.cg-card.dtool .cg-plg{visibility:hidden}
+html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2e39}
+/* the bottom pills while a tool is on (phones and tablets): back and the tool, then magnet, hide drawings, keep drawing */
+.cg-dbar{display:none}
+@media (pointer:coarse){
+  .cg-card.dtool .cg-tvb>.tvb-pill,.cg-card.dtool .cg-tvb>.tvb-gap{display:none}
+  .cg-card.dtool .cg-dbar{display:contents}
+  .cg-dbar .tvb-pill{padding:0 6px;gap:4px}
+  .cg-dbar .tvb-b.on{background:var(--tv-bg);color:var(--tv)}
+  .cg-dbar .db-tool{background:var(--tv-hov);border-radius:20px}
+  .cg-dbar .tvb-gap{flex:1}
+}
+/* the selected drawing's toolbar, at the top of the chart */
+.cg-dsel{top:6px;bottom:auto;left:50%;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 80px);gap:2px;padding:3px 5px}
+.cg-card.drawing .cg-dsel{bottom:auto}
+.cg-dsel .ds-col{position:relative}.cg-dsel .ds-col i{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px}
+.cg-dsel .ds-w{width:auto;padding:0 8px;font-size:13px;font-variant-numeric:tabular-nums}
+.cg-dsel .ds-ls i{display:block;width:18px;height:0;border-top:2px solid currentColor}
+.cg-dsel .ds-ls i.ls1{border-top-style:dashed}.cg-dsel .ds-ls i.ls2{border-top-style:dotted}
+.cg-dsel .ds-txt{width:auto;padding:0 9px}
+.cg-dsel .ds-pal{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px 2px 3px;border-top:1px solid var(--tv-line);margin-top:3px}
+/* the drawing's ••• menu */
+.dm-list{display:flex;flex-direction:column;padding:4px 0}
+.dm-r{text-align:left;padding:13px 6px;font-size:15px;font-weight:500;color:var(--ink);border-bottom:1px solid var(--tv-line)}
+.dm-r:last-child{border-bottom:0}.dm-r.dm-del{color:#f23645}
+.cg-dsel{flex-wrap:nowrap;width:max-content;max-width:none}
+.cg-dsel .ds-pal{position:absolute;top:calc(100% + 4px);left:0;right:0;flex-basis:auto;margin:0;padding:7px 6px;border:1px solid var(--tv-line);border-radius:10px;background:var(--card);box-shadow:0 3px 12px rgba(0,0,0,.12)}
