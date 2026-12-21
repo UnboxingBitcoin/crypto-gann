@@ -227,8 +227,8 @@ async def main():
                 fit = await pg.evaluate("""(()=>{const R=e=>e&&e.getBoundingClientRect(),vw=innerWidth,bad=[];
                   for(const id of ['cg-wheel','cg-wheel2']){const e=document.getElementById(id),p=e&&e.parentElement.closest('.tvb-pick,.tvb-pill');if(e&&p&&R(e).right>R(p).right+1)bad.push(id+' cut off')}
                   const chk=t=>document.querySelectorAll('#cg-sc button').forEach(b=>{if(b.hidden)return;const r=R(b);if(r.right>vw+.5||r.left<-.5||r.width<24)bad.push((b.id||b.textContent)+' off screen or squeezed'+t)});
-                  chk('');const m=document.getElementById('cg-mag');if(m){m.hidden=false;chk(' (with the magnet showing)');m.hidden=true}
-                  const rb=document.getElementById('cg-rsi');if(rb){const t0=rb.textContent;for(const L of ['MACD','R+M']){rb.textContent=L;rb.classList.add('lng');if(m)m.hidden=false;chk(' (RSI button reading '+L+', magnet showing)');if(m)m.hidden=true}rb.textContent=t0;rb.classList.remove('lng')}
+                  chk('');const m=document.getElementById('cg-mag');if(m){const cd=document.querySelector('.cg-card');m.hidden=false;cd&&cd.classList.add('drawing');chk(' (with the magnet showing)');m.hidden=true;cd&&cd.classList.remove('drawing')}
+                  const rb=document.getElementById('cg-rsi');if(rb){const t0=rb.textContent;for(const L of ['MACD','R+M']){rb.textContent=L;rb.classList.add('lng');const cd=document.querySelector('.cg-card');if(m){m.hidden=false;cd&&cd.classList.add('drawing')}chk(' (RSI button reading '+L+', magnet showing)');if(m){m.hidden=true;cd&&cd.classList.remove('drawing')}}rb.textContent=t0;rb.classList.remove('lng')}
                   return bad})()""")
                 ok(not fit, f"bottom bar fits at {w} px" + (f": {fit}" if fit else ""))
                 await b.close()
