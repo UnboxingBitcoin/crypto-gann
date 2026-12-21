@@ -118,6 +118,12 @@ async def main():
             await pg.click("#cg-rsi"); await pg.wait_for_timeout(700)  # the RSI button shows the RSI it added above (Dec 20)
             rg = await pg.evaluate(f"(()=>{{const x={G}.S.inds.find(z=>z.id==='rsi');const r=x&&x._s&&x._s[0].priceScale().getVisibleRange();return r?[Math.round(r.from),Math.round(r.to)]:null}})()")
             ok(rg == [15, 85], f"RSI opens at 15-85 (got {rg})")
+            # Dec 21: a bottom-row button shows or hides every drawing; the magnet shows there only while drawing, and is on when the tools open
+            ok(await pg.evaluate("document.querySelector('#cg-mag').hidden"), "magnet button hidden while not drawing")
+            await pg.click("#cg-dv"); await pg.wait_for_timeout(200)
+            ok(await pg.evaluate("CH.draw.hide===true"), "drawings button hides drawings")
+            await pg.click("#cg-dv"); await pg.wait_for_timeout(200)
+            ok(await pg.evaluate("CH.draw.hide===false"), "drawings button shows them again")
             # panel height doesn't change when dragging a panel's price column
             H = "[...document.querySelectorAll('#cg-chart table tr')].map(t=>Math.round(t.getBoundingClientRect().height))"
             rows = await pg.evaluate("[...document.querySelectorAll('#cg-chart table tr')].map(t=>{const r=t.getBoundingClientRect();return[r.top,r.bottom]})")
@@ -208,7 +214,8 @@ async def main():
                 b, pg, errs, seen = await page(pw, w, 800, port)
                 fit = await pg.evaluate("""(()=>{const R=e=>e&&e.getBoundingClientRect(),vw=innerWidth,bad=[];
                   for(const id of ['cg-wheel','cg-wheel2']){const e=document.getElementById(id),p=e&&e.parentElement.closest('.tvb-pick,.tvb-pill');if(e&&p&&R(e).right>R(p).right+1)bad.push(id+' cut off')}
-                  document.querySelectorAll('#cg-sc button').forEach(b=>{const r=R(b);if(r.right>vw+.5||r.left<-.5||r.width<24)bad.push((b.id||b.textContent)+' off screen or squeezed')});
+                  const chk=t=>document.querySelectorAll('#cg-sc button').forEach(b=>{if(b.hidden)return;const r=R(b);if(r.right>vw+.5||r.left<-.5||r.width<24)bad.push((b.id||b.textContent)+' off screen or squeezed'+t)});
+                  chk('');const m=document.getElementById('cg-mag');if(m){m.hidden=false;chk(' (with the magnet showing)');m.hidden=true}
                   return bad})()""")
                 ok(not fit, f"bottom bar fits at {w} px" + (f": {fit}" if fit else ""))
                 await b.close()

@@ -758,16 +758,9 @@ nav .in.gl>button svg{transition:color .22s .06s}
 .cg-dstep .ds-x svg{width:19px;height:19px}
 .cg-card.dtool .cg-legend,.cg-card.dtool .cg-plg{visibility:hidden}
 html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2e39}
-/* the bottom pills while a tool is on (phones and tablets): back and the tool, then magnet, hide drawings, keep drawing */
+/* the bottom pills stay while drawing (Dec 21); the magnet and show-drawings buttons sit in the bottom row */
 .cg-dbar{display:none}
-@media (pointer:coarse){
-  .cg-card.dtool .cg-tvb>.tvb-pill,.cg-card.dtool .cg-tvb>.tvb-gap{display:none}
-  .cg-card.dtool .cg-dbar{display:contents}
-  .cg-dbar .tvb-pill{padding:0 6px;gap:4px}
-  .cg-dbar .tvb-b.on{background:var(--tv-bg);color:var(--tv)}
-  .cg-dbar .db-tool{background:var(--tv-hov);border-radius:20px}
-  .cg-dbar .tvb-gap{flex:1}
-}
+.cg-sc #cg-mag[hidden]{display:none}
 /* the selected drawing's toolbar floats at the bottom of the chart, like TradingView's phone app, clear of the Sync button at the top (Dec 20) */
 .cg-dsel{top:auto;bottom:84px;left:50%;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 80px);gap:2px;padding:3px 5px}
 .cg-card.drawing .cg-dsel{bottom:84px}
@@ -820,7 +813,6 @@ html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2
 .ds-foot{display:flex;align-items:center;gap:8px;padding-top:14px;margin-top:10px;border-top:1px solid var(--tv-line)}
 .ds-foot .pk-b{min-height:38px;padding:6px 16px;font-size:14.5px;border-radius:9px}
 .ds-foot .pk-b.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
-.cg-dbar .db-tool.off{background:transparent}
 
 /* sideways timeframe wheel above the coin and timeframe wheels (Dec 20) */
 .cg-tfb{position:relative;display:flex;align-items:center;flex:none;height:36px;padding:0;border-top:1px solid var(--tv-line)}
