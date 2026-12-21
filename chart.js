@@ -1291,6 +1291,8 @@ const DTOOLS=[
   ["rect","Rectangle",2,'<rect x="4" y="6" width="16" height="12" rx="1"/>'],
   ["fib","Fib retracement",2,'<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18" /><path d="M5 19L19 5" stroke-dasharray="2 2"/>'],
   ["measure","Measure",2,'<path d="M5 19V5M5 5h4M5 19h4M15 9l3-3 3 3M18 6v12M15 15l3 3 3-3"/>'],
+  // Dec 21: "just like percentage check tool ... give one tool to measure time ... between candles in minutes hours days weeks and all"
+  ["tmeasure","Time measure",2,'<circle cx="12" cy="13" r="6.5"/><path d="M12 9.5V13l2.4 1.6M9.5 3.5h5M3 13h2M19 13h2"/>'],
   ["text","Text",1,'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>']];
 const DCOL=["#2962ff","#f23645","#089981","#ff9800","#9c27b0","#111111","#ffffff"];
 const FIB=[0,.236,.382,.5,.618,.786,1];
@@ -1366,6 +1368,13 @@ class DrawPrim{
         else if(d.type==="measure"){const p0=d.pts[0].p,p1=d.pts[1].p,ch=p1-p0,up=ch>=0,col=up?"#089981":"#f23645",bars=Math.round(tToL(d.pts[1].t)-tToL(d.pts[0].t));
           x.fillStyle=alpha(col,.16);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo((a[0]+b[0])/2,a[1]);x.lineTo((a[0]+b[0])/2,b[1]);x.moveTo(a[0],(a[1]+b[1])/2);x.lineTo(b[0],(a[1]+b[1])/2);x.stroke();
           const t=`${up?"+":""}${fp(ch)} (${up?"+":""}${(ch/p0*100).toFixed(2)}%) · ${bars} bars`;tag(x,t,(a[0]+b[0])/2,up?Math.min(a[1],b[1])-6:Math.max(a[1],b[1])+20,col,"center",true)}
+        else if(d.type==="tmeasure"){// time between the two points: a blue band with an arrow, "2 weeks 3 days (17 days) · 17 bars"
+          const col="#2962ff",dt=d.pts[1].t-d.pts[0].t,bars=Math.abs(Math.round(tToL(d.pts[1].t)-tToL(d.pts[0].t))),my=(a[1]+b[1])/2,dir=b[0]>=a[0]?1:-1;
+          x.fillStyle=alpha(col,.12);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();
+          x.moveTo(a[0],a[1]);x.lineTo(a[0],b[1]);x.moveTo(b[0],a[1]);x.lineTo(b[0],b[1]);x.moveTo(a[0],my);x.lineTo(b[0],my);
+          if(Math.abs(b[0]-a[0])>12){x.moveTo(b[0]-dir*6,my-4);x.lineTo(b[0],my);x.lineTo(b[0]-dir*6,my+4)}x.stroke();
+          const t=`${durTxt(dt)} · ${bars} bar${bars===1?"":"s"}`,hw=x.measureText(t).width/2+7,L0=q("#cg-card").classList.contains("drawing")?52:0;// kept inside the chart and clear of the tools column, so the label is never cut off
+          tag(x,t,Math.max(L0+hw,Math.min(m.width-hw,(a[0]+b[0])/2)),Math.min(m.height-2,Math.max(a[1],b[1])+20),col,"center",true)}
         else if(d.type==="text"){const fs=d.fs||13;x.textBaseline="bottom";x.font=dFont(d,fs);const tw=x.measureText(d.text||"").width;
           x.globalAlpha=1;x.fillStyle=alpha(bg.startsWith("#")?bg:"#ffffff",.8);x.fillRect(a[0]-3,a[1]-fs-5,tw+6,fs+7);x.globalAlpha=d.o??1;x.fillStyle=c;x.fillText(d.text||"",a[0],a[1]);x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif"}
         if(d.text&&d.type!=="text"&&!d._pre)dText(x,d,P,m,c);
@@ -1389,6 +1398,13 @@ function dSelForTags(){if(D.hide)return null;if(D.drag&&D.drag.moved)return D.dr
 // a date as the time axis shows it on the crosshair: "Sun 13 Dec '26 13:30" (no time on daily and longer timeframes)
 function fmtDT(t){const d=new Date((t+shift())*1000),W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],z=n=>String(n).padStart(2,"0");
   const s=`${W[d.getUTCDay()]} ${z(d.getUTCDate())} ${M[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;return tf().sec<86400?`${s} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`:s}
+// a length of time in words: "45 min", "5 h 30 min", "3 days 4 h", "2 weeks 3 days (17 days)", "5 months 2 weeks (161 days)", "2.4 years (877 days)"
+function durTxt(sec){const m=Math.round(Math.abs(sec)/60),pl=(n,w)=>n+" "+w+(n===1?"":"s");if(m<60)return m+" min";
+  const h=Math.floor(m/60),mm=m%60;if(h<24)return h+" h"+(mm?" "+mm+" min":"");
+  const d=Math.floor(h/24),hh=h%24;if(d<7)return pl(d,"day")+(hh?" "+hh+" h":"");const all=` (${d} days)`;
+  if(d<61){const w=Math.floor(d/7),r=d%7;return pl(w,"week")+(r?" "+pl(r,"day"):"")+all}
+  if(d<730){const mo=Math.floor(d/30.44),r=Math.floor((d-mo*30.44)/7);return pl(mo,"month")+(r?" "+pl(r,"week"):"")+all}
+  return(d/365.25).toFixed(1)+" years"+all}
 function tag(x,t,px,py,col,al,box){x.textAlign=al;x.textBaseline="bottom";if(box){const w=x.measureText(t).width+10,l=al==="center"?px-w/2:al==="right"?px-w:px;x.fillStyle=col;x.fillRect(l,py-16,w,18);x.fillStyle="#fff";x.fillText(t,px,py-2)}
   else{x.fillStyle=col;x.fillText(t,px,py)}x.textAlign="left"}
 function attachDraw(){if(!CH.main)return;if(!CH.dp)CH.dp=new DrawPrim();if(CH.dpOn===CH.main)return;
