@@ -126,6 +126,8 @@ async def main():
             ok(await pg.evaluate(f"[{vis}('rsi'),{vis}('macd')].join()") == "true,false", "RSI button, 5th tap: RSI only again")
             rg = await pg.evaluate(f"(()=>{{const x={G}.S.inds.find(z=>z.id==='rsi');const r=x&&x._s&&x._s[0].priceScale().getVisibleRange();return r?[Math.round(r.from),Math.round(r.to)]:null}})()")
             ok(rg == [15, 85], f"RSI opens at 15-85 (got {rg})")
+            # Dec 21: drawings on RSI and other lower panels: each panel has its own drawing layer
+            ok(await pg.evaluate("CH.dps&&[...CH.dps.keys()].length>=2"), "RSI's panel has a drawing layer of its own")
             # Dec 21: every card has the swipe-down bar on touch screens
             await pg.click("#cg-more"); await pg.wait_for_timeout(400)
             ok(await pg.evaluate("!!document.querySelector('.cg-sheet .cg-sh .cg-grab')"), "cards have the swipe-down bar")
