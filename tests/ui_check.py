@@ -115,7 +115,15 @@ async def main():
                 await pg.click(sel); await pg.wait_for_timeout(350)
             ok(await pg.evaluate(GAP) == 18, "space stays 18 bars after RSI on and off, Cubes, Auto and Log")
             # RSI opens at 20-80
-            await pg.click("#cg-rsi"); await pg.wait_for_timeout(700)  # the RSI button shows the RSI it added above (Dec 20)
+            # Dec 21: the RSI button steps RSI only, MACD only, both, off. After the two taps above MACD shows; three more taps: both, off, RSI only
+            vis = "(id=>{G}.S.inds.filter(z=>z.id===id).some(z=>!z.hide))".replace("{G}", G)
+            ok(await pg.evaluate(f"[{vis}('rsi'),{vis}('macd'),document.querySelector('#cg-rsi').textContent].join()") == "false,true,MACD", "RSI button, 2nd tap: MACD only")
+            await pg.click("#cg-rsi"); await pg.wait_for_timeout(500)
+            ok(await pg.evaluate(f"[{vis}('rsi'),{vis}('macd'),document.querySelector('#cg-rsi').textContent].join()") == "true,true,R+M", "RSI button, 3rd tap: both")
+            await pg.click("#cg-rsi"); await pg.wait_for_timeout(500)
+            ok(await pg.evaluate(f"[{vis}('rsi'),{vis}('macd'),document.querySelector('#cg-rsi').textContent].join()") == "false,false,RSI", "RSI button, 4th tap: neither")
+            await pg.click("#cg-rsi"); await pg.wait_for_timeout(700)
+            ok(await pg.evaluate(f"[{vis}('rsi'),{vis}('macd')].join()") == "true,false", "RSI button, 5th tap: RSI only again")
             rg = await pg.evaluate(f"(()=>{{const x={G}.S.inds.find(z=>z.id==='rsi');const r=x&&x._s&&x._s[0].priceScale().getVisibleRange();return r?[Math.round(r.from),Math.round(r.to)]:null}})()")
             ok(rg == [15, 85], f"RSI opens at 15-85 (got {rg})")
             # Dec 21: every card has the swipe-down bar on touch screens
@@ -220,6 +228,7 @@ async def main():
                   for(const id of ['cg-wheel','cg-wheel2']){const e=document.getElementById(id),p=e&&e.parentElement.closest('.tvb-pick,.tvb-pill');if(e&&p&&R(e).right>R(p).right+1)bad.push(id+' cut off')}
                   const chk=t=>document.querySelectorAll('#cg-sc button').forEach(b=>{if(b.hidden)return;const r=R(b);if(r.right>vw+.5||r.left<-.5||r.width<24)bad.push((b.id||b.textContent)+' off screen or squeezed'+t)});
                   chk('');const m=document.getElementById('cg-mag');if(m){m.hidden=false;chk(' (with the magnet showing)');m.hidden=true}
+                  const rb=document.getElementById('cg-rsi');if(rb){const t0=rb.textContent;for(const L of ['MACD','R+M']){rb.textContent=L;rb.classList.add('lng');if(m)m.hidden=false;chk(' (RSI button reading '+L+', magnet showing)');if(m)m.hidden=true}rb.textContent=t0;rb.classList.remove('lng')}
                   return bad})()""")
                 ok(not fit, f"bottom bar fits at {w} px" + (f": {fit}" if fit else ""))
                 await b.close()
