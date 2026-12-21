@@ -223,6 +223,9 @@ html[data-theme=mono] :is(.cg-sheet,.cg-sgh){--tv:#000}html[data-theme=noir] :is
 .cg-sh{background:var(--card);color:var(--ink);width:100%;max-width:440px;max-height:min(82svh,calc(var(--vvh,100svh) - 10px));border-radius:16px 16px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding-bottom:env(safe-area-inset-bottom)}
 .cg-sh.wide{max-width:560px}
 @media (min-width:700px){:is(.cg-sheet,.cg-sgh){align-items:center}.cg-sh{border-radius:14px;max-height:min(80svh,calc(var(--vvh,100svh) - 20px))}}
+/* the small bar on top of a card says it can be swiped down to close (touch screens; Dec 21) */
+.cg-grab{display:none}
+@media (pointer:coarse){.cg-grab{display:block;flex:none;width:38px;height:4px;border-radius:2px;background:var(--tv-line);margin:7px auto -3px}.cg-sh{touch-action:pan-y}}
 .cg-sh-h{display:flex;align-items:center;justify-content:space-between;padding:10px 8px 8px 16px;border-bottom:1px solid var(--tv-line)}
 .cg-sh-h b{font-size:16px}
 .cg-sh-b{overflow:auto;padding:8px 12px 14px;-webkit-overflow-scrolling:touch}

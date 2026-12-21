@@ -760,11 +760,27 @@ function addInd(id){const d=DEF(id);if(!d)return;
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
   if(x.id==="gann")S.gannP={p:x.p,c:x.c,cD:x.cD};S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const w=document.createElement("div");w.className="cg-sheet"+(re?" re":"");
-  w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
+  w.innerHTML=`<div class="cg-sh${wide?" wide":""}" role="dialog" aria-label="${esc(title)}"><i class="cg-grab" aria-hidden="true"></i><div class="cg-sh-h"><b>${esc(title)}</b><button class="cg-ib cg-x" aria-label="Close">✕</button></div><div class="cg-sh-b"></div></div>`;
   w.querySelector(".cg-sh-b").append(...[body].flat());let downOut=false;w.addEventListener("pointerdown",e=>{downOut=e.target===w});
   // close on a tap outside only when the finger also went down outside: a sheet that moves under the finger (keyboard opening) must not close
   w.onclick=e=>{if((e.target===w&&downOut)||e.target.closest(".cg-x"))closeSheet()};
+  sheetSwipe(w.querySelector(".cg-sh"));
   document.body.appendChild(w);document.body.classList.add("cg-sheet-on");vvFit();return w}
+// swipe a card down to close it (Dec 21: "want swipe down ... to close that card", the watchlist, •••, indicator and price alert cards and
+// every other card). The card follows the finger; let go past 90 px, or flick, and it closes, otherwise it springs back. A drag starts only
+// on a downward move while the list under the finger is scrolled to its top, so scrolling, sliders and sideways swipes work as before
+function sheetSwipe(sh){if(!sh)return;let st=null;
+  sh.addEventListener("touchstart",e=>{st=null;if(e.touches.length!==1)return;const t=e.target;
+    if(t.closest&&t.closest('input[type=range],textarea,select,canvas,.cp-pop'))return;
+    for(let n=t;n&&n!==sh;n=n.parentElement)if(n.scrollTop>0)return;
+    st={y:e.touches[0].clientY,x:e.touches[0].clientX,t:Date.now(),on:false,dy:0}},{passive:true});
+  sh.addEventListener("touchmove",e=>{if(!st)return;const dy=e.touches[0].clientY-st.y,dx=e.touches[0].clientX-st.x;
+    if(!st.on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;if(dy<=0||Math.abs(dx)>dy){st=null;return}st.on=true;st.t=Date.now();st.y0=dy;sh.style.transition="none";closePal()}
+    if(e.cancelable)e.preventDefault();const d=Math.max(0,dy-st.y0);st.v=(d-st.dy)/Math.max(1,Date.now()-(st.lt||st.t));st.lt=Date.now();st.dy=d;sh.style.transform=`translateY(${d}px)`},{passive:false});
+  const end=()=>{const s=st;st=null;if(!s||!s.on)return;sh.style.transition="transform .2s ease";
+    if(s.dy>90||(s.v||0)>.5&&s.dy>20){sh.style.transform=`translateY(${sh.offsetHeight+20}px)`;setTimeout(()=>{if(sh.isConnected)closeSheet(true)},190)}
+    else{sh.style.transform="";setTimeout(()=>{sh.style.transition=""},220)}};
+  sh.addEventListener("touchend",end);sh.addEventListener("touchcancel",end)}
 // keep sheets inside the part of the screen the on-screen keyboard leaves free
 function vvFit(){const w=q(".cg-sheet"),v=window.visualViewport;if(!w)return;
   if(!v){w.style.removeProperty("--vvh");w.style.removeProperty("--vvt");return}
@@ -1128,7 +1144,7 @@ function wvStop(){WV.on=false;clearInterval(WV.tm);WV.tm=null}
 document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.target))return;
   const t=e.target.closest(".wv-t");if(t){S.wi=+t.dataset.i;save();toolbar();wvDraw();wvLoad();return}
   if(e.target.closest(".wv-new")){S.wls.push({n:`Watchlist ${S.wls.length+1}`,s:[]});S.wi=S.wls.length-1;save();toolbar();wvDraw();toast("New list added. Tap Edit lists to rename it.");return}
-  if(e.target.closest(".wv-edit")||e.target.closest(".wv-add")){openWatch();setTimeout(()=>{if(e.target.closest(".wv-add")){const f=q("#cg-wlq");if(f)f.focus()}},60);return}
+  if(e.target.closest(".wv-edit")||e.target.closest(".wv-add")){openWatch();if(e.target.closest(".wv-add")){const f=q("#cg-wlq");if(f)f.focus();else setTimeout(()=>{const g=q("#cg-wlq");if(g)g.focus()},60)}return}// focus in the same tap, or a phone won't open the keyboard (Dec 21)
   if(e.target.closest(".wv-ref")){wvLoad();return}
   const r=e.target.closest(".wv-r");if(r){setSym(r.dataset.s);const b=q('nav button[data-v="chart"]');if(b)b.click()}});
 
