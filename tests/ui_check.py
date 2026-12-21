@@ -118,6 +118,10 @@ async def main():
             await pg.click("#cg-rsi"); await pg.wait_for_timeout(700)  # the RSI button shows the RSI it added above (Dec 20)
             rg = await pg.evaluate(f"(()=>{{const x={G}.S.inds.find(z=>z.id==='rsi');const r=x&&x._s&&x._s[0].priceScale().getVisibleRange();return r?[Math.round(r.from),Math.round(r.to)]:null}})()")
             ok(rg == [15, 85], f"RSI opens at 15-85 (got {rg})")
+            # Dec 21: every card has the swipe-down bar on touch screens
+            await pg.click("#cg-more"); await pg.wait_for_timeout(400)
+            ok(await pg.evaluate("!!document.querySelector('.cg-sheet .cg-sh .cg-grab')"), "cards have the swipe-down bar")
+            await pg.evaluate("document.querySelector('.cg-sheet .cg-x').click()"); await pg.wait_for_timeout(400)
             # Dec 21: a bottom-row button shows or hides every drawing; the magnet shows there only while drawing, and is on when the tools open
             ok(await pg.evaluate("document.querySelector('#cg-mag').hidden"), "magnet button hidden while not drawing")
             await pg.click("#cg-dv"); await pg.wait_for_timeout(200)
