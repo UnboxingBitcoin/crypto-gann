@@ -185,8 +185,11 @@ async def main():
             n = await pg.evaluate("CH.kp&&CH.kp.lv?CH.kp.lv.length:0")
             # Dec 20: quarter and month lines always show (14); day and week lines only within 3% of the price, so their count depends on the candles
             ok(n >= 14, f"Key levels draw quarter and month lines, plus day and week lines near the price (got {n})")
-            far = await pg.evaluate("(()=>{const lp=CH.bars[CH.bars.length-1].close;return CH.kp.lv.filter(l=>l.ci<=1&&Math.abs(l.p-lp)>lp*.03+1e-9).length})()")
-            ok(far == 0, f"no day or week line further than 3% from the price (got {far})")
+            far = await pg.evaluate("(()=>{const lp=CH.bars[CH.bars.length-1].close;return CH.kp.lv.filter(l=>l.ci<=1&&l.lab[0]!=='P'&&Math.abs(l.p-lp)>lp*.03+1e-9).length})()")
+            ok(far == 0, f"no line of today or this week further than 3% from the price (got {far})")
+            # Dec 21: yesterday's and last week's open, high, low and close always show
+            pl = await pg.evaluate("CH.kp.lv.filter(l=>/^P[WD][OHLC]$/.test(l.lab)).map(l=>l.lab).sort().join(' ')")
+            ok(pl == "PDC PDH PDL PDO PWC PWH PWL PWO", f"last week and yesterday lines all show (got {pl})")
             st = await pg.evaluate("CH.kp.lv.every(l=>l.i!=null)")
             ok(st, "every Key levels line knows the candle where its period starts")
             labs = await pg.evaluate("CH.kp.lv.map(l=>l.lab).join(' ')")
