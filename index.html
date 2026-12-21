@@ -17,7 +17,7 @@
 <script>/* the chart opens first: start its library downloading now, alongside the page */
 if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?v=3","indicators.js?v=17"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=58">
+<link rel="stylesheet" href="style.css?v=59">
 </head>
 <body data-v="coins">
 <div class="wrap">
@@ -290,7 +290,7 @@ let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
 <script src="motion.js?v=2"></script>
-<script src="chart.js?v=101"></script>
+<script src="chart.js?v=102"></script>
 <script src="vendor/nostr-tools.js?v=1" defer></script>
 <script src="nostr-sync.js?v=7" defer></script>
 <script src="alerts.js?v=3" defer></script>

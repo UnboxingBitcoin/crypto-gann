@@ -1455,12 +1455,12 @@ function attachDraw(){if(!CH.main)return;const M=CH.dps||(CH.dps=new Map()),want
   for(const[ser,pr]of[...M]){if(!want.includes(ser)){try{ser.detachPrimitive(pr)}catch(e){}M.delete(ser)}}
   for(const ser of want)if(!M.has(ser)){const pr=new DrawPrim(ser);try{ser.attachPrimitive(pr);M.set(ser,pr)}catch(e){}}
   CH.dp=M.get(CH.main)}
-const redraw=()=>{if(CH.dps)for(const pr of CH.dps.values())pr.req&&pr.req()};
+const redraw=()=>{if(CH.dps)for(const pr of CH.dps.values())pr.req&&pr.req();const c=q("#cg-chart");if(c)c.classList.toggle("dsel",!!(D.sel||D.tool))};
 function hint(t){const h=q("#cg-hint");h.textContent=t||"";h.classList.toggle("on",!!t)}
 function setTool(t){D.tool=t;D.pend=null;D.hover=null;D.mv=false;if(t)D.sel=null;drawUI();hint("");
   if(t&&coarse()&&CH.chart)curStart();else if(D.cm||!t){if(D.cm)curStop();else if(!t)chartNav(true)}
   stepUI();redraw()}
-function drawUI(){const open=q("#cg-card").classList.contains("drawing");
+function drawUI(){const open=q("#cg-card").classList.contains("drawing");{const c=q("#cg-chart");if(c)c.classList.toggle("dsel",!!(D.sel||D.tool))}
   q("#cg-dtools").innerHTML=`<button class="dt" data-dt="close" aria-label="Close drawing tools">✕</button>`+DTOOLS.map(([k,n,,ic])=>`<button class="dt${D.tool===k?" on":""}" data-dt="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></button>`).join("")
     +`<span class="dt-sep"></span><button class="dt${D.magnet?" on":""}" data-dt="magnet" title="Magnet: snap to open, high, low or close" aria-label="Magnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></svg></button>`
     +`<button class="dt${D.hide?" on":""}" data-dt="hide" title="${D.hide?"Show":"Hide"} drawings" aria-label="Hide drawings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${D.hide?'<path d="M4 4l16 16"/>':""}</svg></button>`
@@ -1615,17 +1615,22 @@ function initDraw(){
   {const el=q("#cg-chart");let tp=null;
     const inMain=e=>{const pe=CH.chart.panes()[0].getHTMLElement(),r=pe.getBoundingClientRect();return e.clientY<=r.bottom};
     const own=e=>D.cm&&D.tool&&e.pointerType!=="mouse";
-    el.addEventListener("pointerdown",e=>{if(!own(e))return;e.stopImmediatePropagation();e.preventDefault();if(tp)return;
+    el.addEventListener("pointerdown",e=>{if(!own(e))return;e.stopImmediatePropagation();e.preventDefault();if(tp&&!tp.pc)return;
       tp={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now(),cx:D.cur.x,cy:D.cur.y,moved:false};try{el.setPointerCapture(e.pointerId)}catch(x){}},{capture:true});
-    el.addEventListener("pointermove",e=>{if(!own(e)||!tp||tp.id!==e.pointerId)return;e.stopImmediatePropagation();e.preventDefault();
-      const dx=e.clientX-tp.x,dy=e.clientY-tp.y;if(!tp.moved&&Math.hypot(dx,dy)<6)return;tp.moved=true;
+    const mvTo=(cx,cy)=>{const dx=cx-tp.x,dy=cy-tp.y;if(!tp.moved&&Math.hypot(dx,dy)<6)return;tp.moved=true;
       const w=CH.chart.paneSize(0).width,h=curH();D.cur.x=Math.max(0,Math.min(w-1,tp.cx+dx));D.cur.y=Math.max(0,Math.min(h-1,tp.cy+dy));
-      if(!D.mv){D.mv=true;stepUI()}curShow()},{capture:true});
-    const up=e=>{if(!own(e)||!tp||tp.id!==e.pointerId)return;e.stopImmediatePropagation();const t=tp;tp=null;try{el.releasePointerCapture(e.pointerId)}catch(x){}
+      if(!D.mv){D.mv=true;stepUI()}curShow()};
+    el.addEventListener("pointermove",e=>{if(!own(e)||!tp||tp.id!==e.pointerId)return;e.stopImmediatePropagation();e.preventDefault();mvTo(e.clientX,e.clientY)},{capture:true});
+    // Dec 21 ("it just draws a little bit, and then stops"): a phone's browser can take a moving finger over and cancel its pointer
+    // half way. The touch then goes on as touch events only, so the cursor keeps following those until the finger lifts.
+    const up=e=>{if(!own(e)||!tp||tp.id!==e.pointerId)return;e.stopImmediatePropagation();if(e.type==="pointercancel"){tp.pc=true;return}const t=tp;tp=null;try{el.releasePointerCapture(e.pointerId)}catch(x){}
       if(e.type==="pointerup"&&!t.moved&&Date.now()-t.t<600){const pt=curPt(),po=D.cpo;if(pt&&po){D.mv=false;withS(po.ser,()=>placePt(D.pend?ang45(pt):pt,po.pn,po.pid));if(D.cm){curShow();stepUI()}}}};
     el.addEventListener("pointerup",up,{capture:true});el.addEventListener("pointercancel",up,{capture:true});
     // the chart listens to touch events too: keep them from it while the cursor is in charge
-    ["touchstart","touchmove","touchend"].forEach(k=>el.addEventListener(k,e=>{if((D.cm&&D.tool)||D.drag){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}},{capture:true,passive:false}));
+    ["touchstart","touchmove","touchend","touchcancel"].forEach(k=>el.addEventListener(k,e=>{const ct=e.changedTouches&&e.changedTouches[0];
+      if(ct&&tp&&tp.pc){if(k==="touchmove")mvTo(ct.clientX,ct.clientY);else if(k!=="touchstart")tp=null}
+      if(ct&&D.drag&&D.drag.pc){if(k==="touchmove")D.dragTo(ct.clientX,ct.clientY);else if(k!=="touchstart")D.dragEnd()}
+      if((D.cm&&D.tool)||D.drag){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}},{capture:true,passive:false}));
     // (also while a finger drags a drawing or one of its points: otherwise the browser takes the touch over as a page swipe half way)
     void inMain}
   {const m=q("#cg-mag");if(m)m.onclick=()=>{D.magnet=S.dMag=!D.magnet;save();drawUI();if(D.cm)curShow()}}
@@ -1676,21 +1681,24 @@ function initDraw(){
     bar.addEventListener("touchmove",e=>{if(g&&e.cancelable)e.preventDefault()},{passive:false})}
   // drag a selected drawing (or one of its points) to move it
   const el=q("#cg-chart");
-  el.addEventListener("pointerdown",e=>{D.tap={x:e.clientX,y:e.clientY,t:Date.now(),id:e.pointerId};const s=D.list.find(d=>d.id===D.sel);if(!s||D.tool||D.hide)return;
+  el.addEventListener("pointerdown",e=>{if(D.drag&&D.drag.pc)D.dragEnd();D.tap={x:e.clientX,y:e.clientY,t:Date.now(),id:e.pointerId};const s=D.list.find(d=>d.id===D.sel);if(!s||D.tool||D.hide)return;
     const po=paneOfSer(serOf(s));if(!po)return;const r=po.r,x=e.clientX-r.left,y=e.clientY-r.top;if(y<0||y>r.height||x>CH.chart.paneSize(0).width)return;
     const hr=e.pointerType==="mouse"?14:26;let k=-1;withS(po.ser,()=>s.pts.forEach((p,i)=>{const px=xOf(p),py=s.type==="vline"?y:yOf(p);if(px!=null&&py!=null&&Math.hypot(px-x,py-y)<hr)k=i}));
     if(k<0&&hit(s,x,y)>12)return;if(s.lock)return;// a locked drawing stays where it is
     D.drag={s,k,x0:x,y0:y,orig:s.pts.map(p=>({...p})),l0:s.pts.map(p=>tToL(p.t)),moved:false,r,ser:po.ser};
     CH.chart.applyOptions({handleScroll:false,handleScale:false});el.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation()},{capture:true});
-  el.addEventListener("pointermove",e=>{const g=D.drag;if(!g)return;const x=e.clientX-g.r.left,y=e.clientY-g.r.top;if(Math.hypot(x-g.x0,y-g.y0)>3)g.moved=true;if(!g.moved)return;
+  D.dragTo=(cx,cy)=>{const g=D.drag;if(!g)return;const x=cx-g.r.left,y=cy-g.r.top;if(Math.hypot(x-g.x0,y-g.y0)>3)g.moved=true;if(!g.moved)return;
     withS(g.ser,()=>{if(g.k>=0){const o=g.orig[g.k],ox=xOf(o),oy=yOf(o);let pt=ox==null||oy==null?ptAt(x,y,"weak"):ptAt(ox+(x-g.x0),oy+(y-g.y0),"weak");
       if(pt&&g.s.pts.length===2)pt=ang45(pt,g.s.pts[1-g.k],g.s.type);if(pt)g.s.pts[g.k]=pt}
     else{const ts=CH.chart.timeScale(),dl=ts.coordinateToLogical(x)-ts.coordinateToLogical(g.x0);
       g.s.pts=g.orig.map((p,i)=>{const y0=yOf(p),pp=dS().coordinateToPrice((y0??0)+(y-g.y0));return{t:lToT(g.l0[i]+dl),p:pp??p.p}})}});
-    redraw()},{capture:true});
+    redraw()};
+  el.addEventListener("pointermove",e=>{if(D.drag)D.dragTo(e.clientX,e.clientY)},{capture:true});
   el.addEventListener("pointerup",e=>{const t=D.tap;D.tap=null;if(!t||t.id!==e.pointerId||Date.now()-t.t>700||Math.hypot(e.clientX-t.x,e.clientY-t.y)>8)return;
     if(D.tool||D.list.length)setTimeout(()=>tapAt(e),0)});
-  const end=e=>{const g=D.drag;if(!g)return;D.drag=null;try{el.releasePointerCapture(e.pointerId)}catch(x){}
+  // a pointercancel half way leaves the drag running on touch events (see the touch cursor above)
+  const end=e=>{const g=D.drag;if(!g)return;if(e.type==="pointercancel"&&e.pointerType==="touch"){g.pc=true;return}D.dragEnd(e)};
+  D.dragEnd=e=>{const g=D.drag;if(!g)return;D.drag=null;try{if(e)el.releasePointerCapture(e.pointerId)}catch(x){}
     chartNav(true);
     if(g.moved){D.dragged=true;setTimeout(()=>D.dragged=false,350);dsave()}};
   el.addEventListener("pointerup",end,{capture:true});el.addEventListener("pointercancel",end,{capture:true});
