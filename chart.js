@@ -1302,7 +1302,7 @@ const D={list:[],tool:null,pend:null,sel:null,hide:false,magnet:false,drag:null}
 const dkey=()=>S.sym==="BTCUSDT"?"cg-draw":"cg-draw:"+S.sym;
 function dload(){D.list=[];try{D.list=JSON.parse(localStorage.getItem(dkey())||"[]")}catch(e){}if(!Array.isArray(D.list))D.list=[]}
 dload();
-try{Object.assign(D,{hide:!!S.dHide,magnet:!!S.dMag,keep:!!S.dKeep})}catch(e){}
+try{Object.assign(D,{hide:!!S.dHide,magnet:S.dMag!==false,keep:!!S.dKeep})}catch(e){}
 const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}keepAll();rec();if(window.cgSync)cgSync.touchD(dkey())};
 const shift=()=>tf().sec<86400?tzOff():0;
 function tToL(at){// absolute time -> fractional bar index on the current chart
@@ -1320,10 +1320,11 @@ function lx(l){const ts=CH.chart.timeScale(),i=Math.floor(l),f=l-i,a=ts.logicalT
   const b=ts.logicalToCoordinate(i+1);return b==null?a+f*ts.options().barSpacing:a+f*(b-a)}
 const xOf=pt=>{const l=tToL(pt.t);return l==null?null:lx(l)};
 const yOf=pt=>CH.main.priceToCoordinate(pt.p);
-// snap: the magnet pulls to the nearest candle's open, high, low or close within 16 px (placing a point). snap "weak": within 6 px only,
-// for dragging a point of a drawing, so the point follows the finger instead of sticking and jumping (Dec 20 bug: "moves little bit and stops")
+// snap: a weak magnet, like TradingView's (Dec 21: "keep the weak magnet turned on by default"; with the old 16 px pull "the line just
+// doesn't move, it just sticks there"). It pulls a point onto the candle's open, high, low or close only when the finger brings it within
+// 6 px of one, both when placing a point and when dragging one; anywhere else the point stays exactly under the cursor
 function ptAt(x,y,snap){const l=CH.chart.timeScale().coordinateToLogical(x);let p=CH.main.coordinateToPrice(y);if(l==null||p==null)return null;
-  const lim=snap==="weak"?6:16;
+  const lim=6;
   if(snap&&D.magnet){const i=Math.round(l),b=CH.bars[i];if(b){let best=null;for(const v of[b.open,b.high,b.low,b.close]){const yy=CH.main.priceToCoordinate(v);if(yy!=null&&Math.abs(yy-y)<lim&&(best==null||Math.abs(yy-y)<Math.abs(CH.main.priceToCoordinate(best)-y)))best=v}
     if(best!=null)return{t:lToT(i),p:best}}}
   return{t:lToT(l),p}}
@@ -1401,6 +1402,7 @@ function drawUI(){const open=q("#cg-card").classList.contains("drawing");
   q("#cg-dtools").innerHTML=`<button class="dt" data-dt="close" aria-label="Close drawing tools">✕</button>`+DTOOLS.map(([k,n,,ic])=>`<button class="dt${D.tool===k?" on":""}" data-dt="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></button>`).join("")
     +`<span class="dt-sep"></span><button class="dt${D.magnet?" on":""}" data-dt="magnet" title="Magnet: snap to open, high, low or close" aria-label="Magnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></svg></button>`
     +`<button class="dt${D.hide?" on":""}" data-dt="hide" title="${D.hide?"Show":"Hide"} drawings" aria-label="Hide drawings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${D.hide?'<path d="M4 4l16 16"/>':""}</svg></button>`
+    +`<button class="dt${D.keep?" on":""}" data-dt="keep" title="Keep drawing: the tool stays on after each drawing" aria-label="Keep drawing" aria-pressed="${!!D.keep}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/><rect x="14" y="15" width="7" height="6" rx="1"/><path d="M15.5 15v-1.5a2 2 0 0 1 4 0V15"/></svg></button>`
     +`<button class="dt${D.clr?" warn":""}" data-dt="clear" title="Delete all drawings" aria-label="Delete all drawings">${D.clr?"Delete all?":'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'}</button>`;
   // the selected drawing's floating bar, like TradingView's (Dec 20): grip to move it, line colour, text colour, width, style, 45°, delete, •••
   const s=D.list.find(d=>d.id===D.sel),e=q("#cg-dsel");e.classList.toggle("on",!!s&&!D.tool);
@@ -1420,8 +1422,9 @@ function dselPlace(){const e=q("#cg-dsel"),pl=q("#cg-card .cg-plot");if(!e||!pl)
   if(!P){e.style.left=e.style.top=e.style.transform=e.style.bottom="";return}
   const W=pl.clientWidth,H=pl.clientHeight,w=e.offsetWidth||240,h=e.offsetHeight||40;
   e.style.transform="none";e.style.bottom="auto";e.style.left=Math.max(4,Math.min(W-w-4,P.x*W))+"px";e.style.top=Math.max(4,Math.min(H-h-4,P.y*H))+"px"}
-// the bottom pills turn into the drawing pills (magnet and the rest) while the drawing tools are open, like TradingView's phone app
-function dmode(){const c=q("#cg-card");if(!c)return;c.classList.toggle("dtool",!!D.tool||c.classList.contains("drawing"));dbar()}
+// the bottom pills and buttons stay as they are while drawing or with a drawing selected (Dec 21: "do not remove any other else while that
+// magnet button option is there"); the magnet shows in the bottom row beside them. The legend steps aside only while a tool places points
+function dmode(){const c=q("#cg-card");if(!c)return;c.classList.toggle("dtool",!!D.tool);dbar()}
 function drawMore(s){const body=h2el(`<div class="cg-set dm-list"><button class="dm-r" data-m="set">Settings</button>${s.type==="text"?"":`<button class="dm-r" data-m="coord">Coordinates</button>`}<button class="dm-r" data-m="lock">${s.lock?"Unlock":"Lock"}</button><button class="dm-r" data-m="clone">Clone</button><button class="dm-r dm-del" data-m="del">Remove</button></div>`);
   body.onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;closeSheet();
     if(b.dataset.m==="coord"||b.dataset.m==="set"){setTimeout(()=>dSet(s,b.dataset.m==="coord"?"coord":"style"),0);return}
@@ -1533,14 +1536,11 @@ function stepUI(){const el=q("#cg-dstep");if(!el)return;const def=D.tool&&DTOOLS
   const num=D.cm?`${i*2+(mv?2:1)} of ${n*2}`:`${i+1} of ${n}`;// a mouse has no separate "move" steps
   el.innerHTML=`<span class="ds-n">${num}</span><span class="ds-t">${t}</span><button class="ds-x" aria-label="Cancel drawing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`;
   el.classList.add("on");el.querySelector(".ds-x").onclick=()=>setTool(null);dbar()}
-// while a tool is on, the bottom pills become: back, the tool in use, then magnet, hide drawings and keep drawing
-function dbar(){const b=q("#cg-dbar");if(!b)return;const open=q("#cg-card").classList.contains("drawing");if(D.tool)D.last=D.tool;
-  const def=DTOOLS.find(z=>z[0]===(D.tool||D.last||S.dLast||"trend"));if(!D.tool&&!open){b.innerHTML="";return}if(D.tool&&S.dLast!==D.tool){S.dLast=D.tool;quiet()}
-  const ic=(p,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||1.8}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-  b.innerHTML=`<div class="tvb-pill db-l"><button class="tvb-b" data-db="back" aria-label="Stop drawing">${ic('<path d="M15 5l-7 7 7 7"/>',2)}</button><button class="tvb-b db-tool${D.tool?"":" off"}" data-db="tool" data-t="${def[0]}" aria-label="${def[1]}">${ic(def[3])}</button></div>
-  <span class="tvb-gap"></span><div class="tvb-pill db-r"><button class="tvb-b${D.magnet?" on":""}" data-db="magnet" aria-label="Magnet" aria-pressed="${D.magnet}">${ic('<path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/>')}</button>
-  <button class="tvb-b${D.hide?" on":""}" data-db="hide" aria-label="Hide drawings" aria-pressed="${D.hide}">${ic('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'+(D.hide?'<path d="M4 4l16 16"/>':""))}</button>
-  <button class="tvb-b${D.keep?" on":""}" data-db="keep" aria-label="Keep drawing" aria-pressed="${!!D.keep}" title="Keep drawing: the tool stays on after each drawing">${ic('<path d="M4 20l4-1L18 9a2.1 2.1 0 0 0-3-3L5 16z"/><rect x="14" y="15" width="7" height="6" rx="1"/><path d="M15.5 15v-1.5a2 2 0 0 1 4 0V15"/>')}</button></div>`}
+// the bottom row's magnet (only while the drawing tools are open or a drawing is selected) and the button that shows or hides every drawing
+function dbar(){const b=q("#cg-dbar");if(b)b.innerHTML="";if(D.tool){D.last=D.tool;if(S.dLast!==D.tool){S.dLast=D.tool;quiet()}}
+  const c=q("#cg-card"),m=q("#cg-mag"),v=q("#cg-dv");
+  if(m){m.hidden=!(c&&c.classList.contains("drawing"));m.classList.toggle("on",!!D.magnet);m.setAttribute("aria-pressed",!!D.magnet)}
+  if(v){v.classList.toggle("on",!D.hide);v.setAttribute("aria-pressed",!D.hide);v.title=D.hide?"Show drawings":"Hide drawings"}}
 function initDraw(){
   // touch cursor: these listeners run before the chart's own, and keep every touch away from it while a tool is on
   {const el=q("#cg-chart");let tp=null;
@@ -1559,6 +1559,10 @@ function initDraw(){
     ["touchstart","touchmove","touchend"].forEach(k=>el.addEventListener(k,e=>{if((D.cm&&D.tool)||D.drag){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}},{capture:true,passive:false}));
     // (also while a finger drags a drawing or one of its points: otherwise the browser takes the touch over as a page swipe half way)
     void inMain}
+  {const m=q("#cg-mag");if(m)m.onclick=()=>{D.magnet=S.dMag=!D.magnet;save();drawUI();if(D.cm)curShow()}}
+  // show or hide every drawing, like the RSI and Cubes buttons (Dec 21: "with that button I can just turn off ... hide that drawing")
+  {const v=q("#cg-dv");if(v)v.onclick=()=>{D.hide=S.dHide=!D.hide;if(D.hide){D.sel=null;if(D.tool)setTool(null)}save();drawUI();redraw()}}
+  dbar();
   q("#cg-dbar").onclick=e=>{const b=e.target.closest("[data-db]");if(!b)return;const k=b.dataset.db;
     if(k==="back"&&!D.tool){q("#cg-card").classList.remove("drawing");D.sel=null;drawUI();redraw()}
     else if(k==="tool"&&!D.tool){setTool(b.dataset.t||D.last||S.dLast||"trend")}
@@ -1570,10 +1574,13 @@ function initDraw(){
   const tapAt=e=>{const pe=CH.chart.panes()[0].getHTMLElement(),r=pe.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
     if(x<0||y<0||y>r.height||x>CH.chart.paneSize(0).width)return;onChartClick({point:{x,y},paneIndex:0})};
   CH.chart.subscribeCrosshairMove(p=>{if(!D.tool||D.cm)return;if(p&&p.point&&(p.paneIndex||0)===0){const pt=ptAt(p.point.x,p.point.y,true);D.hover=D.pend?ang45(pt):pt;if(!D.mv){D.mv=true;stepUI()}redraw()}});
-  q("#cg-draw").onclick=()=>{const c=q("#cg-card"),on=!c.classList.contains("drawing");c.classList.toggle("drawing",on);if(!on){setTool(null);D.sel=null}drawUI();redraw()};
+  q("#cg-draw").onclick=()=>{const c=q("#cg-card"),on=!c.classList.contains("drawing");c.classList.toggle("drawing",on);if(!on){setTool(null);D.sel=null}
+    else if(!D.magnet){D.magnet=S.dMag=true;save()}// the weak magnet is on each time the drawing tools open (Dec 21)
+    drawUI();redraw()};
   q("#cg-dtools").onclick=e=>{const b=e.target.closest("[data-dt]");if(!b)return;const k=b.dataset.dt;if(k!=="clear")D.clr=false;
     if(k==="close"){q("#cg-card").classList.remove("drawing");D.sel=null;setTool(null)}
-    else if(k==="magnet"){D.magnet=S.dMag=!D.magnet;save();drawUI()}
+    else if(k==="magnet"){D.magnet=S.dMag=!D.magnet;save();drawUI();if(D.cm)curShow()}
+    else if(k==="keep"){D.keep=S.dKeep=!D.keep;save();drawUI()}
     else if(k==="hide"){D.hide=S.dHide=!D.hide;save();D.sel=null;drawUI();redraw()}
     else if(k==="clear"){if(!D.list.length)return;if(D.clr){D.list=[];D.sel=null;D.clr=false;dsave();toast("Drawings deleted")}else{D.clr=true;setTimeout(()=>{if(D.clr){D.clr=false;drawUI()}},3000)}drawUI();redraw()}
     else setTool(D.tool===k?null:k)};
