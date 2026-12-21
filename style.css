@@ -191,6 +191,8 @@ html[data-theme=noir] .cg-card{--tv:#fff;--tv-bg:rgba(255,255,255,.16)}
 body.wide #msg{display:none}
 .cg-plot{position:relative}
 #cg-chart{height:calc(clamp(320px,calc(100svh - 350px),900px) + var(--cgx,0px))}
+/* while drawing, or with a drawing selected, the browser leaves every touch on the chart to the page (Dec 21: a drag "just stops") */
+#cg-chart.dsel{touch-action:none}
 .cg-legend{position:absolute;left:10px;top:8px;right:84px;z-index:3;pointer-events:none;font-size:12px;line-height:1.45;color:var(--ink);text-shadow:0 0 3px var(--card),0 0 3px var(--card)}
 .cg-legend .lg1{font-size:13px;color:var(--ink)}.cg-legend .lg1 b{font-weight:700}
 .cg-legend .lg2{display:flex;flex-wrap:wrap;gap:0 9px;color:var(--muted)}
