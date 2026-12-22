@@ -682,7 +682,7 @@ nav .in.gl>button svg{transition:color .22s .06s}
   .cg-toast,.cg-toast.on,.gl>.glide,nav .in.gl>button svg{transition:none}}
 
 /* Nostr: Sync button on the chart, shown only while changes wait to be saved to the relays */
-.ns-chip{position:absolute;top:6px;right:68px;z-index:6;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--tv-line);box-shadow:0 1px 4px rgba(0,0,0,.12);display:inline-flex;align-items:center;gap:6px}
+.ns-chip{position:absolute;top:6px;right:100px;z-index:6;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--tv-line);box-shadow:0 1px 4px rgba(0,0,0,.12);display:inline-flex;align-items:center;gap:6px}
 .ns-chip[hidden]{display:none}
 .ns-chip.dirty::before{content:"";width:7px;height:7px;border-radius:50%;background:#f7a600}
 .ns-chip.busy{color:var(--muted)}
@@ -841,3 +841,6 @@ html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2
 @media (max-width:370px){#cg-sc #cg-rsi{min-width:auto}#cg-sc #cg-rsi.lng{font-size:11px;letter-spacing:-.03em;padding-left:4px;padding-right:4px}}
 @media (max-width:340px){#cg-sc #cg-rsi.lng{font-size:9.5px;letter-spacing:-.04em;padding-left:3px;padding-right:3px}}
 @media (max-width:340px){.cg-card.drawing #cg-sc button[data-sc]{padding-left:3.5px;padding-right:3.5px}}
+/* Dec 22: light/dark button at the chart's top right; the Nostr sync button sits just left of it */
+#cg-thm{position:absolute;top:6px;right:68px;z-index:6;width:26px;height:26px;padding:0;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);background:var(--card);border:1px solid var(--tv-line);box-shadow:0 1px 4px rgba(0,0,0,.12);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#cg-thm svg{width:15px;height:15px}

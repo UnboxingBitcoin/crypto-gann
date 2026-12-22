@@ -199,6 +199,18 @@ async def main():
             # Dec 22: a last close that is this period's open is left out
             dup = await pg.evaluate("(()=>{const L=CH.kp.lv;return L.filter(l=>/^P[DWMQ]C$/.test(l.lab)&&L.some(m=>m.lab===l.lab[1]+'O'&&Math.abs(m.p-l.p)<=Math.abs(m.p)*1e-6)).length})()")
             ok(dup == 0, f"no last close on top of this period's open (got {dup})")
+            # Dec 22: light/dark button at the chart's top right; the symbol's name is no longer in the top-left legend
+            th = await pg.evaluate("(()=>{const b=document.querySelector('#cg-thm');if(!b)return null;const d0=document.documentElement.getAttribute('data-theme');b.click();const d1=document.documentElement.getAttribute('data-theme');b.click();const d2=document.documentElement.getAttribute('data-theme');return[d0,d1,d2]})()")
+            ok(th is not None and th[0] != th[1] and th[2] == th[0], f"the light/dark button switches the theme and back (got {th})")
+            ok(await pg.evaluate("!document.querySelector('#cg-legend .lg1').textContent.includes(String(window.CG.S.sym))"), "the top-left legend no longer repeats the symbol's name")
+            # Dec 22: double-tap empty space on the price chart hides every indicator, and again brings them back
+            r0 = await pg.evaluate("window.CG.S.inds.filter(x=>!x.hide).map(x=>x.u).join()")
+            pb = await pg.evaluate("(()=>{const e=CH.chart.panes()[0].getHTMLElement().getBoundingClientRect();return[e.left+e.width*.15,e.top+e.height*.85]})()")
+            await pg.mouse.dblclick(pb[0], pb[1]); await pg.wait_for_timeout(500)
+            r1 = await pg.evaluate("window.CG.S.inds.filter(x=>!x.hide).length")
+            await pg.mouse.dblclick(pb[0], pb[1]); await pg.wait_for_timeout(500)
+            r2 = await pg.evaluate("window.CG.S.inds.filter(x=>!x.hide).map(x=>x.u).join()")
+            ok(r0 != "" and r1 == 0 and r2 == r0, f"double-tap hides every indicator and brings the same ones back (got {r0!r}, {r1}, {r2!r})")
             # Dec 22: a line comment once swallowed the Key levels colour (x.fillStyle) after it on the same line
             src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "chart.js"), encoding="utf-8").read()
             ok(all("//" not in ln.split("x.fillStyle=hh")[0] for ln in src.splitlines() if "x.fillStyle=hh" in ln), "Key levels colour is set (no comment hides it)")
