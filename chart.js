@@ -474,17 +474,17 @@ class KeyPrim{
   paneViews(){return[this.pv]}
   draw(target){const s=this.series,inst=this.inst;if(!s||!inst||!this.lv.length)return;const p=instP(inst),dk=colors().dark;
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
-      x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";
+      x.font=`400 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";// thin text (Dec 22: "Keep it 1x pixel thickness")
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
         const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a*(l.cur?.5:1));/* this period's lines at half */x.fillStyle=hh;
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
         x.fillRect(X0,Y-Math.floor(w/2),m.width-X0,w);// filled on the device pixel grid like the Cubes lines: a crisp 1 px line, not a 2 px blur
-        if(p.lab){const g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7)g.t.push(l.lab);else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:Math.min(1,Math.max(.7,c.a))})}}
+        if(p.lab){const la=Math.max(.05,c.a*(l.cur?.5:1)),g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7){g.t.push(l.lab);g.a=Math.max(g.a,la)}else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:la})}}
       // labels at the right end of the lines, in the empty space after the latest candle. Levels at the same price share one label
       // ("QL ML WL DL 91,394.94") so labels stay next to their lines on long timeframes; close labels step down so none covers another
       x.setLineDash([]);x.textAlign="right";
-      for(const g of labs){const ty=Math.max(g.Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.globalAlpha=g.a;x.fillStyle=g.c;x.fillText(g.t.join(" ")+" "+fp(g.p),m.width-Math.round(6*hr),ty)}
+      for(const g of labs){const ty=Math.max(g.Y-Math.round(2*vr),lastY+Math.round(11*vr));lastY=ty;x.globalAlpha=g.a;x.fillStyle=g.c;x.fillText(g.t.join(" "),m.width-Math.round(6*hr),ty)}// Dec 22: the name only, like "DO", at its line's opacity ("only the label, no price level")
       x.textAlign="left";
       x.setLineDash([]);x.globalAlpha=1})}
 }
@@ -735,7 +735,7 @@ function legend(p){
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i];if(!b)return;// a stale index while another symbol loads
   const pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
-  let h=`<div class="lg1"><b>${esc(symLab(S.sym))}</b> · ${tf().l} · ${CH.src||""}${frLeg()}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
+  let h=`<div class="lg1">${tf().l} · ${CH.src||""}${frLeg()}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span></div>`;
   const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
     :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
@@ -795,6 +795,11 @@ q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.close
   if(s){e.stopPropagation();openSettings(+s.dataset.set)}else if(d){e.stopPropagation();removeInd(+d.dataset.del)}});
 
 /* ---------- indicator list & settings (sheet) ---------- */
+// Dec 22: double-tap empty space on the price chart hides every indicator; a second double-tap brings the same ones back
+// ("If I double tap there, the indicator just hides it, and then double tap again, bring back the indicators")
+function indsToggle(){const on=S.inds.filter(x=>!x.hide);if(on.length){S.indsOff=on.map(x=>x.u);on.forEach(x=>{x.hide=true})}
+  else{const u=S.indsOff||[];if(!u.length)return;S.inds.forEach(x=>{if(u.includes(x.u))x.hide=false});S.indsOff=null}
+  save();toolbar();buildInds();gannAttach();legend()}
 function changed(id){save();toolbar();if(id==="gann")gannAttach();else buildInds();legend()}
 function gannAttach(){// Cubes & Squares only draws on top of the candles, so turning it on or off leaves the chart as it is
   if(!CH.chart||!CH.main)return;if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
@@ -1217,6 +1222,14 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   try{if(on)localStorage.setItem("cg-theme-light",cur)}catch(e){}
   let back="pista";try{back=localStorage.getItem("cg-theme-light")||"pista"}catch(e){}
   if(window.applyTheme)applyTheme(on?"noir":back);COL=null;chartTheme();redraw()}
+// Dec 22: a light/dark button at the chart's top right, beside the Nostr sync button ("one button at the very top right beside the
+// nostr sync button ... I can turn off the dark and light mode")
+(function(){const pl=q("#cg-card .cg-plot");if(!pl||q("#cg-thm"))return;const b=document.createElement("button");b.id="cg-thm";b.type="button";
+  const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+    MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>';
+  const ic=()=>{const d=["night","noir"].includes(document.documentElement.getAttribute("data-theme"));b.title=d?"Light mode":"Dark mode";b.setAttribute("aria-label",b.title);b.innerHTML=d?SUN:MOON};
+  b.onclick=()=>{setDark(!["night","noir"].includes(document.documentElement.getAttribute("data-theme")));ic()};pl.appendChild(b);ic();
+  try{new MutationObserver(ic).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}})();
 function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart",body);
   const draw=()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide),a=CH.chart&&CH.chart.priceScale("right",0).options().autoScale;
     const dk=colors().dark;
@@ -1806,6 +1819,8 @@ function create(){
   mainSeries();chartTheme();
   // the legend follows the crosshair once per frame: a finger scrolling the chart moves the crosshair many times a frame, and
   // rebuilding the legend each time made dragging slow on phones (Dec 20)
+  if(CH.chart.subscribeDblClick)CH.chart.subscribeDblClick(p=>{if(!p||!p.point||(p.paneIndex||0)!==0||D.tool||D.drag)return;
+    if(D.list.some(d=>serOf(d)===CH.main&&hit(d,p.point.x,p.point.y)<14))return;indsToggle()});
   let cmP=null,cmF=0;
   // the legend is built again only when the candle it shows changes: a pan with no crosshair keeps showing the latest candle
   let lgK="";CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP,b=CH.bars[CH.bars.length-1];
