@@ -432,7 +432,8 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
       out.push(...c.filter(x=>x.p>=lp).sort((a,b)=>a.p-b.p).slice(0,N),...c.filter(x=>x.p<lp).sort((a,b)=>b.p-a.p).slice(0,N))};
     old(grp(wk,LL.wk),b=>sW.has(b.k)||b.s<now-371*864e5,fw,1,"W",ot=>{const d=dd(ot);return d.getUTCDate()+MN[d.getUTCMonth()]+y2(ot)});
     old(grp(mo,LL.mo),b=>sM.has(b.k)||b.s<now-8*366*864e5,fm,2,"M",ot=>MN[dd(ot).getUTCMonth()]+y2(ot));
-    old(grp(qt,LL.mo),b=>sQ.has(b.k),fm,3,"Q",ot=>"Q"+(Math.floor(dd(ot).getUTCMonth()/3)+1)+"'"+y2(ot));
+    // Dec 22: old quarters are off unless turned on ("too many quarterly lines ... give the option ... by default keep it off")
+    if(p.oQ)old(grp(qt,LL.mo),b=>sQ.has(b.k),fm,3,"Q",ot=>"Q"+(Math.floor(dd(ot).getUTCMonth()/3)+1)+"'"+y2(ot));
     old(grp(yr,LL.mo),b=>b.k===yNow,fm,4,"Y",ot=>String(yr(ot)))}
   return out}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
