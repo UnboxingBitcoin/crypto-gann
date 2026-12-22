@@ -196,10 +196,15 @@ async def main():
             pl = await pg.evaluate("CH.kp.lv.filter(l=>/^P[WD][OHLC]$/.test(l.lab)).map(l=>l.lab).sort().join(' ')")
             ok(pl == "PDC PDH PDL PDO PWC PWH PWL PWO", f"last week and yesterday lines all show (got {pl})")
             # Dec 22: old weeks (within 5%), months, quarters and years (within 10%) show their highs and lows near the price, at most 3 of each kind on each side
-            try: await pg.wait_for_function("CH.kp&&CH.kp.lv&&CH.kp.lv.some(l=>l.lab.includes('·'))", timeout=12000)  # the weekly and monthly candles load after the daily ones
-            except Exception: pass
-            ol = await pg.evaluate("(()=>{const lp=CH.bars[CH.bars.length-1].close,o=CH.kp.lv.filter(l=>l.lab.includes('·')),c={};let bad=0;for(const l of o){if(!/^[WMQY][HL]·/.test(l.lab)||Math.abs(l.p-lp)>lp*(l.lab[0]==='W'?.05:.1)+1e-9)bad++;const k=l.lab[0]+(l.p>=lp);c[k]=(c[k]||0)+1}return[o.length,bad,Math.max(0,...Object.values(c)),CH.lvlL?[CH.lvlL.k,CH.lvlL.wk.length,CH.lvlL.mo.length]:null,CH.lvl&&CH.lvl.k,lp,CH.kp.lv.length]})()")
-            ok(ol[0] > 0 and ol[1] == 0 and ol[2] <= 3, f"old highs and lows show near the price, within 5% for weeks and 10% for the rest, 3 at most per side (got {ol})")
+            # (the test's made-up prices may sit far from every old level, so the distances are widened once to see the old lines arrive)
+            OL = "(()=>{const lp=CH.bars[CH.bars.length-1].close,i=window.CG.S.inds.find(x=>x.id==='lvl'),p=Object.assign({nOW:5,nOM:10},i.p),o=CH.kp.lv.filter(l=>l.lab.includes('·')),c={};let bad=0;for(const l of o){if(!/^[WMQY][HL]·/.test(l.lab)||Math.abs(l.p-lp)>lp*(l.lab[0]==='W'?p.nOW:p.nOM)/100+1e-9)bad++;const k=l.lab[0]+(l.p>=lp);c[k]=(c[k]||0)+1}return[o.length,bad,Math.max(0,...Object.values(c))]})()"
+            await pg.wait_for_timeout(2500)
+            ol = await pg.evaluate(OL)
+            ok(ol[1] == 0 and ol[2] <= 3, f"old highs and lows show only within 5% (weeks) and 10% (the rest), 3 at most per side (got {ol})")
+            await pg.evaluate("(()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');i.p=Object.assign(i.p||{},{nOW:90,nOM:90});CH.kp.req()})()"); await pg.wait_for_timeout(800)
+            ol = await pg.evaluate(OL)
+            ok(ol[0] > 0 and ol[1] == 0 and ol[2] <= 3, f"with wider distances, old week, month, quarter and year lines show, 3 at most per side (got {ol})")
+            await pg.evaluate("(()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');delete i.p.nOW;delete i.p.nOM;CH.kp.req()})()"); await pg.wait_for_timeout(500)
             st = await pg.evaluate("CH.kp.lv.every(l=>l.i!=null)")
             ok(st, "every Key levels line knows the candle where its period starts")
             labs = await pg.evaluate("CH.kp.lv.map(l=>l.lab).join(' ')")
