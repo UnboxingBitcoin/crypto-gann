@@ -114,9 +114,13 @@ function mkTf(k){const m=/^(\d{1,3})([mhdwM])$/.exec(k||"");if(!m)return null;co
   const T=n*U[2],[b,bm]=BNI.filter(([,x])=>T%x===0).pop(),c=CBG.filter(x=>T/1000%x===0).pop();
   return{k,l:lab,sec:T/1000,b,n:T/bm>1?T/bm:undefined,cb:c,g:{ms:T},c:1}}
 const unitOf=t=>t.k.replace(/\d+/,"");
-function allTfs(){const a=TFS.slice();S.cust.forEach(k=>{if(!a.some(t=>t.k===k)){const t=mkTf(k);if(t)a.push(t)}});
+// Dec 22 ("the chart's movement is not smooth"): every drawing point and level asks for the timeframe on every frame of a pan, so the
+// sorted list is kept until the custom intervals change, and the current timeframe until it changes
+const TFC={k:null,a:null,t:null,f:null};
+function allTfs(){const ck=S.cust.join(",");if(TFC.k===ck&&TFC.a)return TFC.a;TFC.k=ck;TFC.t=null;return TFC.a=allTfs0()}
+function allTfs0(){const a=TFS.slice();S.cust.forEach(k=>{if(!a.some(t=>t.k===k)){const t=mkTf(k);if(t)a.push(t)}});
   const o="mhdwM";return a.sort((x,y)=>o.indexOf(unitOf(x))-o.indexOf(unitOf(y))||x.sec-y.sec)}
-const tf=()=>allTfs().find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d");
+const tf=()=>{const a=allTfs();if(TFC.t&&TFC.f===S.tf)return TFC.t;TFC.f=S.tf;return TFC.t=a.find(t=>t.k===S.tf)||TFS.find(t=>t.k==="1d")};
 const tzOff=()=>-new Date().getTimezoneOffset()*60;
 // Intraday bars are shown in local time (like TradingView); daily and longer stay on UTC dates.
 const toT=(ms,t)=>Math.floor(ms/1000)+(t.sec<86400?tzOff():0);
@@ -479,7 +483,8 @@ class GannPrim{
     if(k!==this.k){this.k=k;this.lv=gannLevels(this.inst,lo,hi);
       this.tags=this.lv.map(l=>{const col=gColI(this.inst,l.ci);return{t:axF(l.p),bc:mix30(col,C.bg)}});this.av=null}// tags at 30% ("i will only prefer cube price label of it is 30% opaque"), mixed into the background so the scale's numbers don't show through
     const s=this.series,show=p.lab&&!p.whole;if(!show){this.av=[];return}
-    const ys=stackY(this.lv.map(l=>s.priceToCoordinate(l.p)),s);this.ys=ys;
+    const y0=this.lv.map(l=>s.priceToCoordinate(l.p)),yk=y0.map(v=>v==null?"n":Math.round(v)).join(",")+"|"+(CH.chart?CH.chart.paneSize(0).height:0);
+    if(yk!==this.yk||!this.ys){this.yk=yk;this.ys=stackY(y0,s)}// the same places as the last frame (a sideways pan): the label column is kept
     if(!this.av||this.av.length!==this.lv.length){const tc=C.ink;
       this.av=this.lv.map((l,i)=>({coordinate:()=>this.ys[i]??-100,text:()=>this.tags[i].t,textColor:()=>tc,backColor:()=>this.tags[i].bc,visible:()=>this.ys[i]!=null,tickVisible:()=>false}))}}
   paneViews(){return[this.pv]}
@@ -1782,9 +1787,14 @@ function create(){
   // the legend follows the crosshair once per frame: a finger scrolling the chart moves the crosshair many times a frame, and
   // rebuilding the legend each time made dragging slow on phones (Dec 20)
   let cmP=null,cmF=0;
-  CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP;legend(p);if(window.cgAlerts)cgAlerts.cross(p)})});
+  // the legend is built again only when the candle it shows changes: a pan with no crosshair keeps showing the latest candle
+  let lgK="";CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP,b=CH.bars[CH.bars.length-1];
+    const k=(p&&p.time!=null?p.time:"L")+"|"+CH.bars.length+"|"+(b&&b.close)+"|"+S.tf+"|"+S.inds.length;
+    // while the chart is being moved, the legend waits until it stops (rebuilding it on every frame cost more than drawing the chart)
+    if(performance.now()-(CH.panAt||0)<160){clearTimeout(CH.lgT);CH.lgT=setTimeout(()=>{lgK="";legend(cmP)},180)}
+    else if(k!==lgK){lgK=k;legend(p)}if(window.cgAlerts)cgAlerts.cross(p)})});
   CH.chart.subscribeClick(p=>{if(window.cgAlerts)cgAlerts.tap(p)});
-  CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;
+  CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;CH.panAt=performance.now();
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
   // after a drag on the price column (or a panel divider) the Auto button and panel legends follow
