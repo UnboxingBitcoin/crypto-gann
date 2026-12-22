@@ -51,6 +51,8 @@ if(!S.gnC){S.gnC=1;S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},
 if(!S.lv50){S.lv50=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{delete g.w;if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"80":c})})}
 // Dec 20: Key levels lines at 30% ("50% is still strong, make it 30%"): each saved colour keeps its hue at 30%
 if(!S.lv30){S.lv30=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"4d":c})})}
+// Dec 22: Key levels colours at 50% once; this period's lines draw at half of that ("today's ... 25% opacity, and the yesterday's ... 50%")
+if(!S.lv50b){S.lv50b=1;(S.inds||[]).filter(x=>x&&x.id==="lvl").forEach(g=>{if(Array.isArray(g.c))g.c=g.c.map(c=>{const m=/^#([0-9a-f]{6})/i.exec(String(c||""));return m?"#"+m[1]+"80":c})})}
 if(!S.gn50){S.gn50=1;const fx=g=>{if(!g)return;g.p=Object.assign(g.p||{},{lw:1,opP:50,opS:50,opT:50,op:50})};(S.inds||[]).filter(x=>x&&x.id==="gann").forEach(fx);if(S.gannP)fx(S.gannP)}// Dec 20: white and yellow candles become the dark-mode default ("make it default in dark mode")
 if(!Array.isArray(S.inds)){// first visit, or settings from the first version of the tab
   const o=saved.ind||{vol:true},a=[];let u=1;
@@ -420,8 +422,9 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // line only turn on if price is near 3% of the level")
   const nr=Math.max(0,+p.near||3)/100,near=v=>lp==null||Math.abs(v-lp)<=lp*nr;
   const put=(arr,cur,pre,ci,tag)=>{const a=arr[arr.length-1],b=arr[arr.length-2],o=[];
-    if(cur&&a){let h=a.h,l=a.l;if(lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}o.push({p:a.o,lab:tag+"O",ci,s:a.s},{p:h,lab:tag+"H",ci,s:a.s},{p:l,lab:tag+"L",ci,s:a.s})}
-    if(pre&&b)o.push({p:b.o,lab:"P"+tag+"O",ci,s:b.s},{p:b.h,lab:"P"+tag+"H",ci,s:b.s},{p:b.l,lab:"P"+tag+"L",ci,s:b.s},{p:b.c,lab:"P"+tag+"C",ci,s:b.s});
+    if(cur&&a){let h=a.h,l=a.l;if(lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}o.push({p:a.o,lab:tag+"O",ci,s:a.s,cur:1},{p:h,lab:tag+"H",ci,s:a.s,cur:1},{p:l,lab:tag+"L",ci,s:a.s,cur:1})}
+    // Dec 22: the last period's close is left out when it is this period's open ("daily open is there, so previous day close should not be there")
+    if(pre&&b){o.push({p:b.o,lab:"P"+tag+"O",ci,s:b.s},{p:b.h,lab:"P"+tag+"H",ci,s:b.s},{p:b.l,lab:"P"+tag+"L",ci,s:b.s});if(!(cur&&a&&Math.abs(a.o-b.c)<=Math.abs(a.o)*1e-6))o.push({p:b.c,lab:"P"+tag+"C",ci,s:b.s})}
     // Dec 21: yesterday's and last week's open, high, low and close always show ("why previous weekly low high open is not marked");
     // the % rule now keeps only today's and this week's lines near the price (setting "Yesterday and last week: always show")
     for(const x of o)if(ci>1||near(x.p)||(p.pAll!==false&&x.lab[0]==="P"))out.push(x)};
@@ -453,10 +456,13 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     // Dec 22: old months only from the last 12 ("I don't want the old 2024's month high and low"); older ones are the years' job
     old(grp(mo,LL.mo),b=>sM.has(b.k)||b.s<now-mB*31*864e5,fm,2,"M",ot=>MN[dd(ot).getUTCMonth()]+y2(ot));
     old(grp(wk,LL.wk),b=>sW.has(b.k)||b.s<now-371*864e5,fw,1,"W",ot=>{const d=dd(ot);return d.getUTCDate()+MN[d.getUTCMonth()]+y2(ot)})}
-  return out}
+  // Dec 22: switches for the high and low lines and the open and close lines, of every kind ("one button will turn off high and low,
+  // and the other button will turn off the open and close")
+  const kd=l=>l.lab.includes("·")?l.lab[1]:l.lab[l.lab.length-1];
+  return out.filter(l=>{const k=kd(l);return k==="H"||k==="L"?p.hl!==false:p.oc!==false})}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
 function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
-const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
+const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity (this period: half)</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
 function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c);if(m)return{h:"#"+m[1],a:m[2]?parseInt(m[2],16)/255:1};
   m=/rgba?\(([^)]+)\)/.exec(c);if(m){const v=m[1].split(",").map(Number);return{h:`rgb(${v[0]},${v[1]},${v[2]})`,a:v[3]??1}}return{h:c,a:1}}
 class KeyPrim{
@@ -471,7 +477,7 @@ class KeyPrim{
       x.font=`600 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
-        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a);x.fillStyle=hh;
+        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a*(l.cur?.5:1));// this period's lines at halfx.fillStyle=hh;
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
         x.fillRect(X0,Y-Math.floor(w/2),m.width-X0,w);// filled on the device pixel grid like the Cubes lines: a crisp 1 px line, not a 2 px blur
         if(p.lab){const g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7)g.t.push(l.lab);else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:Math.min(1,Math.max(.7,c.a))})}}
