@@ -1246,8 +1246,8 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
     CN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v4M7 15v6M17 3v3M17 13v8"/><rect x="5" y="7" width="4" height="8" rx=".6"/><rect x="15" y="6" width="4" height="7" rx=".6" fill="currentColor"/></svg>';
   const ln=()=>S.type==="line"||S.type==="area",ic=()=>{b.title=ln()?"Candles":"Line chart";b.setAttribute("aria-label",b.title);b.innerHTML=ln()?CN:LN};
   b.onclick=()=>{if(ln())setType(S.typeBar&&S.typeBar!=="line"&&S.typeBar!=="area"?S.typeBar:"candles");else{S.typeBar=S.type;setType("line")}ic()};pl.appendChild(b);ic();CH.ctyIc=ic;
-  // both buttons centred in the price column, whatever its width; the Nostr sync chip just left of the column
-  const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-26)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
+  // both buttons centred in the price column, 32 px with 10 px between (Dec 22: "make them little bit bigger with little bit more spacing"), whatever its width; the Nostr sync chip just left of the column
+  const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-32)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
     if(t&&t.style.right!==r)t.style.right=r;if(b.style.right!==r)b.style.right=r;if(c){const cr=(w+6)+"px";if(c.style.right!==cr)c.style.right=cr}};
   setInterval(fit,700);setTimeout(fit,300)})();
 function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart",body);
