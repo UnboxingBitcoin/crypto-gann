@@ -194,7 +194,14 @@ async def main():
             ok(far == 0, f"no line of today or this week further than 3% from the price (got {far})")
             # Dec 21: yesterday's and last week's open, high, low and close always show
             pl = await pg.evaluate("CH.kp.lv.filter(l=>/^P[WD][OHLC]$/.test(l.lab)).map(l=>l.lab).sort().join(' ')")
-            ok(pl == "PDC PDH PDL PDO PWC PWH PWL PWO", f"last week and yesterday lines all show (got {pl})")
+            ok(set("PDH PDL PDO PWH PWL PWO".split()) <= set(pl.split()), f"last week and yesterday lines all show (got {pl})")
+            # Dec 22: a last close that is this period's open is left out
+            dup = await pg.evaluate("(()=>{const L=CH.kp.lv;return L.filter(l=>/^P[DWMQ]C$/.test(l.lab)&&L.some(m=>m.lab===l.lab[1]+'O'&&Math.abs(m.p-l.p)<=Math.abs(m.p)*1e-6)).length})()")
+            ok(dup == 0, f"no last close on top of this period's open (got {dup})")
+            ok(await pg.evaluate("CH.kp.lv.some(l=>l.cur)&&CH.kp.lv.some(l=>!l.cur)"), "this period's lines are marked to draw at half the opacity")
+            # Dec 22: switches for high and low lines, and open and close lines
+            hk = await pg.evaluate("(async()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');i.p=i.p||{};const kd=l=>l.lab.includes('·')?l.lab[1]:l.lab[l.lab.length-1];i.p.hl=false;CH.kp.req();await new Promise(r=>setTimeout(r,500));const a=CH.kp.lv.some(l=>'HL'.includes(kd(l)));i.p.hl=true;i.p.oc=false;CH.kp.req();await new Promise(r=>setTimeout(r,500));const b=CH.kp.lv.some(l=>'OC'.includes(kd(l)));delete i.p.hl;delete i.p.oc;CH.kp.req();await new Promise(r=>setTimeout(r,500));return[a,b,CH.kp.lv.length>0]})()")
+            ok(hk == [False, False, True], f"the high-and-low and open-and-close switches each hide their lines (got {hk})")
             # Dec 22: old weeks (within 5%), months, quarters and years (within 10%) show their highs and lows near the price, at most 3 of each kind on each side
             # (the test's made-up prices may sit far from every old level, so the distances are widened once to see the old lines arrive)
             OL = "(()=>{const lp=CH.bars[CH.bars.length-1].close,i=window.CG.S.inds.find(x=>x.id==='lvl'),p=Object.assign({nOW:5,nOM:10},i.p),o=CH.kp.lv.filter(l=>l.lab.includes('·')),c={};let bad=0;for(const l of o){if(!/^([WMQ][HL]|Y[OHLC])·/.test(l.lab)||(l.lab[0]!=='Y'&&Math.abs(l.p-lp)>lp*(l.lab[0]==='W'?p.nOW:p.nOM)/100+1e-9))bad++;if(!/^Y[OC]/.test(l.lab)){const k=l.lab[0]+(l.p>=lp);c[k]=(c[k]||0)+1}}return[o.length,bad,Math.max(0,...Object.values(c))]})()"
@@ -223,17 +230,17 @@ async def main():
             st = await pg.evaluate("CH.kp.lv.every(l=>l.i!=null)")
             ok(st, "every Key levels line knows the candle where its period starts")
             labs = await pg.evaluate("CH.kp.lv.map(l=>l.lab).join(' ')")
-            ok(" QO " in " "+labs+" " and " PQC " in " "+labs+" ", "quarter levels are there: QO, QH, QL and PQO..PQC")
+            ok(" QO " in " "+labs+" " and " PQO " in " "+labs+" ", "quarter levels are there: QO, QH, QL and PQO..PQC")
             ok(await pg.evaluate("CH.kp.lv.every(l=>!l.dash)"), "no dashed key levels")
             cols = await pg.evaluate("[0,1,2,3].map((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))")
-            ok(cols == ["#0000004d", "#4caf504d", "#f236454d", "#9c27b04d"], f"key level colours: day black, week green, month red, quarter purple, all 30% (got {cols})")
+            ok(cols == ["#00000080", "#4caf5080", "#f2364580", "#9c27b080"], f"key level colours: day black, week green, month red, quarter purple, all 50% (this period's lines draw at half) (got {cols})")
             await pg.evaluate("[...document.querySelectorAll('.lg-r[data-u]')].find(r=>r.dataset.u==String(window.CG.S.inds.find(x=>x.id==='lvl').u)).querySelector('[data-set]').click()"); await pg.wait_for_timeout(500)
             ok(await pg.evaluate("document.querySelectorAll('[data-op]').length")==5, "settings has an opacity slider for each of the 5 groups (day, week, month, quarter, year)")
             ok(await pg.evaluate("['nOW','nOM','oN'].every(k=>document.querySelector(`.cg-sheet input[type=number][data-k=${k}]`))"), "settings has the old-level distances and count")
             await pg.evaluate("(()=>{const r=document.querySelector('[data-op=\"0\"]');r.value=100;r.dispatchEvent(new Event('input',{bubbles:true}))})()"); await pg.wait_for_timeout(300)
             ok(await pg.evaluate("((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))(0)")=="#000000", "slider at 100% makes the day colour solid")
-            await pg.evaluate("(()=>{const r=document.querySelector('[data-op=\"0\"]');r.value=30;r.dispatchEvent(new Event('input',{bubbles:true}))})()"); await pg.wait_for_timeout(300)
-            ok(await pg.evaluate("((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))(0)")=="#0000004d", "slider back at 30%")
+            await pg.evaluate("(()=>{const r=document.querySelector('[data-op=\"0\"]');r.value=50;r.dispatchEvent(new Event('input',{bubbles:true}))})()"); await pg.wait_for_timeout(300)
+            ok(await pg.evaluate("((c=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');return(i.c&&i.c[c])||window.IND.find(d=>d.id==='lvl').colors[c]}))(0)")=="#00000080", "slider back at 50%")
             await pg.evaluate("(document.querySelector('[data-act=done]')||{click(){}}).click()"); await pg.wait_for_timeout(300)
             await pg.click("#cg-lvl"); await pg.wait_for_timeout(500)
             # the longer-timeframe wheel sits left of the shorter one
