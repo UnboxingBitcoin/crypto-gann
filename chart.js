@@ -429,16 +429,27 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
   // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
   // and quarter are left out (they have their own lines above), and so is this year. Nearest few of each kind above and below the price
-  const LL=CH.lvlL;if(p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100;
+  const LL=CH.lvlL;if(p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100,
+      gap=Math.max(0,+(p.oGap??7))/100,mB=Math.max(1,Math.round(+p.oMn||12));
     const yr=ot=>new Date(ot+O).getUTCFullYear(),MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],dd=ot=>new Date(ot+O),y2=ot=>String(yr(ot)).slice(2);
     const skip=a=>new Set(a.slice(-2).map(x=>x.k)),sW=skip(W),sM=skip(M),sQ=skip(Q),yNow=r.length?yr(r[r.length-1].ot):null,now=r.length?r[r.length-1].ot:Date.now();
+    // Dec 22: an old line within 7% of an old line already placed is left out ("if you mark one high or one low, then the next ... is
+    // within ... 7%, then you should not mark it. Apply this logic everywhere"). Years are placed first, then quarters, months, weeks,
+    // so the bigger period wins
+    const kept=[],free=v=>!kept.some(k=>Math.abs(k-v)<=Math.max(k,v)*gap),add=x=>{kept.push(x.p);out.push(x)};
     const old=(arr,sk,f,ci,tag,nm)=>{const c=[];for(const b of arr){if(sk(b))continue;for(const[v,hl]of[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c.push({p:v,lab:tag+hl+"·"+nm(b.s),ci,s:b.s})}
-      out.push(...c.filter(x=>x.p>=lp).sort((a,b)=>a.p-b.p).slice(0,N),...c.filter(x=>x.p<lp).sort((a,b)=>b.p-a.p).slice(0,N))};
-    old(grp(wk,LL.wk),b=>sW.has(b.k)||b.s<now-371*864e5,fw,1,"W",ot=>{const d=dd(ot);return d.getUTCDate()+MN[d.getUTCMonth()]+y2(ot)});
-    old(grp(mo,LL.mo),b=>sM.has(b.k)||b.s<now-8*366*864e5,fm,2,"M",ot=>MN[dd(ot).getUTCMonth()]+y2(ot));
+      for(const side of[c.filter(x=>x.p>=lp).sort((a,b)=>a.p-b.p),c.filter(x=>x.p<lp).sort((a,b)=>b.p-a.p)]){let n=0;for(const x of side){if(n>=N)break;if(free(x.p)){add(x);n++}}}};
+    const Y=grp(yr,LL.mo).filter(b=>b.k!==yNow);
+    // Dec 22: the closest old year high above the price and the closest old year low below it always show, however far
+    // ("2024 Low in the current btc chart should be marked"): the next big levels either way
+    if(p.yAll!==false){let up=null,dn=null;for(const b of Y){if(b.h>lp&&(!up||b.h<up.h))up=b;if(b.l<lp&&(!dn||b.l>dn.l))dn=b}
+      if(up)add({p:up.h,lab:"YH·"+yr(up.s),ci:4,s:up.s});if(dn&&free(dn.l))add({p:dn.l,lab:"YL·"+yr(dn.s),ci:4,s:dn.s})}
+    old(Y,()=>false,fm,4,"Y",ot=>String(yr(ot)));
     // Dec 22: old quarters are off unless turned on ("too many quarterly lines ... give the option ... by default keep it off")
     if(p.oQ)old(grp(qt,LL.mo),b=>sQ.has(b.k),fm,3,"Q",ot=>"Q"+(Math.floor(dd(ot).getUTCMonth()/3)+1)+"'"+y2(ot));
-    old(grp(yr,LL.mo),b=>b.k===yNow,fm,4,"Y",ot=>String(yr(ot)))}
+    // Dec 22: old months only from the last 12 ("I don't want the old 2024's month high and low"); older ones are the years' job
+    old(grp(mo,LL.mo),b=>sM.has(b.k)||b.s<now-mB*31*864e5,fm,2,"M",ot=>MN[dd(ot).getUTCMonth()]+y2(ot));
+    old(grp(wk,LL.wk),b=>sW.has(b.k)||b.s<now-371*864e5,fw,1,"W",ot=>{const d=dd(ot);return d.getUTCDate()+MN[d.getUTCMonth()]+y2(ot)})}
   return out}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
 function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
