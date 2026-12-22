@@ -418,6 +418,10 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   const O=0,wk=ot=>Math.floor(((ot+O)/864e5+3)/7),mo=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*12+d.getUTCMonth()},qt=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*4+Math.floor(d.getUTCMonth()/3)};
   const grp=(f,rr=r)=>{const out=[];for(const b of rr){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
   const D=r.map(b=>({s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),Q=grp(qt),out=[];
+  // Dec 22: half-year lines ("half yearly and annually lines"): months from the monthly history, then this period's days, so the
+  // current half-year is up to date
+  const hy=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*2+Math.floor(d.getUTCMonth()/6)},L0=CH.lvlL,m1=r.length?mo(r[0].ot)+1:0,
+    HY=L0&&L0.k===L.k&&L0.mo.length?grp(hy,L0.mo.filter(b=>mo(b.ot)<m1).concat(r.filter(b=>mo(b.ot)>=m1))):[];
   // Dec 20: each line starts at its own period's first candle (s), and day and week lines show only near the price ("daily and weekly
   // line only turn on if price is near 3% of the level")
   const nr=Math.max(0,+p.near||3)/100,near=v=>lp==null||Math.abs(v-lp)<=lp*nr;
@@ -428,7 +432,7 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     // Dec 21: yesterday's and last week's open, high, low and close always show ("why previous weekly low high open is not marked");
     // the % rule now keeps only today's and this week's lines near the price (setting "Yesterday and last week: always show")
     for(const x of o)if(ci>1||near(x.p)||(p.pAll!==false&&x.lab[0]==="P"))out.push(x)};
-  put(Q,p.Q,p.PQ,3,"Q");put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");
+  put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q");put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");
   // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
   // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
   // and quarter are left out (they have their own lines above), and so is this year. Nearest few of each kind above and below the price
@@ -459,7 +463,10 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Dec 22: switches for the high and low lines and the open and close lines, of every kind ("one button will turn off high and low,
   // and the other button will turn off the open and close")
   const kd=l=>l.lab.includes("·")?l.lab[1]:l.lab[l.lab.length-1];
-  return out.filter(l=>{const k=kd(l);return k==="H"||k==="L"?p.hl!==false:p.oc!==false})}
+  // Dec 22: only lines from periods bigger than the chart's timeframe ("if I'm on a daily time frame, then only the weekly, monthly,
+  // and only the higher time frame ... lines will be there"); on 12M the year lines stay, as nothing is bigger. Setting to turn it off
+  const PER=[864e2,6048e2,2592e3,7776e3,31536e3,15552e3],ts=(tf()||{}).sec||0,big=l=>p.tfOnly===false||PER[l.ci]>ts||(l.ci===4&&ts>=PER[4]);
+  return out.filter(l=>{const k=kd(l);return big(l)&&(k==="H"||k==="L"?p.hl!==false:p.oc!==false)})}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
 function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
 const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity (this period: half)</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
