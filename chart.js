@@ -437,14 +437,15 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     // within ... 7%, then you should not mark it. Apply this logic everywhere"). Years are placed first, then quarters, months, weeks,
     // so the bigger period wins
     const kept=[],free=v=>!kept.some(k=>Math.abs(k-v)<=Math.max(k,v)*gap),add=x=>{kept.push(x.p);out.push(x)};
-    const old=(arr,sk,f,ci,tag,nm)=>{const c=[];for(const b of arr){if(sk(b))continue;for(const[v,hl]of[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c.push({p:v,lab:tag+hl+"·"+nm(b.s),ci,s:b.s})}
+    const old=(arr,sk,f,ci,tag,nm,oc)=>{const c=[];for(const b of arr){if(sk(b))continue;for(const[v,hl]of oc?[[b.o,"O"],[b.h,"H"],[b.l,"L"],[b.c,"C"]]:[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c.push({p:v,lab:tag+hl+"·"+nm(b.s),ci,s:b.s})}
       for(const side of[c.filter(x=>x.p>=lp).sort((a,b)=>a.p-b.p),c.filter(x=>x.p<lp).sort((a,b)=>b.p-a.p)]){let n=0;for(const x of side){if(n>=N)break;if(free(x.p)){add(x);n++}}}};
     const Y=grp(yr,LL.mo).filter(b=>b.k!==yNow);
     // Dec 22: the closest old year high above the price and the closest old year low below it always show, however far
     // ("2024 Low in the current btc chart should be marked"): the next big levels either way
     if(p.yAll!==false){let up=null,dn=null;for(const b of Y){if(b.h>lp&&(!up||b.h<up.h))up=b;if(b.l<lp&&(!dn||b.l>dn.l))dn=b}
       if(up)add({p:up.h,lab:"YH·"+yr(up.s),ci:4,s:up.s});if(dn&&free(dn.l))add({p:dn.l,lab:"YL·"+yr(dn.s),ci:4,s:dn.s})}
-    old(Y,()=>false,fm,4,"Y",ot=>String(yr(ot)));
+    // Dec 22: old years' open and close too, when turned on ("I want an option that can turn on the open and yearly close")
+    old(Y,()=>false,fm,4,"Y",ot=>String(yr(ot)),!!p.yOC);
     // Dec 22: old quarters are off unless turned on ("too many quarterly lines ... give the option ... by default keep it off")
     if(p.oQ)old(grp(qt,LL.mo),b=>sQ.has(b.k),fm,3,"Q",ot=>"Q"+(Math.floor(dd(ot).getUTCMonth()/3)+1)+"'"+y2(ot));
     // Dec 22: old months only from the last 12 ("I don't want the old 2024's month high and low"); older ones are the years' job
