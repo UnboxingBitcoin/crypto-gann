@@ -804,7 +804,9 @@ q("#cg-card")&&q("#cg-card").addEventListener("click",e=>{const s=e.target.close
 /* ---------- indicator list & settings (sheet) ---------- */
 // Dec 22: double-tap empty space on the price chart hides every indicator; a second double-tap brings the same ones back
 // ("If I double tap there, the indicator just hides it, and then double tap again, bring back the indicators")
-function indsToggle(){const on=S.inds.filter(x=>!x.hide);if(on.length){S.indsOff=on.map(x=>x.u);on.forEach(x=>{x.hide=true})}
+// Dec 22 (later): only the indicators in their own panel below (RSI, MACD ...); drawings, Cubes, Key levels and lines on the price
+// chart stay ("only bring back and hide the indicators like rsi and macd which have different panel below")
+function indsToggle(){const on=S.inds.filter(x=>!x.hide&&(DEF(x.id)||{}).group==="pane");if(on.length){S.indsOff=on.map(x=>x.u);on.forEach(x=>{x.hide=true})}
   else{const u=S.indsOff||[];if(!u.length)return;S.inds.forEach(x=>{if(u.includes(x.u))x.hide=false});S.indsOff=null}
   save();toolbar();buildInds();gannAttach();legend()}
 function changed(id){save();toolbar();if(id==="gann")gannAttach();else buildInds();legend()}
@@ -1237,6 +1239,17 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   const ic=()=>{const d=["night","noir"].includes(document.documentElement.getAttribute("data-theme"));b.title=d?"Light mode":"Dark mode";b.setAttribute("aria-label",b.title);b.innerHTML=d?SUN:MOON};
   b.onclick=()=>{setDark(!["night","noir"].includes(document.documentElement.getAttribute("data-theme")));ic()};pl.appendChild(b);ic();
   try{new MutationObserver(ic).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}})();
+// Dec 22: the light/dark button and a candle/line button sit in the price column at the top right ("Need a option to convert chart
+// into candle and line with a button here ... put that light and dark button here on the price column")
+(function(){const pl=q("#cg-card .cg-plot");if(!pl||q("#cg-cty"))return;const b=document.createElement("button");b.id="cg-cty";b.type="button";
+  const LN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 4 8-9"/></svg>',
+    CN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v4M7 15v6M17 3v3M17 13v8"/><rect x="5" y="7" width="4" height="8" rx=".6"/><rect x="15" y="6" width="4" height="7" rx=".6" fill="currentColor"/></svg>';
+  const ln=()=>S.type==="line"||S.type==="area",ic=()=>{b.title=ln()?"Candles":"Line chart";b.setAttribute("aria-label",b.title);b.innerHTML=ln()?CN:LN};
+  b.onclick=()=>{if(ln())setType(S.typeBar&&S.typeBar!=="line"&&S.typeBar!=="area"?S.typeBar:"candles");else{S.typeBar=S.type;setType("line")}ic()};pl.appendChild(b);ic();CH.ctyIc=ic;
+  // both buttons centred in the price column, whatever its width; the Nostr sync chip just left of the column
+  const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-26)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
+    if(t&&t.style.right!==r)t.style.right=r;if(b.style.right!==r)b.style.right=r;if(c){const cr=(w+6)+"px";if(c.style.right!==cr)c.style.right=cr}};
+  setInterval(fit,700);setTimeout(fit,300)})();
 function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart",body);
   const draw=()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide),a=CH.chart&&CH.chart.priceScale("right",0).options().autoScale;
     const dk=colors().dark;
@@ -1274,7 +1287,7 @@ function scaleApply(k){if(!CH.chart)return;const ps=CH.chart.priceScale("right",
   if(keep){const L=x=>Math.log10(Math.abs(x)+1e-4)+4;try{ps.setVisibleRange(S.log?{from:L(keep.from),to:L(keep.to)}:keep)}catch(e){}}
   (S.inds||[]).forEach(x=>{if(x._pane)try{CH.chart.priceScale("right",x._pane).applyOptions({invertScale:!!S.inv})}catch(_){}});// Invert flips every indicator panel with the price
   syncAuto();legend()}
-function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
+function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(CH.ctyIc)CH.ctyIc();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
 
 function toolbar(){
   tfBar();
