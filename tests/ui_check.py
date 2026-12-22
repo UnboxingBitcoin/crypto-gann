@@ -197,12 +197,16 @@ async def main():
             ok(pl == "PDC PDH PDL PDO PWC PWH PWL PWO", f"last week and yesterday lines all show (got {pl})")
             # Dec 22: old weeks (within 5%), months, quarters and years (within 10%) show their highs and lows near the price, at most 3 of each kind on each side
             # (the test's made-up prices may sit far from every old level, so the distances are widened once to see the old lines arrive)
-            OL = "(()=>{const lp=CH.bars[CH.bars.length-1].close,i=window.CG.S.inds.find(x=>x.id==='lvl'),p=Object.assign({nOW:5,nOM:10},i.p),o=CH.kp.lv.filter(l=>l.lab.includes('·')),c={};let bad=0;for(const l of o){if(!/^([WMQ][HL]|Y[OHLC])·/.test(l.lab)||(l.lab[0]!=='Y'&&Math.abs(l.p-lp)>lp*(l.lab[0]==='W'?p.nOW:p.nOM)/100+1e-9))bad++;const k=l.lab[0]+(l.p>=lp);c[k]=(c[k]||0)+1}return[o.length,bad,Math.max(0,...Object.values(c))]})()"
+            OL = "(()=>{const lp=CH.bars[CH.bars.length-1].close,i=window.CG.S.inds.find(x=>x.id==='lvl'),p=Object.assign({nOW:5,nOM:10},i.p),o=CH.kp.lv.filter(l=>l.lab.includes('·')),c={};let bad=0;for(const l of o){if(!/^([WMQ][HL]|Y[OHLC])·/.test(l.lab)||(l.lab[0]!=='Y'&&Math.abs(l.p-lp)>lp*(l.lab[0]==='W'?p.nOW:p.nOM)/100+1e-9))bad++;if(!/^Y[OC]/.test(l.lab)){const k=l.lab[0]+(l.p>=lp);c[k]=(c[k]||0)+1}}return[o.length,bad,Math.max(0,...Object.values(c))]})()"
             await pg.wait_for_timeout(2500)
             ol = await pg.evaluate(OL)
             ok(ol[1] == 0 and ol[2] <= 3, f"old highs and lows show only within 5% (weeks) and 10% (the rest), 3 at most per side (got {ol})")
             ok(await pg.evaluate("!CH.kp.lv.some(l=>/^Q[HL]·/.test(l.lab))"), "old quarter lines are off by default")
             ok(await pg.evaluate("!CH.kp.lv.some(l=>/^Y[OC]·/.test(l.lab))"), "old year open and close lines are off by default")
+            # Dec 22: once on, year open and close lines skip the 7% gap (within 10% of the price, nearest 3 each side)
+            await pg.evaluate("(()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');i.p=i.p||{};i.p.yOC=true;CH.kp.req()})()"); await pg.wait_for_timeout(600)
+            yoc = await pg.evaluate("(()=>{const lp=CH.bars[CH.bars.length-1].close,M=CH.lvlL.mo,y=ot=>new Date(ot+0).getUTCFullYear(),now=y(M[M.length-1].ot),Y={};for(const b of M){const k=y(b.ot);if(k===now)continue;if(!Y[k])Y[k]={o:b.open};Y[k].c=b.close}const v=[];for(const k in Y)for(const z of[Y[k].o,Y[k].c])if(Math.abs(z-lp)<=lp*.1)v.push(z);const want=Math.min(3,v.filter(z=>z>=lp).length)+Math.min(3,v.filter(z=>z<lp).length),got=CH.kp.lv.filter(l=>/^Y[OC]·/.test(l.lab)).length;const i=window.CG.S.inds.find(x=>x.id==='lvl');delete i.p.yOC;CH.kp.req();return[got,want]})()")
+            ok(yoc[0] == yoc[1], f"year open and close lines within 10% all show, whatever the 7% gap (got {yoc})")
             yn = await pg.evaluate("(()=>{const lp=CH.bars[CH.bars.length-1].close,y=CH.kp.lv.filter(l=>/^Y[HL]·/.test(l.lab));return[y.some(l=>l.lab[1]==='H'&&l.p>lp),y.some(l=>l.lab[1]==='L'&&l.p<lp),y.length]})()")
             ok(yn[0] or yn[1], f"the nearest old year high above or low below shows at any distance (got {yn})")
             gp = await pg.evaluate("(()=>{const v=CH.kp.lv.filter(l=>l.lab.includes('·')).map(l=>l.p).sort((a,b)=>a-b);let m=1;for(let i=1;i<v.length;i++)m=Math.min(m,(v[i]-v[i-1])/v[i]);return[v.length,+m.toFixed(3)]})()")
