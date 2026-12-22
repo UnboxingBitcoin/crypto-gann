@@ -845,3 +845,13 @@ html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2
 #cg-thm,#cg-cty{position:absolute;top:6px;right:10px;z-index:6;width:32px;height:32px;padding:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);background:var(--card);border:1px solid var(--tv-line);box-shadow:0 1px 4px rgba(0,0,0,.12);cursor:pointer;-webkit-tap-highlight-color:transparent}
 #cg-thm svg,#cg-cty svg{width:18px;height:18px}
 #cg-cty{top:48px}/* below the light/dark button, in the price column (Dec 22) */
+
+/* Dec 22: in dark mode the accent is white, so text on it turns black (selected watchlist, the counts on the indicator and alert
+   buttons, and the rest): "When dark mode is on, selected watchlist font should be black" */
+html[data-theme=noir] :is(.cg-n,.pk-b.pri,.wl-ch.on,.cg-sc button.on,.ns-btn,.cg-al-plus:hover,.cg-al-n){color:#000}
+html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
+/* Dec 22: RSI button smaller, Cubes and Indicators buttons bigger ("make rsi button smaller and instead make cube and indicator button
+   little bit bigger") */
+#cg-sc #cg-rsi{min-width:0;padding-left:6px;padding-right:6px;font-size:11px}
+@media (min-width:371px){#cg-sc #cg-gann{width:38px;min-width:38px;flex:none}#cg-sc #cg-gann svg{width:19px;height:19px}}/* small phones keep the old size, so RSI still fits */
+.cg-tvb #cg-fx svg{width:27px;height:27px}
