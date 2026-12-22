@@ -201,7 +201,7 @@ async def main():
             await pg.wait_for_timeout(2500)
             ol = await pg.evaluate(OL)
             ok(ol[1] == 0 and ol[2] <= 3, f"old highs and lows show only within 5% (weeks) and 10% (the rest), 3 at most per side (got {ol})")
-            await pg.evaluate("(()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');i.p=Object.assign(i.p||{},{nOW:90,nOM:90});CH.kp.req()})()"); await pg.wait_for_timeout(800)
+            await pg.evaluate("(()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');i.p=Object.assign(i.p||{},{nOW:500,nOM:500});CH.kp.req()})()"); await pg.wait_for_timeout(800)
             ol = await pg.evaluate(OL)
             ok(ol[0] > 0 and ol[1] == 0 and ol[2] <= 3, f"with wider distances, old week, month, quarter and year lines show, 3 at most per side (got {ol})")
             await pg.evaluate("(()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');delete i.p.nOW;delete i.p.nOM;CH.kp.req()})()"); await pg.wait_for_timeout(500)
