@@ -1,3 +1,4 @@
+import os
 """UI regression checks for the Gann chart tab (Crypto Gann and India Gann).
 Runs the site from this folder with sample candles (no network), then checks the things that broke before:
 the 18-bar space right of the latest candle, the bottom bar fitting on small phones, panel heights,
@@ -198,6 +199,9 @@ async def main():
             # Dec 22: a last close that is this period's open is left out
             dup = await pg.evaluate("(()=>{const L=CH.kp.lv;return L.filter(l=>/^P[DWMQ]C$/.test(l.lab)&&L.some(m=>m.lab===l.lab[1]+'O'&&Math.abs(m.p-l.p)<=Math.abs(m.p)*1e-6)).length})()")
             ok(dup == 0, f"no last close on top of this period's open (got {dup})")
+            # Dec 22: a line comment once swallowed the Key levels colour (x.fillStyle) after it on the same line
+            src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "chart.js"), encoding="utf-8").read()
+            ok(all("//" not in ln.split("x.fillStyle=hh")[0] for ln in src.splitlines() if "x.fillStyle=hh" in ln), "Key levels colour is set (no comment hides it)")
             ok(await pg.evaluate("CH.kp.lv.some(l=>l.cur)&&CH.kp.lv.some(l=>!l.cur)"), "this period's lines are marked to draw at half the opacity")
             # Dec 22: switches for high and low lines, and open and close lines
             hk = await pg.evaluate("(async()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');i.p=i.p||{};const kd=l=>l.lab.includes('·')?l.lab[1]:l.lab[l.lab.length-1];i.p.hl=false;CH.kp.req();await new Promise(r=>setTimeout(r,500));const a=CH.kp.lv.some(l=>'HL'.includes(kd(l)));i.p.hl=true;i.p.oc=false;CH.kp.req();await new Promise(r=>setTimeout(r,500));const b=CH.kp.lv.some(l=>'OC'.includes(kd(l)));delete i.p.hl;delete i.p.oc;CH.kp.req();await new Promise(r=>setTimeout(r,500));return[a,b,CH.kp.lv.length>0]})()")
@@ -216,8 +220,9 @@ async def main():
             ok(yoc[0] == yoc[1], f"year open and close lines within 10% all show, whatever the 7% gap (got {yoc})")
             yn = await pg.evaluate("(()=>{const lp=CH.bars[CH.bars.length-1].close,y=CH.kp.lv.filter(l=>/^Y[HL]·/.test(l.lab));return[y.some(l=>l.lab[1]==='H'&&l.p>lp),y.some(l=>l.lab[1]==='L'&&l.p<lp),y.length]})()")
             ok(yn[0] or yn[1], f"the nearest old year high above or low below shows at any distance (got {yn})")
-            gp = await pg.evaluate("(()=>{const v=CH.kp.lv.filter(l=>l.lab.includes('·')).map(l=>l.p).sort((a,b)=>a-b);let m=1;for(let i=1;i<v.length;i++)m=Math.min(m,(v[i]-v[i-1])/v[i]);return[v.length,+m.toFixed(3)]})()")
-            ok(gp[0] < 2 or gp[1] > 0.07, f"old lines sit at least 7% apart (got {gp})")
+            await pg.wait_for_timeout(500)  # (the open and close check just above turned its lines off again)
+            gp = await pg.evaluate("(()=>{const v=CH.kp.lv.filter(l=>l.lab.includes('·')&&!/^Y[OC]/.test(l.lab)).map(l=>l.p).sort((a,b)=>a-b);let m=1;for(let i=1;i<v.length;i++)m=Math.min(m,(v[i]-v[i-1])/v[i]);return[v.length,+m.toFixed(3),CH.kp.lv.filter(l=>l.lab.includes('·')).map(l=>l.lab+':'+l.p.toFixed(1)).join(' ')]})()")
+            ok(gp[0] < 2 or gp[1] >= 0.07, f"old lines sit at least 7% apart (got {gp})")
             await pg.evaluate("(()=>{const i=window.CG.S.inds.find(x=>x.id==='lvl');i.p=Object.assign(i.p||{},{nOW:500,nOM:500,oQ:true,oGap:0,yOC:true});CH.kp.req()})()"); await pg.wait_for_timeout(800)
             ol = await pg.evaluate(OL)
             ok(ol[0] > 0 and ol[1] == 0 and ol[2] <= 4, f"with wider distances, old week, month, quarter and year lines show, 3 at most per side (4 for years: the nearest year line comes on top) (got {ol})")
