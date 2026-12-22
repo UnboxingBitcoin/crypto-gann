@@ -853,5 +853,4 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 /* Dec 22: RSI button smaller, Cubes and Indicators buttons bigger ("make rsi button smaller and instead make cube and indicator button
    little bit bigger") */
 #cg-sc #cg-rsi{min-width:0;padding-left:6px;padding-right:6px;font-size:11px}
-@media (min-width:371px){#cg-sc #cg-gann{width:38px;min-width:38px;flex:none}#cg-sc #cg-gann svg{width:19px;height:19px}}/* small phones keep the old size, so RSI still fits */
-.cg-tvb #cg-fx svg{width:27px;height:27px}
+@media (min-width:371px){#cg-sc :is(#cg-gann,#cg-dv){width:38px;min-width:38px;flex:none}#cg-sc :is(#cg-gann,#cg-dv) svg{width:19px;height:19px}}/* Dec 23: the drawings button too ("the button on the left of the cube button"); the Indicators icon back to its old size *//* small phones keep the old size, so RSI still fits */
