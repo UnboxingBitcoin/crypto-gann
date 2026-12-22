@@ -399,12 +399,18 @@ function stackY(ys,s){// price-column labels side by side in a column like Tradi
    month's high and low follow the live price. Daily candles come from the exchange once a minute while it is on. */
 async function lvlDaily(){const t=allTfs().find(z=>z.k==="1d");return bnKlines(t,"limit=200")}
 const lvlKey=()=>String(S.sym);
+// Dec 22: weekly and monthly history for the old levels ("whenever the price enters the new territory ... the old monthly and old weekly
+// and old quarterly and old yearly lines should be active"): a year of weeks, all the months there are. Fetched again every 30 minutes
+async function lvlLong(){const A=allTfs(),w=A.find(z=>z.k==="1w"),m=A.find(z=>z.k==="1M");
+  const[wk,mo]=await Promise.all([bnKlines(w,"limit=60"),bnKlines(m,"limit=240")]);return{wk,mo}}
 async function lvlLoad(force){const k=lvlKey();if(!force&&CH.lvl&&CH.lvl.k===k&&Date.now()-CH.lvl.at<6e4)return;if(CH.lvlBusy===k)return;CH.lvlBusy=k;
-  try{const rows=await lvlDaily();if(k!==lvlKey())return;CH.lvl={k,at:Date.now(),rows:rows.filter(r=>r&&r.high>0).sort((a,b)=>a.ot-b.ot)};if(CH.kp&&CH.kp.req)CH.kp.req()}catch(e){}finally{CH.lvlBusy=null}}
+  try{const rows=await lvlDaily();if(k!==lvlKey())return;CH.lvl={k,at:Date.now(),rows:rows.filter(r=>r&&r.high>0).sort((a,b)=>a.ot-b.ot)};if(CH.kp&&CH.kp.req)CH.kp.req();
+    if(!CH.lvlL||CH.lvlL.k!==k||Date.now()-CH.lvlL.at>18e5){try{const L2=await lvlLong();if(k===lvlKey()){const ok=a=>(a||[]).filter(r=>r&&r.high>0).sort((x,y)=>x.ot-y.ot);
+      CH.lvlL={k,at:Date.now(),wk:ok(L2.wk),mo:ok(L2.mo)};if(CH.kp&&CH.kp.req)CH.kp.req()}}catch(e){}}}catch(e){}finally{CH.lvlBusy=null}}
 setInterval(()=>{if(S.inds.some(x=>x.id==="lvl"&&!x.hide)&&!document.hidden)lvlLoad(true)},6e4);
 function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)return[];const p=instP(inst),r=L.rows,last=CH.bars[CH.bars.length-1],lp=last?last.close:null;
   const O=0,wk=ot=>Math.floor(((ot+O)/864e5+3)/7),mo=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*12+d.getUTCMonth()},qt=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*4+Math.floor(d.getUTCMonth()/3)};
-  const grp=f=>{const out=[];for(const b of r){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
+  const grp=(f,rr=r)=>{const out=[];for(const b of rr){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
   const D=r.map(b=>({s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),Q=grp(qt),out=[];
   // Dec 20: each line starts at its own period's first candle (s), and day and week lines show only near the price ("daily and weekly
   // line only turn on if price is near 3% of the level")
@@ -415,7 +421,20 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     // Dec 21: yesterday's and last week's open, high, low and close always show ("why previous weekly low high open is not marked");
     // the % rule now keeps only today's and this week's lines near the price (setting "Yesterday and last week: always show")
     for(const x of o)if(ci>1||near(x.p)||(p.pAll!==false&&x.lab[0]==="P"))out.push(x)};
-  put(Q,p.Q,p.PQ,3,"Q");put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");return out}
+  put(Q,p.Q,p.PQ,3,"Q");put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");
+  // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
+  // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
+  // and quarter are left out (they have their own lines above), and so is this year. Nearest few of each kind above and below the price
+  const LL=CH.lvlL;if(p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100;
+    const yr=ot=>new Date(ot+O).getUTCFullYear(),MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],dd=ot=>new Date(ot+O),y2=ot=>String(yr(ot)).slice(2);
+    const skip=a=>new Set(a.slice(-2).map(x=>x.k)),sW=skip(W),sM=skip(M),sQ=skip(Q),yNow=r.length?yr(r[r.length-1].ot):null,now=r.length?r[r.length-1].ot:Date.now();
+    const old=(arr,sk,f,ci,tag,nm)=>{const c=[];for(const b of arr){if(sk(b))continue;for(const[v,hl]of[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c.push({p:v,lab:tag+hl+"·"+nm(b.s),ci,s:b.s})}
+      out.push(...c.filter(x=>x.p>=lp).sort((a,b)=>a.p-b.p).slice(0,N),...c.filter(x=>x.p<lp).sort((a,b)=>b.p-a.p).slice(0,N))};
+    old(grp(wk,LL.wk),b=>sW.has(b.k)||b.s<now-371*864e5,fw,1,"W",ot=>{const d=dd(ot);return d.getUTCDate()+MN[d.getUTCMonth()]+y2(ot)});
+    old(grp(mo,LL.mo),b=>sM.has(b.k)||b.s<now-8*366*864e5,fm,2,"M",ot=>MN[dd(ot).getUTCMonth()]+y2(ot));
+    old(grp(qt,LL.mo),b=>sQ.has(b.k),fm,3,"Q",ot=>"Q"+(Math.floor(dd(ot).getUTCMonth()/3)+1)+"'"+y2(ot));
+    old(grp(yr,LL.mo),b=>b.k===yNow,fm,4,"Y",ot=>String(yr(ot)))}
+  return out}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
 function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
 const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
@@ -424,7 +443,7 @@ function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
 class KeyPrim{
   constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
-  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
+  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,CH.lvlL&&CH.lvlL.at,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
     // worked out again only when the levels' data, the latest price or the settings change, not on every frame of a drag (Dec 20)
     if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst);for(const l of this.lv)l.i=barAt(l.s)}}
   paneViews(){return[this.pv]}
@@ -865,7 +884,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
   if(d.id==="lvl"){
     h+=`<div class="st-g">Levels</div>`+d.params.filter(x=>x.b&&x.k!=="lab").map(x=>`<label class="st-r"><input type="checkbox" data-k="${x.k}" ${p[x.k]?"checked":""}><span>${esc(x.l)}</span></label>`).join("");
     h+=`<div class="st-g">Colour and thickness</div>`+d.cnames.map((n,ci)=>`<label class="st-r"><span>${esc(n)}</span>${swatch(ci,instC(inst,ci),n+" colour")}${wSel(ci,instW(inst,ci,1))}</label>`+opRow(inst,ci,n)).join("");
-    const nx=d.params.find(x=>x.k==="near");if(nx)h+=`<label class="st-r"><span>${esc(nx.l)}</span><input type="number" inputmode="decimal" data-k="near" value="${p.near}" min="${nx.min}" max="${nx.max}" step="${nx.step}"></label>`;
+    h+=d.params.filter(x=>!x.b).map(nx=>`<label class="st-r"><span>${esc(nx.l)}</span><input type="number" inputmode="decimal" data-k="${nx.k}" value="${p[nx.k]}" min="${nx.min}" max="${nx.max}" step="${nx.step}"></label>`).join("");
     h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label>`;
   }else if(d.id==="gann"){
     const dkm=colors().dark;// colours and cube opacities shown and changed are the ones for the mode in use
