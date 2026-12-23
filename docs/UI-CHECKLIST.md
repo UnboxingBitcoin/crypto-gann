@@ -190,3 +190,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - 22 Dec 2026: light/dark and candle/line buttons 32 px with 10 px between them; Sync chip lined up with the top button. India Gann: menus get the grip bar and the light blue selected-choice style, same as Crypto Gann.
 - 22 Dec 2026: dark mode: black text on the white accent (selected watchlist, indicator and alert counts, sign-in button); RSI button smaller, Cubes button bigger (phones over 370 px), Indicators icon bigger.
 - 23 Dec 2026: drawings button (left of Cubes) as big as Cubes (38 px, phones over 370 px); Indicators icon back to its old size.
+- 23 Dec 2026: a second candle/line button at the top right of the first indicator panel (RSI, MACD), just left of its number column; same switch as the main one, hidden when no panel is open.
