@@ -5,7 +5,11 @@
 (()=>{
 // The vendored chart library has two small changes: zoom and price-column drag scaled by these numbers (1.4 = 40% faster).
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
-const LIB="vendor/lightweight-charts.standalone.production.js?v=3",INDJS="indicators.js?v=17";
+// Dec 23 (speed): on very sharp phone screens (3 device pixels per point) the chart drew 9 pixels for each one; painting them was most
+// of the work while panning. The chart's canvases now draw at 2 pixels per point at most (still sharp; 44% of the pixels at 3x)
+self.__lwcDprF=r=>{const d=r||window.devicePixelRatio||1;return d>2.05?2/d:1};
+const PRE=n=>{const l=document.querySelector(`link[rel=preload][href^="${n}"]`);return l&&l.getAttribute("href")};// Dec 23: the address the page preloads, so the file is downloaded once
+const LIB=PRE("vendor/lightweight-charts")||"vendor/lightweight-charts.standalone.production.js?v=4",INDJS=PRE("indicators.js")||"indicators.js?v=24";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -737,6 +741,21 @@ function cRoll(el,b,i,p){const t=fp(b.close),live=i===CH.bars.length-1&&!(p&&p.t
   if(R.k!==k){Object.assign(R,{k,t,c:b.close,h:esc(t),at:0});return R.h}
   if(t===R.t)return Date.now()-R.at<450?R.h:esc(t);// keep a roll on screen until it has finished
   R.h=cgMotion.roll(R.t,t,b.close>=R.c);R.t=t;R.c=b.close;R.at=Date.now();return R.h}
+// Dec 23 (speed): the legend and price texts change on every price tick. Rebuilding them with innerHTML made the phone restyle the
+// whole legend each time (about a quarter of the work per tick in tests). morph() keeps the existing elements and changes only the
+// text and attributes that differ; a part whose shape changed (a new indicator row, the rolling digits) is swapped on its own
+const TPL=document.createElement("template");
+function morph(el,h){if(el._h===h)return;el._h=h;TPL.innerHTML=h;mSync(el,TPL.content)}
+function mSync(a,b){const A=a.childNodes,B=b.childNodes;
+  if(A.length!==B.length){a.replaceChildren(...[...B].map(x=>x.cloneNode(true)));return}
+  for(let i=0;i<A.length;i++){const x=A[i],y=B[i];
+    if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){a.replaceChild(y.cloneNode(true),x);continue}
+    if(x.nodeType===3){if(x.data!==y.data)x.data=y.data;continue}
+    if(x.nodeType!==1)continue;
+    const ya=y.attributes,xa=x.attributes;
+    for(let k=xa.length-1;k>=0;k--){const n=xa[k].name;if(!y.hasAttribute(n))x.removeAttribute(n)}
+    for(let k=0;k<ya.length;k++){const t=ya[k];if(x.getAttribute(t.name)!==t.value)x.setAttribute(t.name,t.value)}
+    mSync(x,y)}}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
@@ -746,14 +765,14 @@ function legend(p){
   const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
     :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
-  if(el._h!==h){el._h=h;el.innerHTML=h}// unchanged text is left alone
+  morph(el,h)// unchanged text is left alone
   // one small legend at the top of each lower panel
   const plot=q(".cg-plot"),out=[];
   if(CH.chart&&CH.panes){const ps=CH.chart.panes(),tops=paneTops();
     for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;out.push([tops[inst._pane]+4,indRow(inst,i)])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
   if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,x])=>{const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
-  else out.forEach(([t,x],k)=>{const d=old[k];if(d.style.top!==t+"px")d.style.top=t+"px";if(d._h!==x){d._h=x;d.innerHTML=x}});
+  else out.forEach(([t,x],k)=>{const d=old[k];if(d.style.top!==t+"px")d.style.top=t+"px";morph(d,x)});
   grips()}
 // Dec 20: the line above each lower panel no longer drags (a swipe meant for the chart kept resizing RSI). A small grip in the middle
 // of that line is the only way to change a panel's height: drag it up for a taller panel, down for a shorter one.
@@ -787,7 +806,7 @@ function symHead(){const n=q("#cg-nm"),nm=symName(S.sym);if(n&&n.textContent!==n
   ["#cg-logo","#cg-wlb"].forEach(s=>{const l=q(s);if(l&&l.dataset.b!==b){l.textContent=b==="BTC"?"₿":b.replace(/^1000+/,"").slice(0,1);l.dataset.b=b}})}
 function header(){symHead();const el=q("#cg-px");if(!el)return;if(!CH.bars.length){el.innerHTML="";return}const b=CH.bars[CH.bars.length-1];
   const c=CH.day?.chg,a=CH.day?.abs,cls=c==null?"":c>=0?"u":"d",sg=c>=0?"+":"";
-  el.innerHTML=`<span class="p ${cls}">${fp(b.close)}</span>${c!=null?`<span class="c ${cls}">${a!=null&&isFinite(a)?`<span class="a">${sg}${fp(a)} </span>`:""}(${sg}${(c*100).toFixed(2)}%)</span>`:""}`;
+  morph(el,`<span class="p ${cls}">${fp(b.close)}</span>${c!=null?`<span class="c ${cls}">${a!=null&&isFinite(a)?`<span class="a">${sg}${fp(a)} </span>`:""}(${sg}${(c*100).toFixed(2)}%)</span>`:""}`);
   document.title=CH.on?`${fp(b.close)} ${symLab(S.sym)} · Crypto Gann`:"Crypto Gann"}
 function foldLegend(){// the arrow under the indicator list folds it up to "⌄ N", like TradingView
   const box=q("#cg-legend .lg-ind"),done=()=>{S.legFold=!S.legFold;quiet();legend()};
@@ -1252,7 +1271,7 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-32)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
     if(t&&t.style.right!==r)t.style.right=r;if(b.style.right!==r)b.style.right=r;if(c){const cr=(w+6)+"px";if(c.style.right!==cr)c.style.right=cr}
     let P=[];try{P=CH.chart.panes()}catch(e){}const e2=P.length>1&&P[1].getHTMLElement&&P[1].getHTMLElement(),er=e2&&e2.getBoundingClientRect();
-    if(er&&er.height>=46){const top=Math.round(er.top-pl.getBoundingClientRect().top+7)+"px",rr=(w+7)+"px";if(b2.style.top!==top)b2.style.top=top;if(b2.style.right!==rr)b2.style.right=rr;b2.hidden=false}else b2.hidden=true};
+    if(er&&er.height>=46){const top=Math.round(er.top-pl.getBoundingClientRect().top+7)+"px",rr=(w+7)+"px";if(b2.style.top!==top)b2.style.top=top;if(b2.style.right!==rr)b2.style.right=rr;if(b2.hidden)b2.hidden=false}else if(!b2.hidden)b2.hidden=true};
   setInterval(fit,400);setTimeout(fit,300)})();
 function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart",body);
   const draw=()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide),a=CH.chart&&CH.chart.priceScale("right",0).options().autoScale;
