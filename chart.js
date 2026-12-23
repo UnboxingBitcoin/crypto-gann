@@ -7,7 +7,7 @@
 self.__lwcZoom=2.1;self.__lwcScale=1.4;
 // Dec 23 (speed): on very sharp phone screens (3 device pixels per point) the chart drew 9 pixels for each one; painting them was most
 // of the work while panning. The chart's canvases now draw at 2 pixels per point at most (still sharp; 44% of the pixels at 3x)
-self.__lwcDprF=r=>{const d=r||window.devicePixelRatio||1;return d>2.05?2/d:1};
+self.__lwcDprF=r=>{const d=r||window.devicePixelRatio||1;return d>2.55?2.5/d:1};
 const PRE=n=>{const l=document.querySelector(`link[rel=preload][href^="${n}"]`);return l&&l.getAttribute("href")};// Dec 23: the address the page preloads, so the file is downloaded once
 const LIB=PRE("vendor/lightweight-charts")||"vendor/lightweight-charts.standalone.production.js?v=4",INDJS=PRE("indicators.js")||"indicators.js?v=24";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
