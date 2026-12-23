@@ -842,9 +842,9 @@ html[data-theme=night] .cg-dstep,html[data-theme=noir] .cg-dstep{background:#2a2
 @media (max-width:340px){#cg-sc #cg-rsi.lng{font-size:9.5px;letter-spacing:-.04em;padding-left:3px;padding-right:3px}}
 @media (max-width:340px){.cg-card.drawing #cg-sc button[data-sc]{padding-left:3.5px;padding-right:3.5px}}
 /* Dec 22: light/dark button at the chart's top right; the Nostr sync button sits just left of it */
-#cg-thm,#cg-cty{position:absolute;top:6px;right:10px;z-index:6;width:32px;height:32px;padding:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);background:var(--card);border:1px solid var(--tv-line);box-shadow:0 1px 4px rgba(0,0,0,.12);cursor:pointer;-webkit-tap-highlight-color:transparent}
-#cg-thm svg,#cg-cty svg{width:18px;height:18px}
-#cg-cty{top:48px}/* below the light/dark button, in the price column (Dec 22) */
+#cg-thm,#cg-cty,#cg-cty2{position:absolute;top:6px;right:10px;z-index:6;width:32px;height:32px;padding:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);background:var(--card);border:1px solid var(--tv-line);box-shadow:0 1px 4px rgba(0,0,0,.12);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#cg-thm svg,#cg-cty svg,#cg-cty2 svg{width:18px;height:18px}
+#cg-cty{top:48px}#cg-cty2[hidden]{display:none}/* below the light/dark button, in the price column (Dec 22) */
 
 /* Dec 22: in dark mode the accent is white, so text on it turns black (selected watchlist, the counts on the indicator and alert
    buttons, and the rest): "When dark mode is on, selected watchlist font should be black" */
