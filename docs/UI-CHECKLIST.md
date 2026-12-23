@@ -191,3 +191,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - 22 Dec 2026: dark mode: black text on the white accent (selected watchlist, indicator and alert counts, sign-in button); RSI button smaller, Cubes button bigger (phones over 370 px), Indicators icon bigger.
 - 23 Dec 2026: drawings button (left of Cubes) as big as Cubes (38 px, phones over 370 px); Indicators icon back to its old size.
 - 23 Dec 2026: a second candle/line button at the top right of the first indicator panel (RSI, MACD), just left of its number column; same switch as the main one, hidden when no panel is open.
+- 23 Dec 2026: faster on phones: chart drawn at 2 pixels per point at most on sharp screens (was up to 3), legend updates only the numbers that change, fonts no longer hold up the first screen, each script downloaded once. Panning 27-37% less work, each price update 24-30% less (tested with 4x slower CPU and a 3x screen).
