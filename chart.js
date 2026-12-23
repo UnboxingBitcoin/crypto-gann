@@ -1105,7 +1105,7 @@ WS.side={keys:()=>S.wls.map(x=>x.n),cur:()=>S.wi,set:i=>{S.wi=i;save();const L=w
 const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
 // a soft tick sound on each wheel step, at 7.5% volume (Dec 13: 20% was too loud, made a quarter of it, then 10% of that; Dec 14: too quiet to hear on iPhone, tried 10% and 70%, user heard 70% and chose "make it at 25%", then "make it even 70% lower") (Web Audio; browsers only allow it after a first tap on the page)
-const SND={ctx:null,buf:null,vol:.03};// Dec 21: "Decrease timeframe wheel click sound by 60%" (was .075)
+const SND={ctx:null,buf:null,vol:.06};// Dec 21: "Decrease timeframe wheel click sound by 60%" (was .075); Dec 23: "Double th volume of timeframe wheel sound tick" (.03 to .06)
 function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
     try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}// same sound as India Gann: 22 ms, 2.2 kHz, respects the silent switch
     for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*t)*.7+(Math.random()*2-1)*.3)*Math.exp(-t*320)}SND.buf=b}
@@ -1256,7 +1256,7 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
     MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>';
   const ic=()=>{const d=["night","noir"].includes(document.documentElement.getAttribute("data-theme"));b.title=d?"Light mode":"Dark mode";b.setAttribute("aria-label",b.title);b.innerHTML=d?SUN:MOON};
-  b.onclick=()=>{setDark(!["night","noir"].includes(document.documentElement.getAttribute("data-theme")));ic()};pl.appendChild(b);ic();
+  b.onclick=()=>{tickSnd();setDark(!["night","noir"].includes(document.documentElement.getAttribute("data-theme")));ic()};/* Dec 23: tick on tap ("Add ticking sound to dark light mode button amd candle line button") */pl.appendChild(b);ic();
   try{new MutationObserver(ic).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}})();
 // Dec 22: the light/dark button and a candle/line button sit in the price column at the top right ("Need a option to convert chart
 // into candle and line with a button here ... put that light and dark button here on the price column")
@@ -1266,7 +1266,7 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   const LN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 4 8-9"/></svg>',
     CN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v4M7 15v6M17 3v3M17 13v8"/><rect x="5" y="7" width="4" height="8" rx=".6"/><rect x="15" y="6" width="4" height="7" rx=".6" fill="currentColor"/></svg>';
   const ln=()=>S.type==="line"||S.type==="area",ic=()=>{for(const x of[b,b2]){x.title=ln()?"Candles":"Line chart";x.setAttribute("aria-label",x.title);x.innerHTML=ln()?CN:LN}};
-  b.onclick=b2.onclick=()=>{if(ln())setType(S.typeBar&&S.typeBar!=="line"&&S.typeBar!=="area"?S.typeBar:"candles");else{S.typeBar=S.type;setType("line")}ic()};pl.appendChild(b);pl.appendChild(b2);ic();CH.ctyIc=ic;
+  b.onclick=b2.onclick=()=>{tickSnd();if(ln())setType(S.typeBar&&S.typeBar!=="line"&&S.typeBar!=="area"?S.typeBar:"candles");else{S.typeBar=S.type;setType("line")}ic()};pl.appendChild(b);pl.appendChild(b2);ic();CH.ctyIc=ic;
   // both buttons centred in the price column, 32 px with 10 px between (Dec 22: "make them little bit bigger with little bit more spacing"), whatever its width; the Nostr sync chip just left of the column
   const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-32)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
     if(t&&t.style.right!==r)t.style.right=r;if(b.style.right!==r)b.style.right=r;if(c){const cr=(w+6)+"px";if(c.style.right!==cr)c.style.right=cr}

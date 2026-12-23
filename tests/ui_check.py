@@ -216,6 +216,12 @@ async def main():
             ok(c3[1] == "line" and c3[2] == c3[0] and c3[3] == "Candles", f"the indicator panel's button switches the chart to a line and back, like the top one (got {c3})")
             th = await pg.evaluate("(()=>{const b=document.querySelector('#cg-thm');if(!b)return null;const d0=document.documentElement.getAttribute('data-theme');b.click();const d1=document.documentElement.getAttribute('data-theme');b.click();const d2=document.documentElement.getAttribute('data-theme');return[d0,d1,d2]})()")
             ok(th is not None and th[0] != th[1] and th[2] == th[0], f"the light/dark button switches the theme and back (got {th})")
+            # Dec 23: the light/dark and candle/line buttons tick when tapped ("Add ticking sound to dark light mode button amd candle line button"), and the wheel tick is twice as loud (gain .06)
+            await pg.evaluate("(()=>{window.__snd=[];const P=(window.AudioContext||window.webkitAudioContext).prototype,o=P.createGain;P.createGain=function(){const g=o.call(this),s=window.__snd;queueMicrotask(()=>s.push(+g.gain.value.toFixed(3)));return g}})()")
+            for sel in ("#cg-thm", "#cg-thm", "#cg-cty", "#cg-cty"):
+                await pg.click(sel); await pg.wait_for_timeout(250)
+            snd = await pg.evaluate("window.__snd")
+            ok(len(snd) >= 3 and all(v == 0.06 for v in snd), f"the light/dark and candle/line buttons tick at the doubled volume (got {snd})")
             ok(await pg.evaluate("!document.querySelector('#cg-legend .lg1').textContent.includes(String(window.CG.S.sym))"), "the top-left legend no longer repeats the symbol's name")
             # Dec 22: double-tap empty space on the price chart hides every indicator, and again brings them back
             await pg.evaluate("(()=>{const S=window.CG.S;if(!S.inds.some(x=>!x.hide&&(window.IND.find(d=>d.id===x.id)||{}).group==='pane'))document.querySelector('#cg-rsi').click()})()"); await pg.wait_for_timeout(500)
