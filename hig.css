@@ -15,3 +15,9 @@
   .cg-legend{text-shadow:0 0 2px var(--card),0 0 4px var(--card),0 0 6px var(--card)}
   #cg-thm,#cg-cty,#cg-cty2,.ns-chip{border-width:1.5px}
 }
+
+/* 4. Reduce Motion (phone setting). Apple: replace sliding, zooming and bouncing with fades. Movement that follows the finger
+   (chart, wheels) still follows it; anything that moves on its own jumps straight to the end, and only fades stay, briefly. */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;scroll-behavior:auto!important;transition-property:opacity!important;transition-duration:.15s!important;transition-delay:0s!important}
+}
