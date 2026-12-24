@@ -21,3 +21,10 @@
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;scroll-behavior:auto!important;transition-property:opacity!important;transition-duration:.15s!important;transition-delay:0s!important}
 }
+
+/* 5. Glass look. Apple: controls that float over content get a see-through, frosted material. The round buttons in the price
+   column and the sync chip blur the chart behind them. Solid again when Reduce Transparency or Increase Contrast is on. */
+#cg-thm,#cg-cty,#cg-cty2,.ns-chip{background:color-mix(in srgb,var(--card) 55%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.8);backdrop-filter:blur(14px) saturate(1.8);
+  border-color:color-mix(in srgb,var(--ink) 12%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.10)}
+:root[data-theme=night] :is(#cg-thm,#cg-cty,#cg-cty2,.ns-chip),:root[data-theme=noir] :is(#cg-thm,#cg-cty,#cg-cty2,.ns-chip){background:color-mix(in srgb,var(--card) 45%,transparent);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.35)}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){#cg-thm,#cg-cty,#cg-cty2,.ns-chip{background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
