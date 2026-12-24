@@ -203,7 +203,12 @@ function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs
   return{dark,bg:dark?(v("--card")||"#000"):"#ffffff",text:(hc?v("--ink"):v("--muted"))||"#555",ink:v("--ink")||"#111",grid:"rgba(0,0,0,0)",
     border:hc?(dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)"):dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
+// Dec 24: the line (and area) chart is white in dark mode, blue in light ("in dark mode I want it to switch to white color")
+const lineCols=()=>({color:colors().dark?"#ffffff":BLUE});
+const areaCols=()=>colors().dark?{lineColor:"#ffffff",topColor:"rgba(255,255,255,.22)",bottomColor:"rgba(255,255,255,.02)"}:{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)"};
 function candleApply(){if(!CH.main)return;const t=S.type;
+  if(t==="line"){try{CH.main.applyOptions(lineCols())}catch(e){}return}
+  if(t==="area"){try{CH.main.applyOptions(areaCols())}catch(e){}return}
   try{if(t==="bars")CH.main.applyOptions({upColor:UP,downColor:DN});else if(t==="hollow")CH.main.applyOptions({downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN});
     else if(t==="candles"||t==="ha"||!t)CH.main.applyOptions({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN})}catch(e){}}
 try{HCQ.addEventListener("change",()=>chartTheme())}catch(e){}
@@ -227,8 +232,8 @@ function mainSeries(){candleCols();
   const L=LightweightCharts,pf=pxFmt();
   if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}if(CH.dps&&CH.dps.has(CH.main)){try{CH.main.detachPrimitive(CH.dps.get(CH.main))}catch(e){}CH.dps.delete(CH.main)}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
-  if(t==="line")s=CH.chart.addSeries(L.LineSeries,{color:BLUE,lineWidth:2,priceFormat:pf,...DOT});
-  else if(t==="area")s=CH.chart.addSeries(L.AreaSeries,{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)",lineWidth:2,priceFormat:pf,...DOT});
+  if(t==="line")s=CH.chart.addSeries(L.LineSeries,{...lineCols(),lineWidth:2,priceFormat:pf,...DOT});
+  else if(t==="area")s=CH.chart.addSeries(L.AreaSeries,{...areaCols(),lineWidth:2,priceFormat:pf,...DOT});
   else if(t==="bars")s=CH.chart.addSeries(L.BarSeries,{upColor:UP,downColor:DN,thinBars:false,priceFormat:pf});
   else if(t==="hollow")s=CH.chart.addSeries(L.CandlestickSeries,{upColor:"rgba(0,0,0,0)",downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN,priceFormat:pf});
   else s=CH.chart.addSeries(L.CandlestickSeries,{upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:pf});
