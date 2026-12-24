@@ -33,5 +33,7 @@
    The chart tab's text uses the phone's own font, with every digit the same width so prices don't jiggle as they change. */
 #cg-card{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Roboto,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 #cg-card :where(button,input,select,textarea){font-family:inherit}
+/* the bottom row of buttons keeps its own font: its labels are measured to fit a 320 px screen, and a wider fallback font would push RSI off the edge */
+#cg-sc{font-family:"Space Grotesk",system-ui,sans-serif}
 .cg-dtools .dt.warn,.cg-wheel .wh-r,.tvb-b .cg-n,.fr-n em,.cg-al-n,.sy-x{font-size:11px}
 @media (max-width:340px){#cg-sc #cg-rsi.lng{font-size:11px;letter-spacing:-.05em}}
