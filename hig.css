@@ -7,3 +7,11 @@
   :where(button,[role=button],.lg-b){position:relative}
   :where(button,[role=button],.lg-b)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);border-radius:inherit}
 }
+
+/* 3. Increase Contrast (phone setting). Apple: text at least 4.5:1 against its background; offer a stronger scheme when Increase Contrast is on.
+   Grey text and thin borders turn close to full strength; the chart's own text and dividers follow (colorsNow in chart.js). */
+@media (prefers-contrast:more){
+  :root,:root[data-theme]{--muted:color-mix(in srgb,var(--ink) 88%,var(--card,#fff));--tv-line:color-mix(in srgb,var(--ink) 45%,transparent);--hair:color-mix(in srgb,var(--ink) 35%,transparent)}
+  .cg-legend{text-shadow:0 0 2px var(--card),0 0 4px var(--card),0 0 6px var(--card)}
+  #cg-thm,#cg-cty,#cg-cty2,.ns-chip{border-width:1.5px}
+}
