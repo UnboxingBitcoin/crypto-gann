@@ -859,32 +859,42 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
    layer it was merged into */
 .cg-legend{will-change:transform;contain:layout style}
 
-/* Dec 24: phone turned sideways ("for the horizontal screen ... remove all the options which are down there ... The idea is to get a
-   maximum screen in a landscape mode"; then: "the horizontal band at the bottom, that consists the ticker changes thing, auto, invert
-   button ... the horizontal time frame bar, and the one vertical time frame bar. But only use that one horizontal panel below in
-   landscape mode"). On a sideways phone in full screen the bottom is one row: the coin (or stock) wheel and the timeframe wheel on the
-   left, the timeframe strip in the middle, Auto and Invert on the right. The weekly-and-longer wheel, the icon pill and the other
-   buttons go, and the chart takes the rest. Turning the phone upright brings everything back. */
+/* Dec 24: phone turned sideways ("The idea is to get a maximum screen in a landscape mode"). On a sideways phone in full screen
+   the bottom is one row and the chart takes the rest; turning the phone upright brings the usual layout back.
+   Row, left to right: the coin (or stock) wheel and the timeframe wheel, a narrow timeframe strip, the icon pill (lists, drawing
+   tools, indicators, alerts, the three dots), then Log, Lvl, Auto, Invert, the drawings button, Cubes and full screen. RSI is left
+   out ("the horizontal time frame is too wide ... add the option for the 3 dots ... and the level and the pen ... RSI, MACD I don't
+   need, but add every other button"). The row runs to the screen's edges; only the chart keeps clear of the camera side. */
 @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
-  .cg-card.full{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto;padding-bottom:calc(env(safe-area-inset-bottom) * .5);padding-left:0!important;padding-right:0!important}
-  /* Dec 24: the bottom row runs to the screen's edges ("there is still space left ... left side and right side. So can you shift that ticker to the far left,
-     and also the horizontal time frame to the left also, and fit a cube button"); only the chart keeps clear of the camera side */
-  .cg-card.full>.cg-plot{margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
-  .cg-card.full>.cg-plot{grid-column:1/-1;grid-row:1;min-height:0}
-  .cg-card.full>#cg-tvb,.cg-card.full>#cg-tfb,.cg-card.full>#cg-sc{grid-row:2;height:52px;align-self:stretch;border-top:1px solid var(--tv-line)}
-  .cg-card.full>#cg-tvb{grid-column:1;display:flex!important;align-items:center;padding:0 2px 0 max(6px,calc(env(safe-area-inset-left) * .3));gap:4px}
-  .cg-card.full>#cg-tvb :is(#cg-wheel2,.tvb-r,.tvb-ic,.tvb-gap,#cg-dbar,#cg-dtf,#cg-tfrow){display:none!important}
-  .cg-card.full>#cg-tvb :is(.tvb-l,.tvb-pick){flex:none}
-  .cg-card.full>#cg-tvb .cg-wheel{height:48px}
-  .cg-card.full>#cg-tvb :is(#cg-symw,#cg-swheel){width:128px;max-width:none;flex:none}
-  .cg-card.full>#cg-tfb{grid-column:2;display:flex!important;padding:0;min-width:0}
-  .cg-card.full>#cg-sc{grid-column:3;position:static;display:flex;align-items:center;gap:6px;padding:0 max(8px,calc(env(safe-area-inset-right) * .3)) 0 6px;margin:0;pointer-events:auto}
-  .cg-card.full>#cg-sc>*{display:none!important}
-  /* Dec 24: the legend's first line goes ("6H · Binance ... Remove that line entirely"); funding and Inverted sit on the O H L C line */
+  .cg-card.full{display:grid!important;grid-template-columns:auto minmax(84px,1fr) auto auto;grid-template-rows:minmax(0,1fr) 54px;column-gap:4px;padding-bottom:calc(env(safe-area-inset-bottom) * .5);padding-left:0!important;padding-right:0!important}
+  .cg-card.full>.cg-plot{grid-column:1/-1;grid-row:1;min-height:0;margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
+  .cg-card.full>#cg-tvb{display:contents!important}
+  .cg-card.full>#cg-tvb>*{grid-row:2;align-self:center}
+  .cg-card.full>#cg-tvb>:is(.tvb-l,.tvb-pick){grid-column:1;flex:none;height:46px;margin-left:max(6px,calc(env(safe-area-inset-left) * .3))}
+  .cg-card.full>#cg-tvb>:is(.tvb-r,.tvb-ic){grid-column:3;display:flex!important;height:46px;flex:none}
+  .cg-card.full>#cg-tvb>#cg-dbar{grid-column:1/-1;grid-row:3}
+  .cg-card.full>#cg-tvb :is(#cg-wheel2,.tvb-gap,#cg-dtf,#cg-tfrow){display:none!important}
+  .cg-card.full>#cg-tvb .cg-wheel{height:44px}
+  .cg-card.full>#cg-tvb :is(#cg-symw,#cg-swheel){width:86px;max-width:none;flex:none}
+  .cg-card.full>#cg-tvb>:is(.tvb-r,.tvb-ic){padding:0 4px;gap:0}
+  .cg-card.full>#cg-tvb>:is(.tvb-r,.tvb-ic) .tvb-b{width:32px;min-width:0}
+  .cg-card.full>#cg-tfb{grid-column:2;grid-row:2;display:flex!important;padding:0;min-width:0;height:54px;border-top:0}
+  .cg-card.full>#cg-sc{grid-column:4;grid-row:2;position:static;display:flex;align-items:center;gap:4px;height:54px;padding:0 max(8px,calc(env(safe-area-inset-right) * .3)) 0 0;margin:0;pointer-events:auto}
+  .cg-card.full>#cg-sc>#cg-rsi{display:none!important}
+  .cg-card.full>#cg-sc>button{height:32px;margin:0!important}
+  .cg-card.full>#cg-sc>button[data-sc]{padding:0 8px}
+  .cg-card.full>#cg-sc>.cg-scb{width:34px;min-width:34px}
+  /* the legend's first line goes ("6H · Binance ... Remove that line entirely"); funding and Inverted sit on the O H L C line */
   .cg-card.full .cg-legend:not(.cg-plg) .lg1{display:none}
   .cg-card.full .cg-legend .lg2 .lg-x{display:inline}
-
-  .cg-card.full>#cg-sc>button:is([data-sc=auto],[data-sc=inv]){display:inline-flex!important;align-items:center;height:30px;padding:0 11px;order:0;margin:0}
-  .cg-card.full>#cg-sc>#cg-gann{display:inline-flex!important;align-items:center;justify-content:center;height:30px;width:38px;min-width:38px;order:1;margin:0}
+}
+/* small phones sideways (iPhone SE, mini): a little tighter so the whole row fits */
+@media (orientation:landscape) and (max-height:520px) and (max-width:760px) and (pointer:coarse){
+  .cg-card.full{column-gap:2px}
+  .cg-card.full>#cg-tvb :is(#cg-symw,#cg-swheel){width:74px}
+  .cg-card.full>#cg-tvb>:is(.tvb-r,.tvb-ic) .tvb-b{width:28px}
+  .cg-card.full>#cg-sc{gap:2px}
+  .cg-card.full>#cg-sc>button[data-sc]{padding:0 5px;font-size:12px}
+  .cg-card.full>#cg-sc>.cg-scb{width:30px;min-width:30px}
 }
 .cg-legend .lg2 .lg-x{display:none}
