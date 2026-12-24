@@ -198,3 +198,5 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - 24 Dec 2026: phone sideways in full screen: one bottom row with the coin/stock wheel, the up-to-a-day timeframe wheel, the timeframe strip, Auto and Invert; the rest is hidden so the chart gets most of the screen. Upright layout unchanged.
 - 24 Dec 2026: sideways, the bottom row runs to the screen edges with Auto, Invert and Cubes on the right; Crypto legend starts with O H L C plus funding and Inverted (India keeps the price, drops timeframe and exchange); on every turn of the phone the page is laid out again so buttons keep working after coming back upright.
 - 24 Dec 2026: sideways bottom row also holds the icon pill (lists, drawing tools, indicators, alerts, three dots) and Log, Lvl, the drawings button and full screen; timeframe strip narrower; RSI left out.
+- 24 Dec 2026: line and area chart white in dark mode, blue in light.
+- 24 Dec 2026: sideways row: icon pill (lists, drawing tools, indicators, alerts, three dots) taken out again; timeframe strip wider. Row now: wheels, strip, Log, Lvl, Auto, Invert, drawings button, Cubes, full screen.
