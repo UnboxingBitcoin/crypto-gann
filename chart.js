@@ -196,14 +196,17 @@ function heikin(b){const o=[];b.forEach((x,i)=>{const c=(x.open+x.high+x.low+x.c
 let COL=null;const colReset=()=>{COL=null};
 try{new MutationObserver(colReset).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme","class","style"]});matchMedia("(prefers-color-scheme: dark)").addEventListener("change",colReset)}catch(e){}
 function colors(){return COL||(COL=colorsNow())}
-function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim();
+// Dec 24 (Apple guidelines): with Increase Contrast on in the phone's settings, the chart's text is full ink and its dividers stronger
+const HCQ=matchMedia("(prefers-contrast: more)");
+function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs.getPropertyValue(k).trim(),hc=HCQ.matches;
   const dark=cs.colorScheme==="dark"||["night","noir"].includes(document.documentElement.getAttribute("data-theme"));
-  return{dark,bg:dark?(v("--card")||"#000"):"#ffffff",text:v("--muted")||"#555",ink:v("--ink")||"#111",grid:"rgba(0,0,0,0)",
-    border:dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
+  return{dark,bg:dark?(v("--card")||"#000"):"#ffffff",text:(hc?v("--ink"):v("--muted"))||"#555",ink:v("--ink")||"#111",grid:"rgba(0,0,0,0)",
+    border:hc?(dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)"):dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
 function candleApply(){if(!CH.main)return;const t=S.type;
   try{if(t==="bars")CH.main.applyOptions({upColor:UP,downColor:DN});else if(t==="hollow")CH.main.applyOptions({downColor:DN,borderUpColor:UP,borderDownColor:DN,wickUpColor:UP,wickDownColor:DN});
     else if(t==="candles"||t==="ha"||!t)CH.main.applyOptions({upColor:UP,downColor:DN,wickUpColor:UP,wickDownColor:DN})}catch(e){}}
+try{HCQ.addEventListener("change",()=>chartTheme())}catch(e){}
 function chartTheme(){COL=null;candleCols();if(!CH.chart)return;const c=colors();candleApply();
   CH.chart.applyOptions({layout:{background:{type:"solid",color:c.bg},textColor:c.text,panes:{separatorColor:c.border,separatorHoverColor:c.dark?"rgba(110,149,255,.25)":"rgba(41,98,255,.15)"}},
     grid:{vertLines:{color:c.grid},horzLines:{color:c.grid}},
