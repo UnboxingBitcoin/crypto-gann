@@ -186,6 +186,11 @@ async def main():
             ok(exp is None or cur == exp, f"the first symbol of the new list opens (got {cur}, want {exp})")
             await swipe(19)
             ok(await pg.evaluate(f"{G}.S.{WI_}") == i0, "swipe right goes back to the previous watchlist")
+            # Line chart: the shortcut gives a black line; the ••• menu switches it to blue and back
+            lc_ = await pg.evaluate("(async()=>{const S=window.CG.S,w=()=>new Promise(r=>setTimeout(r,300)),b=document.querySelector('#cg-cty');if(S.type!=='line'){b.click();await w()}const c0=CH.main.options().color;document.querySelector('#cg-more').click();await w();document.querySelector('[data-lc=blue]').click();await w();const c1=CH.main.options().color;document.querySelector('[data-lc=black]').click();await w();const c2=CH.main.options().color;return[c0,c1,c2]})()")
+            ok(lc_[0] == "#000000" and lc_[1] == "#2962ff" and lc_[2] == "#000000", f"line chart is black by default, blue and black switch in the menu (got {lc_})")
+            await pg.keyboard.press("Escape"); await pg.wait_for_timeout(300)
+            await pg.evaluate("(()=>{const b=document.querySelector('#cg-cty');if(window.CG.S.type==='line')b.click()})()"); await pg.wait_for_timeout(400)
             # Key levels button: day, week, month and quarter levels appear, solid, 30% opaque, with an opacity slider in the settings
             # (on 4 hours: on the daily chart the day lines are left out, Dec 22)
             await pg.evaluate(f"window.__{PRE}SetTf('4h')"); await pg.wait_for_timeout(2000)

@@ -204,7 +204,7 @@ function colorsNow(){const cs=getComputedStyle(document.documentElement),v=k=>cs
     border:hc?(dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)"):dark?"rgba(255,255,255,.18)":"rgba(0,0,0,.15)",cross:dark?"rgba(255,255,255,.45)":"rgba(0,0,0,.4)",label:dark?"#363a45":"#131722",
     lvl:dark?"rgba(255,255,255,.28)":"rgba(0,0,0,.25)"}}
 // Dec 24: the line (and area) chart is white in dark mode, blue in light ("in dark mode I want it to switch to white color")
-const lineCols=()=>({color:colors().dark?"#ffffff":BLUE});
+const lineCols=()=>({color:S.lineCol==="blue"?BLUE:(colors().dark?"#ffffff":"#000000")});// the Line chart is black unless the user picks blue in ••• (Dec 24)
 const areaCols=()=>colors().dark?{lineColor:"#ffffff",topColor:"rgba(255,255,255,.22)",bottomColor:"rgba(255,255,255,.02)"}:{lineColor:BLUE,topColor:"rgba(41,98,255,.28)",bottomColor:"rgba(41,98,255,.02)"};
 function candleApply(){if(!CH.main)return;const t=S.type;
   if(t==="line"){try{CH.main.applyOptions(lineCols())}catch(e){}return}
@@ -1290,13 +1290,15 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
     body.innerHTML=`<div class="st-g">Theme</div><div class="mo-row"><button class="mo-c${dk?"":" on"}" data-mo="light">Light</button><button class="mo-c${dk?" on":""}" data-mo="dark">Dark</button></div>
       <div class="st-g">Candle colours (${dk?"dark":"light"} mode)</div><div class="mo-row">${(dk?DSETS:CSETS).map(([k,n,u,d])=>`<button class="mo-c${k===candleSet()[0]?" on":""}" data-cs="${k}"><span class="cs-sw"><i style="background:${u}"></i><i style="background:${d}"></i></span>${n}</button>`).join("")}</div>
       <div class="st-g">Chart type</div><div class="mo-row">${TYPES.map(([k,n])=>`<button class="mo-c${k===S.type?" on":""}" data-ty="${k}">${n}</button>`).join("")}</div>
+      <div class="st-g">Line colour</div><div class="mo-row">${[["black","Black"],["blue","Blue"]].map(([k,n])=>`<button class="mo-c${(S.lineCol||"black")===k?" on":""}" data-lc="${k}">${n}</button>`).join("")}</div>
       <div class="st-g">Price column</div><div class="mo-row"><button class="mo-c${a?" on":""}" data-mo="auto">Auto</button><button class="mo-c${S.log?" on":""}" data-mo="log">Log</button><button class="mo-c${S.inv?" on":""}" data-mo="inv">Invert</button><button class="mo-c" data-mo="reset">Reset chart</button></div>
       <div class="st-g">Gann</div><div class="mo-row"><button class="mo-c${g?" on":""}" data-mo="gann">◆ Cubes &amp; Squares ${g?"on":"off"}</button>${g?`<button class="mo-c" data-mo="gset">Cubes settings</button>`:""}</div>
       <div class="st-g">Undo</div><div class="mo-row"><button class="mo-c" data-mo="undo"${HI.i<=0?" disabled":""}>Undo</button><button class="mo-c" data-mo="redo"${HI.i>=HI.st.length-1?" disabled":""}>Redo</button></div>
       <div class="st-g">Lists</div><div class="mo-row"><button class="mo-c" data-mo="iv">All timeframes and favourites</button><button class="mo-c" data-mo="wl">Watchlists</button></div>
       <div class="st-g">Account</div><div class="mo-row"><button class="mo-c" data-mo="nostr">${window.cgSync?esc(cgSync.label()):"Nostr sign-in"}</button></div>`};
   draw();
-  body.onclick=e=>{const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]"),cs=e.target.closest("[data-cs]");
+  body.onclick=e=>{const lc=e.target.closest("[data-lc]");if(lc){S.lineCol=lc.dataset.lc;save();if(S.type==="line"&&CH.main){try{CH.main.applyOptions(lineCols())}catch(x){}}body.querySelectorAll("[data-lc]").forEach(x=>x.classList.toggle("on",x===lc));return}
+    const t=e.target.closest("[data-ty]"),m=e.target.closest("[data-mo]"),cs=e.target.closest("[data-cs]");
     if(cs){if(colors().dark)S.cuD=cs.dataset.cs;else S.cuL=cs.dataset.cs;save();chartTheme();legend();draw();return}
     if(t){setType(t.dataset.ty);draw()}
     else if(m){const k=m.dataset.mo;
