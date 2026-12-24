@@ -29,11 +29,9 @@
 :root[data-theme=night] :is(#cg-thm,#cg-cty,#cg-cty2,.ns-chip),:root[data-theme=noir] :is(#cg-thm,#cg-cty,#cg-cty2,.ns-chip){background:color-mix(in srgb,var(--card) 45%,transparent);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.35)}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){#cg-thm,#cg-cty,#cg-cty2,.ns-chip{background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 
-/* 6. Easier-to-read numbers. Apple: use the system font (San Francisco on iPhone, Roboto on Android) and no text under 11 pt.
-   The chart tab's text uses the phone's own font, with every digit the same width so prices don't jiggle as they change. */
-#cg-card{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Roboto,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-#cg-card :where(button,input,select,textarea){font-family:inherit}
-/* the bottom row of buttons keeps its own font: its labels are measured to fit a 320 px screen, and a wider fallback font would push RSI off the edge */
-#cg-sc{font-family:"Space Grotesk",system-ui,sans-serif;font-variant-numeric:normal}
+/* 6. Easier-to-read numbers. Apple: use the system font and no text under 11 pt. The chart tab already uses the phone's own
+   font (San Francisco on iPhone, Roboto on Android). Here every digit gets the same width in the chart, its legend, the price
+   header and the sheets, so prices don't jiggle as they change, and small labels go up to 11 px. The bottom row of buttons is
+   left as it is: its labels are measured to fit a 320 px screen. */
+.cg-plot,#cg-px,.cg-px,.cg-sheet,.cg-sgh{font-variant-numeric:tabular-nums}
 .cg-dtools .dt.warn,.cg-wheel .wh-r,.tvb-b .cg-n,.fr-n em,.cg-al-n,.sy-x{font-size:11px}
-@media (max-width:340px){#cg-sc #cg-rsi.lng{font-size:11px;letter-spacing:-.05em}}
