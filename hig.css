@@ -1,0 +1,9 @@
+/* hig.css: changes from Apple's Human Interface Guidelines (Dec 24, 2026, owner: "build everything ... if I don't like anything, then we'll reverse it").
+   Each part stands alone, so one can be taken out without touching the others. The site as it was before is kept on the branch before-apple-design. */
+
+/* 1. Bigger tap areas. Apple: controls at least 44x44 pt (28 pt minimum). On touch screens every button gets an invisible
+   44 x 44 tap area around it; what you see stays the same size. :where() keeps position:relative from overriding any button that is placed on purpose. */
+@media (pointer:coarse){
+  :where(button,[role=button],.lg-b){position:relative}
+  :where(button,[role=button],.lg-b)::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);border-radius:inherit}
+}
