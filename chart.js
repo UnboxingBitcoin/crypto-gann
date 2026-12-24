@@ -1256,7 +1256,7 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
     MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>';
   const ic=()=>{const d=["night","noir"].includes(document.documentElement.getAttribute("data-theme"));b.title=d?"Light mode":"Dark mode";b.setAttribute("aria-label",b.title);b.innerHTML=d?SUN:MOON};
-  b.onclick=()=>{tickSnd();setDark(!["night","noir"].includes(document.documentElement.getAttribute("data-theme")));ic()};/* Dec 23: tick on tap ("Add ticking sound to dark light mode button amd candle line button") */pl.appendChild(b);ic();
+  b.onclick=()=>{buzz();setDark(!["night","noir"].includes(document.documentElement.getAttribute("data-theme")));ic()};/* Dec 23: tick on tap ("Add ticking sound to dark light mode button amd candle line button"); Dec 24: buzz() adds a light vibration, as Apple pairs sounds with haptics */pl.appendChild(b);ic();
   try{new MutationObserver(ic).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}})();
 // Dec 22: the light/dark button and a candle/line button sit in the price column at the top right ("Need a option to convert chart
 // into candle and line with a button here ... put that light and dark button here on the price column")
@@ -1266,7 +1266,7 @@ function setDark(on){const cur=document.documentElement.getAttribute("data-theme
   const LN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 4 8-9"/></svg>',
     CN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v4M7 15v6M17 3v3M17 13v8"/><rect x="5" y="7" width="4" height="8" rx=".6"/><rect x="15" y="6" width="4" height="7" rx=".6" fill="currentColor"/></svg>';
   const ln=()=>S.type==="line"||S.type==="area",ic=()=>{for(const x of[b,b2]){x.title=ln()?"Candles":"Line chart";x.setAttribute("aria-label",x.title);x.innerHTML=ln()?CN:LN}};
-  b.onclick=b2.onclick=()=>{tickSnd();if(ln())setType(S.typeBar&&S.typeBar!=="line"&&S.typeBar!=="area"?S.typeBar:"candles");else{S.typeBar=S.type;setType("line")}ic()};pl.appendChild(b);pl.appendChild(b2);ic();CH.ctyIc=ic;
+  b.onclick=b2.onclick=()=>{buzz();if(ln())setType(S.typeBar&&S.typeBar!=="line"&&S.typeBar!=="area"?S.typeBar:"candles");else{S.typeBar=S.type;setType("line")}ic()};pl.appendChild(b);pl.appendChild(b2);ic();CH.ctyIc=ic;
   // both buttons centred in the price column, 32 px with 10 px between (Dec 22: "make them little bit bigger with little bit more spacing"), whatever its width; the Nostr sync chip just left of the column
   const fit=()=>{let w=0;try{w=CH.chart?CH.chart.priceScale("right",0).width():0}catch(e){}if(!w)return;const r=Math.max(2,Math.round((w-32)/2))+"px",t=q("#cg-thm"),c=document.querySelector("#cg-card .ns-chip");
     if(t&&t.style.right!==r)t.style.right=r;if(b.style.right!==r)b.style.right=r;if(c){const cr=(w+6)+"px";if(c.style.right!==cr)c.style.right=cr}
