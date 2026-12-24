@@ -858,3 +858,24 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 /* Dec 23 (speed): each legend gets its own small layer, so a price change repaints only the legend text and not a screen-sized
    layer it was merged into */
 .cg-legend{will-change:transform;contain:layout style}
+
+/* Dec 24: phone turned sideways ("for the horizontal screen ... remove all the options which are down there ... The idea is to get a
+   maximum screen in a landscape mode"; then: "the horizontal band at the bottom, that consists the ticker changes thing, auto, invert
+   button ... the horizontal time frame bar, and the one vertical time frame bar. But only use that one horizontal panel below in
+   landscape mode"). On a sideways phone in full screen the bottom is one row: the coin (or stock) wheel and the timeframe wheel on the
+   left, the timeframe strip in the middle, Auto and Invert on the right. The weekly-and-longer wheel, the icon pill and the other
+   buttons go, and the chart takes the rest. Turning the phone upright brings everything back. */
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+  .cg-card.full{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto;padding-bottom:calc(env(safe-area-inset-bottom) * .5)}
+  .cg-card.full>.cg-plot{grid-column:1/-1;grid-row:1;min-height:0}
+  .cg-card.full>#cg-tvb,.cg-card.full>#cg-tfb,.cg-card.full>#cg-sc{grid-row:2;height:52px;align-self:stretch;border-top:1px solid var(--tv-line)}
+  .cg-card.full>#cg-tvb{grid-column:1;display:flex!important;align-items:center;padding:0 4px 0 max(6px,env(safe-area-inset-left));gap:4px}
+  .cg-card.full>#cg-tvb :is(#cg-wheel2,.tvb-r,.tvb-ic,.tvb-gap,#cg-dbar,#cg-dtf,#cg-tfrow){display:none!important}
+  .cg-card.full>#cg-tvb :is(.tvb-l,.tvb-pick){flex:none}
+  .cg-card.full>#cg-tvb .cg-wheel{height:48px}
+  .cg-card.full>#cg-tvb :is(#cg-symw,#cg-swheel){width:128px;max-width:none;flex:none}
+  .cg-card.full>#cg-tfb{grid-column:2;display:flex!important;padding:0;min-width:0}
+  .cg-card.full>#cg-sc{grid-column:3;position:static;display:flex;align-items:center;gap:6px;padding:0 max(8px,env(safe-area-inset-right)) 0 6px;margin:0;pointer-events:auto}
+  .cg-card.full>#cg-sc>*{display:none!important}
+  .cg-card.full>#cg-sc>button:is([data-sc=auto],[data-sc=inv]){display:inline-flex!important;align-items:center;height:30px;padding:0 11px;order:0;margin:0}
+}
