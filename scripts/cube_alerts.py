@@ -103,10 +103,85 @@ def save(last, sent, st):
     old = time.time() - 30 * 86400
     st["ufired"] = {k: v for k, v in st.get("ufired", {}).items() if v[0] > old}
     json.dump({"last_ts": last, "sent": sent, "hello": st.get("hello", 0), "ufired": st["ufired"],
-               "uhello": st.get("uhello", 0)}, open(STATE, "w"))
+               "uhello": st.get("uhello", 0), "ksent": st.get("ksent", {})}, open(STATE, "w"))
     json.dump({"ids": st["ufired"]}, open(FIRED, "w"))
     return sent
 
+
+
+# ---------- previous-candle levels (Dec 25): open, high, low and close of the last finished candle on 4H to 12M ----------
+KTF = [("4H", "4h", 1), ("12H", "12h", 1), ("1D", "1d", 1), ("3D", "3d", 1), ("1W", "1w", 1), ("2W", "1w", 2),
+       ("1M", "1M", 1), ("3M", "1M", 3), ("6M", "1M", 6), ("12M", "1M", 12)]
+KNEAR = 0.0005          # a level counts as touched within 0.05%
+KL = {"t": 0, "lv": {}}  # {"1D|High": price}
+KURL = "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval={}&limit={}"
+
+
+def gkey(ot_ms, n, monthly):
+    """Same grouping as the chart: weeks start Monday, 2W counts whole weeks, months group by calendar."""
+    if not monthly:
+        return int(int(ot_ms / 864e5 + 3) // 7 // n)
+    d = dt.datetime.fromtimestamp(ot_ms / 1000, dt.timezone.utc)
+    return (d.year * 12 + d.month - 1) // n
+
+
+def prev_levels(rows, n=1, monthly=False):
+    """rows: Binance klines, oldest first, the last one still open. Returns (open, high, low, close) of the group before the open one."""
+    if n == 1:
+        r = rows[-2]
+        return float(r[1]), float(r[2]), float(r[3]), float(r[4])
+    keys = [gkey(r[0], n, monthly) for r in rows]
+    cur = keys[-1]
+    prev = [r for r, k in zip(rows, keys) if k == cur - 1]
+    if not prev:
+        return None
+    return float(prev[0][1]), max(float(r[2]) for r in prev), min(float(r[3]) for r in prev), float(prev[-1][4])
+
+
+def refresh_levels():
+    lv, cache = {}, {}
+    for label, iv, n in KTF:
+        try:
+            if iv not in cache:
+                cache[iv] = get(KURL.format(iv, 6 if iv == "1w" else 30 if iv == "1M" else 2))
+            rows = cache[iv]
+            if n == 1:
+                got = prev_levels(rows)
+            else:
+                got = prev_levels(rows, n, iv == "1M")
+            if got:
+                for nm, v in zip(("Open", "High", "Low", "Close"), got):
+                    lv[f"{label}|{nm}"] = v
+        except Exception as e:
+            print("level error", label, e, flush=True)
+    if lv:
+        KL["lv"] = lv
+    KL["t"] = time.time()
+    print("levels", len(lv), flush=True)
+
+
+def check_klines(lo, hi, price, t, st):
+    """One alert when price touches the previous candle's open, high, low or close on any timeframe; a level re-arms after price moves 1% away."""
+    sent = st.setdefault("ksent", {})
+    hit = [(k, v) for k, v in KL["lv"].items() if k not in sent and v * (1 - KNEAR) <= hi and v * (1 + KNEAR) >= lo]
+    for k in [k for k, (ts, lv) in sent.items() if abs(price / lv - 1) > REARM and k not in {h[0] for h in hit}]:
+        del sent[k]
+    if not hit:
+        return
+    order = [x[0] for x in KTF]
+    hit.sort(key=lambda kv: (-order.index(kv[0].split("|")[0]), kv[0]))
+    when = dt.datetime.fromtimestamp(t, IST).strftime("%d %b %H:%M IST")
+    body = f"Price ${price:,.0f} at {when}\n" + "\n".join(f"{k.split('|')[0]} {k.split('|')[1]} = ${v:,.2f} ({price / v - 1:+.2%})" for k, v in hit)
+    top, tv = hit[0]
+    title = f"BTC at previous {top.replace('|', ' ')} ${tv:,.0f}" + (f" + {len(hit) - 1} more" if len(hit) > 1 else "")
+    try:
+        post(title, body, "bar_chart", "high" if order.index(top.split("|")[0]) >= 5 else "default")
+        for k, v in hit:
+            sent[k] = [int(time.time()), v]
+        st["kdirty"] = True
+        print("level alert", " | ".join(k for k, _ in hit), "price", price, flush=True)
+    except Exception as e:
+        print("notify error", e, flush=True)
 
 # ---------- your own price alerts, set on the chart ----------
 FIRED = "fired.json"
@@ -234,6 +309,10 @@ def push_state():
 async def alerts_loop(st, sent_ref, end):
     while time.time() < end:
         await asyncio.sleep(CHECK_S)
+        if time.time() - KL["t"] > 600:
+            await asyncio.to_thread(refresh_levels)
+        if st.pop("kdirty", False):
+            USER["dirty"] = True
         try:
             await fetch_alerts(st)
         except Exception as e:
@@ -251,6 +330,7 @@ def backfill(st, sent):
         for t, lo, hi, op, cl, _ in candles(max(last, int(time.time()) - 15 * 60)):
             check_range(lo, hi, cl, t, sent)
             check_user(lo, hi, cl, t, st)
+            check_klines(lo, hi, cl, t, st)
     except Exception as e:
         print("backfill error", e, flush=True)
 
@@ -274,6 +354,7 @@ async def stream(st, sent_ref, end):
                     if prev is not None:
                         check_range(min(prev, p), max(prev, p), p, int(time.time()), sent)
                     check_user(min(prev or p, p), max(prev or p, p), p, int(time.time()), st)
+                    check_klines(min(prev or p, p), max(prev or p, p), p, int(time.time()), st)
                     prev = p
                     if time.time() - last_save > 60:
                         sent = sent_ref[0] = save(int(time.time()) - 60, sent, st)
@@ -289,6 +370,7 @@ async def stream(st, sent_ref, end):
 
 
 async def run(st, sent, end):
+    await asyncio.to_thread(refresh_levels)
     try:
         await fetch_alerts(st)
     except Exception as e:
