@@ -186,6 +186,10 @@ async def main():
             ok(exp is None or cur == exp, f"the first symbol of the new list opens (got {cur}, want {exp})")
             await swipe(19)
             ok(await pg.evaluate(f"{G}.S.{WI_}") == i0, "swipe right goes back to the previous watchlist")
+            # Invert and RSI keep a gap, and a button press fires the haptic
+            gp = await pg.evaluate("(()=>{const a=document.querySelector('#cg-sc [data-sc=inv]').getBoundingClientRect(),b=document.querySelector('#cg-rsi').getBoundingClientRect();let n=0;const o=navigator.vibrate;navigator.vibrate=()=>{n++;return true};document.querySelector('#cg-sc [data-sc=log]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));navigator.vibrate=o;return[b.left-a.right,n]})()")
+            ok(gp[0] >= 6, f"Invert and RSI have a gap (got {gp[0]}px)")
+            ok(gp[1] >= 1, f"a button press gives a haptic (got {gp[1]})")
             # Line chart: the shortcut gives a black line; the ••• menu switches it to blue and back
             lc_ = await pg.evaluate("(async()=>{const S=window.CG.S,w=()=>new Promise(r=>setTimeout(r,300)),b=document.querySelector('#cg-cty');if(S.type!=='line'){b.click();await w()}const c0=CH.main.options().color;document.querySelector('#cg-more').click();await w();document.querySelector('[data-lc=blue]').click();await w();const c1=CH.main.options().color;document.querySelector('[data-lc=black]').click();await w();const c2=CH.main.options().color;return[c0,c1,c2]})()")
             ok(lc_[0] == "#000000" and lc_[1] == "#2962ff" and lc_[2] == "#000000", f"line chart is black by default, blue and black switch in the menu (got {lc_})")

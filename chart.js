@@ -1123,8 +1123,12 @@ function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAu
   if(SND.ctx.state!=="running")SND.ctx.resume().catch(()=>{})}catch(e){}}
 ["pointerdown","touchend","click","keydown"].forEach(k=>document.addEventListener(k,sndInit,{capture:true,passive:true}));
 function tickSnd(){const c=SND.ctx;if(!c||!SND.buf||c.state!=="running")return;try{const s=c.createBufferSource(),g=c.createGain();g.gain.value=SND.vol;s.buffer=SND.buf;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+function hap(){try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
 function buzz(){tickSnd();// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
-  try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
+  hap()}
+
+// Dec 25: every button gives the same short haptic tick as the wheels (Android vibration; iPhone via the hidden switch), without the wheel sound
+document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("button,[role=button],.mo-c,.tvb-b");if(b&&!b.disabled&&!b.closest(".cg-wheel"))hap()},true);
 function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=Math.max(0,W.list.indexOf(W.cur()));W.off=0;whDraw(W);
   if(w._on)return;w._on=1;let y0=null,i0=0,moved=0,t=0,x0=0,mode=0;
   const step=(d,pop)=>{if(W.list.length<2)return false;if(pop)whShow(W,1);W.i=whMod(W,W.i+d);W.off=0;whDraw(W);buzz();if(pop)whShow(W,0);return true};
