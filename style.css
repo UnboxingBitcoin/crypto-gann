@@ -895,3 +895,8 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
   .cg-card.full>#cg-sc>.cg-scb{width:30px;min-width:30px}
 }
 .cg-legend .lg2 .lg-x{display:none}
+
+/* Dec 25: more room between Invert and RSI so a thumb on Invert never lands on RSI (iOS 26 touch slop) */
+#cg-sc button[data-sc="inv"]{margin-right:4px}
+@media (max-width:340px){#cg-sc button[data-sc="inv"]{margin-right:1px}}
+@media (max-width:440px){#cg-sc button[data-sc]{padding-left:6px;padding-right:6px}}
