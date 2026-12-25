@@ -204,3 +204,4 @@ Last updated: 13 Dec 2026 (PR 17: TradingView-style bottom bar, plus everything 
 - 25 Dec: RSI opens zoomed to 10-90 (was 15-85).
 - 25 Dec: Invert has a 7 px gap before RSI (no more mis-taps on iOS); every button gives the wheels' haptic tick.
 - 25 Dec: Gann cubes switch off by themselves on timeframes above 1D (3D, 1W, 1M...) and come back on 1D or lower; turning them on or off by hand cancels the return.
+- 25 Dec: BTC alerts also fire when price touches the previous candle's Open, High, Low or Close on 4H, 12H, 1D, 3D, 1W, 2W, 1M, 3M, 6M, 12M (scripts/cube_alerts.py; ±0.05%, re-arm after a 1% move away; ntfy).
