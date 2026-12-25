@@ -186,6 +186,9 @@ async def main():
             ok(exp is None or cur == exp, f"the first symbol of the new list opens (got {cur}, want {exp})")
             await swipe(19)
             ok(await pg.evaluate(f"{G}.S.{WI_}") == i0, "swipe right goes back to the previous watchlist")
+            # Cubes switch off above 1D by themselves and come back on 1D
+            cu = await pg.evaluate("(async()=>{const G=window.CG,S=G.S,w=()=>new Promise(r=>setTimeout(r,1200)),on=()=>S.inds.some(x=>x.id==='gann'&&!x.hide);G.setTf('1d');await w();if(!on()){document.querySelector('#cg-gann').click();await w()}const a=on();G.setTf('1w');await w();const b=on();G.setTf('1d');await w();const c=on();G.setTf('1w');await w();document.querySelector('#cg-gann').click();await w();document.querySelector('#cg-gann').click();await w();G.setTf('1d');await w();return[a,b,c,on()]})()")
+            ok(cu[0] and not cu[1] and cu[2], f"cubes off on 1W, back on 1D (got {cu})")
             # Invert and RSI keep a gap, and a button press fires the haptic
             gp = await pg.evaluate("(()=>{const a=document.querySelector('#cg-sc [data-sc=inv]').getBoundingClientRect(),b=document.querySelector('#cg-rsi').getBoundingClientRect();let n=0;const o=navigator.vibrate;navigator.vibrate=()=>{n++;return true};document.querySelector('#cg-sc [data-sc=log]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));navigator.vibrate=o;return[b.left-a.right,n]})()")
             ok(gp[0] >= 6, f"Invert and RSI have a gap (got {gp[0]}px)")
