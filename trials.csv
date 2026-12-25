@@ -1,0 +1,11 @@
+key,id,rule,params,added,judged,tries,bar,build,conf,sealed,verdict
+14af315b3c39,cube-trend,cube_trend,{},2026-12-25,2026-12-25,10,0.54,0.396,0.3364,,luck
+40fe1394ab4f,cube-bounce,cube_bounce,"{""days"": 10, ""near"": 0.01}",2026-12-25,2026-12-25,10,0.54,0.305,0.2458,,luck
+7621c60ef0d8,sq9-360,sq9_turn,"{""turn"": 360}",2026-12-25,2026-12-25,10,0.54,0.294,0.2354,,luck
+a1d6effa980d,season-turn,season_turn,"{""days"": 10, ""look"": 10}",2026-12-25,2026-12-25,10,0.54,-0.626,0.0003,,luck
+3065a35f3773,new-moon,new_moon,"{""half"": 90}",2026-12-25,2026-12-25,10,0.54,0.51,0.4647,,luck
+21b4c6ed1954,mercury-direct,mercury_direct,{},2026-12-25,2026-12-25,10,0.54,0.121,0.1116,,luck
+cdde81addd07,momentum-28,momentum,"{""days"": 28}",2026-12-25,2026-12-25,10,0.54,0.875,0.837,,luck
+2081f624c3da,above-200,above_average,"{""days"": 200}",2026-12-25,2026-12-25,10,0.54,0.657,0.6337,,luck
+b234b9e8f1c6,breakout-20-10,breakout,"{""down"": 10, ""up"": 20}",2026-12-25,2026-12-25,10,0.54,0.865,0.8299,,luck
+6b9f027033d7,rsi-dip,rsi_dip,"{""below"": 30, ""days"": 14, ""hold"": 10}",2026-12-25,2026-12-25,10,0.54,0.261,0.2046,,luck
