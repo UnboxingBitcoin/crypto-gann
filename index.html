@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://data-api.binance.vision" crossorigin>
 <script>/* the chart opens first: start its library downloading now, alongside the page */
-if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?v=4","indicators.js?v=24"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
+if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.production.js?v=4","indicators.js?v=24"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"></noscript><!-- Dec 23: fonts load without holding up the first paint -->
-<link rel="stylesheet" href="style.css?v=71">
+<link rel="stylesheet" href="style.css?v=72">
 <link rel="stylesheet" href="hig.css?v=7">
 </head>
 <body data-v="coins">
@@ -87,6 +87,14 @@ if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?
       <div class="sub" style="margin-top:10px">Full calendar: <a href="https://unboxingbitcoin.github.io/astro-calendar/#feed" style="color:inherit">Krishna Mukh astro calendar</a></div></div>
     <div class="section"><h2>Gann pressure dates</h2><div id="time-press"></div></div>
   </section>
+  <section class="view" id="v-desk">
+    <div class="section"><div class="row between"><h2>The verdict</h2><span class="sub" id="dk-asof"></span></div><div id="dk-top"><div class="empty">Loading…</div></div></div>
+    <div class="section"><h2>Ideas tested</h2><div id="dk-ideas"><div class="empty">Loading…</div></div><div class="sub" style="margin-top:8px">The line on each bar marks the 95% needed. Tap an idea for its full test.</div></div>
+    <div class="section"><h2>See luck at work</h2><div class="dk-p">These prices are random, so there is nothing to find. Pick the best of many rules anyway:</div><div class="chips" id="dk-n"></div><div id="dk-rand"></div><button class="link" id="dk-new" style="margin-top:12px">New random market</button></div>
+    <div class="section"><h2>Check a backtest</h2><div class="dk-f"><label>Sharpe ratio<input id="dk-s" inputmode="decimal" value="1.5"></label><label>Years tested<input id="dk-y" inputmode="decimal" value="5"></label><label>Tries<input id="dk-t" inputmode="numeric" value="50"></label></div><div id="dk-own"></div><div class="sub" style="margin-top:6px">Count every version and setting you tested. For a rule that mostly holds BTC, use its Sharpe above holding.</div></div>
+    <div class="section"><h2>Size check</h2><div class="dk-f"><label>Account $<input id="dk-a" inputmode="decimal" value="10000"></label><label>Buy at $<input id="dk-e" inputmode="decimal"></label><label>Stop at $<input id="dk-x" inputmode="decimal"></label></div><div id="dk-size"></div></div>
+    <div class="section"><h2>How the desk works</h2><ul class="plain"><li>An idea is a rule name, its numbers and a reason. It never brings its own code.</li><li>Every try goes on a <a href="https://github.com/UnboxingBitcoin/crypto-gann/blob/desk/trials.csv" style="color:inherit">public record</a> that is only added to. More tries, higher bar.</li><li>The years after mid-2023 stay sealed. An idea that beats luck gets one look at them.</li><li>Then it runs on paper for at least 30 days. The desk has no keys and sends no orders.</li><li id="dk-self"></li><li>People have tried these classic rules for decades, so the true number of tries is higher than the record shows.</li></ul></div>
+  </section>
   <section class="view" id="v-more">
     <div class="section"><h2>Theme</h2><div class="themes" id="themes"></div></div>
     <div class="section"><h2>How it works</h2><ul class="plain">
@@ -108,6 +116,7 @@ if(location.hash!=="#site")["vendor/lightweight-charts.standalone.production.js?
   <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg><span>Chart</span></button>
   <button data-v="crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M12 12 20 7.4M12 12v9.2M12 12 4 7.4"/></svg><span>Crypto</span></button>
   <button data-v="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Time</span></button>
+  <button data-v="desk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-2.5 6h5zM19 7l-2.5 6h5z"/></svg><span>Desk</span></button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
 </div></nav>
 <div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
@@ -291,7 +300,8 @@ let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
 <script src="motion.js?v=2"></script>
-<script src="chart.js?v=124"></script>
+<script src="chart.js?v=125"></script>
+<script src="desk.js?v=1"></script>
 <script src="vendor/nostr-tools.js?v=1" defer></script>
 <script src="nostr-sync.js?v=7" defer></script>
 <script src="alerts.js?v=3" defer></script>
