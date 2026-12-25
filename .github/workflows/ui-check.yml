@@ -18,3 +18,5 @@ jobs:
         env: { TZ: Asia/Kolkata }
       - run: python tests/sync_check.py
         env: { TZ: Asia/Kolkata }
+      - run: python tests/desk_check.py
+        env: { TZ: Asia/Kolkata }

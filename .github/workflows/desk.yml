@@ -1,0 +1,50 @@
+name: Desk referee
+# Judges any new idea in scripts/desk/ideas.json on BTC's daily history and refreshes the Desk tab.
+# The record lives on the branch "desk" and is only ever added to (never force-pushed), so its history shows every try.
+# It has no exchange keys and sends no orders.
+on:
+  schedule:
+    - cron: "20 13 * * *"   # 18:50 IST, after the daily data run
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/desk/**", ".github/workflows/desk.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: desk
+  cancel-in-progress: false
+jobs:
+  referee:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyswisseph pandas numpy
+      - name: Get BTC history and the record
+        run: |
+          git clone -q --depth 1 -b data "$REPO" data
+          # Start a new record only when the branch truly does not exist; any other trouble stops the run.
+          if git ls-remote --exit-code "$REPO" refs/heads/desk >/dev/null; then git clone -q -b desk "$REPO" record
+          else code=$?; [ "$code" = 2 ] || exit 1; git init -q -b desk record; fi
+          if [ -f record/trials.csv ]; then cp record/trials.csv before.csv; else : > before.csv; fi
+      - name: Prove the checks can fail
+        run: python code/scripts/desk/test_desk.py data/h/btc.json
+      - name: Judge
+        run: python code/scripts/desk/referee.py data/h/btc.json record
+      - name: The record may only grow
+        run: cmp -n "$(stat -c %s before.csv)" before.csv record/trials.csv
+      - name: Save
+        working-directory: record
+        run: |
+          git config user.name "gann-bot"; git config user.email "gann-bot@users.noreply.github.com"
+          git add trials.csv desk.json
+          git diff --cached --quiet || git commit -qm "Desk $(date -u +%F)"
+          git push -q "$REPO" desk

@@ -2005,6 +2005,6 @@ document.addEventListener("visibilitychange",()=>{if(!CH.on||!CH.chart)return;if
 // the network came back: don't wait for the next retry
 window.addEventListener("online",()=>{if(!CH.on||!CH.chart||CH.ws||document.hidden)return;clearTimeout(CH.wsRetry);CH.wsTry=0;const g=CH.gen;refillLive().then(ok=>{if(ok&&g===CH.gen&&!CH.ws)startLive(0)})});
 // the site opens straight on the chart, in full screen (the user's ask). Leaving full screen shows the menu and the other tabs.
-// A link ending in #site opens the old start page instead.
-(()=>{if(location.hash==="#site")return;const b=q('nav button[data-v="chart"]');if(!b)return;b.click();setFull(true)})();
+// A link ending in #site opens the old start page instead, and #desk the Desk tab.
+(()=>{if(/^#(site|desk)$/.test(location.hash))return;const b=q('nav button[data-v="chart"]');if(!b)return;b.click();setFull(true)})();
 })();
