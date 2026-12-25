@@ -1,7 +1,7 @@
 """Proves the desk can FAIL. Usage: python scripts/desk/test_desk.py <btc.json> [--full]
 --full also shuffles BTC's own days many times and writes selfcheck.json: how often the judge is fooled by an empty
 market, and how often it finds an edge that was planted on purpose."""
-import json, os, sys, tempfile, copy, datetime as dt
+import contextlib, csv, io, json, os, sys, tempfile, datetime as dt
 import numpy as np
 import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +39,9 @@ def shuffled(d, rng, edge=0.0):
 def main(path, full):
     d = referee.candles(path)
     ideas = json.load(open(os.path.join(HERE, "ideas.json")))
-    for i in ideas:                                    # 1. no peeking
+    todo = ideas + [dict(id="menu: " + r, rule=r, params={k: int(v) if k != "near" else v for k, v in zip(menu.LIMITS[r], [(a + b) // 4 or 1 for a, b in menu.LIMITS[r].values()])})
+                    for r in menu.RULES if r not in {i["rule"] for i in ideas}]
+    for i in todo:                                     # 1. no peeking, for every idea and every rule on the menu
         a = menu.positions(d, i["rule"], i["params"])
         same = all(np.array_equal(a[:n], menu.positions(d.iloc[:n], i["rule"], i["params"])) for n in (900, 2500, 4000))
         ok(same and set(np.unique(a)) <= {0.0, 1.0}, f"{i['id']}: adding future candles does not change the past")
@@ -49,12 +51,35 @@ def main(path, full):
     ok(abs(sharpe(streams(d.c.to_numpy(), np.ones(len(d)))[1])) < .05, "always holding BTC scores zero for timing")
     ok(luck_bar(2000, 3000) > luck_bar(20, 3000) > luck_bar(2, 3000) > 0, "more tries raise the luck bar")
     with tempfile.TemporaryDirectory() as t:           # 2. the record
-        referee.main(path, t)
+        quiet = contextlib.redirect_stdout(io.StringIO())   # results are not printed: whoever adds an idea must not see them first
+        with quiet:
+            referee.main(path, t)
         one = open(t + "/trials.csv").read()
-        referee.main(path, t)
+        with quiet:
+            referee.main(path, t)
         ok(open(t + "/trials.csv").read() == one, "a second run adds nothing to the record")
         j = json.load(open(t + "/desk.json"))
-        ok(all((i["sealed"] is None) == (i["verdict"] == "luck") for i in j["ideas"]), "sealed years stay shut for rejected ideas")
+        log = list(csv.DictReader(io.StringIO(one)))
+        ok(all((r["sealed"] == "") == (r["verdict"] == "luck") for r in log), "sealed years stay shut for rejected ideas")
+        ok(all(i["verdict"] == "paper" for i in j["ideas"]) and j["tries"] == len(log), "rejected ideas are counted but not sent to the site")
+        base, now = dict(ideas[0], rule="momentum"), dt.datetime.now(dt.timezone.utc).date().isoformat()
+        def refused(extra, why=""):
+            keep = referee.json.load
+            referee.json.load = lambda f: [dict(i) for i in ideas + extra] if f.name.endswith("ideas.json") else keep(f)
+            try:
+                with quiet:
+                    referee.main(path, t)
+                return False
+            except SystemExit as e:
+                return "REFUSED" in str(e) and why in str(e)
+            finally:
+                referee.json.load = keep
+        mk = lambda n, **k: dict(base, **{"id": f"t{n}", "added": now, "params": {"days": 100 + n}, **k})
+        ok(refused([mk(n) for n in range(4)], "the most is"), "four new ideas at once are refused")
+        ok(refused([mk(1, added="2023-01-01")], "date it was added"), "a backdated idea is refused")
+        ok(refused([mk(1, rule="os.system")], "not on the menu") and refused([mk(1, params={"days": 9999})], "must be from") and refused([mk(1, params={})], "exactly these numbers"), "an unknown rule or a number out of range is refused")
+        ok(open(t + "/trials.csv").read() == one, "a refused idea leaves no trace in the record")
+        ok(not refused([mk(1)]) and open(t + "/trials.csv").read().startswith(one), "one good new idea is judged and added at the end")
         ok("NaN" not in open(t + "/desk.json").read(), "no broken numbers in desk.json")
     ok(menu.key("momentum", {"days": 28}) != menu.key("momentum", {"days": 29}), "changing a number counts as a new try")
     ok(gate.check(.1, 50000, 49000, 100000) is None and gate.check(.21, 50000, 49000, 100000) is not None, "gate: 10% cap")   # 3. the gate
