@@ -21,6 +21,7 @@ from judge import COST, YEAR, confidence, luck_bar, sharpe, streams
 
 BUILD_FROM, SEALED_FROM = "2015-01-01", "2023-07-01"
 NEED, PAPER_DAYS = 0.95, 30
+MAX_NEW, MAX_AGE = 3, 7        # at most 3 new ideas a run, dated within a week, once the record exists
 FIELDS = ["key", "id", "rule", "params", "added", "judged", "tries", "bar", "build", "conf", "sealed", "verdict"]
 
 
@@ -104,12 +105,17 @@ def main(path, rec):
     seen = {r["key"]: r for r in done}
     new = []
     for i in ideas:
-        if i["rule"] not in menu.RULES:
-            sys.exit(f"REFUSED: {i['rule']} is not on the menu")
+        if menu.problem(i):
+            sys.exit(f"REFUSED {i.get('id')}: {menu.problem(i)}")
         dt.date.fromisoformat(i["added"])
         i["key"] = menu.key(i["rule"], i["params"])
         if i["key"] not in seen and i["key"] not in {n["key"] for n in new}:
             new.append(i)
+    today = dt.datetime.now(dt.timezone.utc).date()
+    if done and len(new) > MAX_NEW:
+        sys.exit(f"REFUSED: {len(new)} new ideas, the most is {MAX_NEW}")
+    if done and any(not -1 <= (today - dt.date.fromisoformat(i["added"])).days <= MAX_AGE for i in new):
+        sys.exit("REFUSED: a new idea must carry the date it was added")
     tries = len(done) + len(new)                      # a batch is counted in full before any of it is judged
     for i in new:
         res = judge_new(d, i, tries)
@@ -128,7 +134,11 @@ def main(path, rec):
     _, t, _, _ = cut(d, np.ones(len(d)), BUILD_FROM, "2023-06-30")
     out = dict(asof=d.index[-1].strftime("%Y-%m-%d"), tries=len(done), bar=round(luck_bar(len(done), len(t)) * YEAR ** .5, 3),
                need=NEED, cost=COST, build=[BUILD_FROM, "2023-06-30"], sealedFrom=SEALED_FROM, paperDays=PAPER_DAYS,
-               ideas=[show(d, i, seen[i["key"]]) for i in ideas])
+               passed=sum(r["verdict"] == "paper" for r in done),
+               batch=dict(added=max(r["added"] for r in done)),
+               ideas=[show(d, i, seen[i["key"]]) for i in ideas if seen[i["key"]]["verdict"] == "paper"])   # rejected ideas stay off the site
+    b = [r for r in done if r["added"] == out["batch"]["added"]]
+    out["batch"].update(n=len(b), passed=sum(r["verdict"] == "paper" for r in b))
     check = os.path.join(HERE, "selfcheck.json")
     if os.path.exists(check):
         out["selfcheck"] = json.load(open(check))

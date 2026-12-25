@@ -4,7 +4,7 @@
 const URL_="https://raw.githubusercontent.com/UnboxingBitcoin/crypto-gann/desk/desk.json";
 const $d=id=>document.getElementById(id),p0=v=>(v*100).toFixed(0)+"%";
 const money=v=>"$"+Math.round(v).toLocaleString("en-US");
-const V={luck:["Rejected","t","It did not beat what luck alone would give."],faded:["Faded","s","It beat luck in the build years, then lost its edge in the sealed years."],paper:["On paper","p","It passed both tests. Now it is followed on paper, with no money."]};
+const V={paper:["On paper","p","It passed both tests. Now it is followed on paper, with no money."]};
 let D=null,loaded=0;
 
 /* ---------- maths, same as scripts/desk/judge.py ---------- */
@@ -24,13 +24,14 @@ function path(ys,x,y){return ys.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).
 
 /* ---------- 1. verdicts ---------- */
 async function load(){
-  try{const r=await fetch(URL_+"?t="+Math.floor(Date.now()/6e5));if(!r.ok)throw 0;D=await r.json();loaded=Date.now()}catch(e){if(!D){$d("dk-top").innerHTML='<div class="empty">The referee\'s results didn\'t load. Tap refresh to try again.</div>';$d("dk-ideas").innerHTML=""}return}
-  const pass=D.ideas.filter(i=>i.verdict==="paper").length,n=D.ideas.length;
+  try{const r=await fetch(URL_+"?t="+Math.floor(Date.now()/6e5));if(!r.ok)throw 0;D=await r.json();loaded=Date.now()}catch(e){if(!D){$d("dk-top").innerHTML='<div class="empty">The referee\'s results didn\'t load. Tap refresh to try again.</div>';$d("dk-box").hidden=true}return}
+  const pass=D.passed,b=D.batch;
   $d("dk-asof").textContent="checked "+dshort(D.asof);
-  $d("dk-top").innerHTML=`<div class="row"><span class="big">${pass} of ${n}</span><b class="grow">${pass?"passed both tests and "+(pass>1?"are":"is")+" now followed on paper":"ideas passed. Nothing to trade."}</b></div>
-   <div class="dk-p">Each idea is tested on Bitcoin from 2015 to mid-2023. It must be ${p0(D.need)} sure to beat the best result that luck alone gives after ${D.tries} tries. Just holding BTC scores zero, so only good timing counts.</div>`;
-  $d("dk-ideas").innerHTML=D.ideas.slice().sort((a,b)=>b.conf-a.conf).map(i=>`<button class="stock" data-i="${esc(i.id)}"><div class="grow"><div class="sy">${esc(i.name)}</div><span class="tag ${V[i.verdict][1]}">${V[i.verdict][0]}</span> <span class="sub">${esc(i.group)}</span>
-    <div class="dk-m" aria-hidden="true"><i style="width:${Math.max(1,i.conf*100)}%"></i><u style="left:${D.need*100}%"></u></div></div><div class="px">${p0(i.conf)}<br><span class="sub">sure</span></div></button>`).join("");
+  $d("dk-top").innerHTML=`<div class="row"><span class="big">${pass} of ${D.tries}</span><b class="grow">${pass?"ideas passed and "+(pass>1?"are":"is")+" now followed on paper":"ideas passed. Nothing to trade."}</b></div>
+   <div class="dk-p">Each idea is tested on Bitcoin from 2015 to mid-2023. It must be ${p0(D.need)} sure to beat the best result that luck alone gives after ${D.tries} tries. Just holding BTC scores zero, so only good timing counts.</div>
+   <div class="ar"><span class="k">Newest ideas, ${dfmt(b.added)}</span><span class="v">${b.n} tested · ${b.passed} passed</span></div>`;
+  $d("dk-box").hidden=!D.ideas.length;
+  $d("dk-ideas").innerHTML=D.ideas.map(i=>`<button class="stock" data-i="${esc(i.id)}"><div class="grow"><div class="sy">${esc(i.name)}</div><span class="tag p">On paper</span> <span class="sub">${esc(i.group)}</span></div><div class="px">${i.paper.now?"in BTC":"in cash"}<br><span class="sub">day ${i.paper.days}</span></div></button>`).join("");
   $d("dk-ideas").querySelectorAll(".stock").forEach(b=>b.onclick=()=>open_(b.dataset.i));
   const s=D.selfcheck;
   $d("dk-self").innerHTML=s?`The referee was tested on ${s.empty.markets} scrambled Bitcoin histories with nothing to find: it approved something in ${s.empty.approved}. With a pattern worth ${(s.strong.edge*100).toFixed(1)}% a day planted, it approved the right idea in ${s.strong.rightOne}; at ${(s.weak.edge*100).toFixed(1)}% a day, only in ${s.weak.rightOne}. So a rejection means "not proven", not "proven useless".`:""}

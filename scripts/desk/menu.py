@@ -94,8 +94,71 @@ def rsi_dip(d, days=14, below=30, hold=10):
     return hold_for((100 - 100 / (1 + up / dn) < below).to_numpy(), hold)
 
 
+def average_cross(d, fast=50, slow=200):
+    """In while the `fast`-day average is above the `slow`-day average."""
+    return (d.c.rolling(fast).mean() > d.c.rolling(slow).mean()).astype(float).to_numpy()
+
+
+def calm_market(d, days=30, year=365):
+    """In while the last `days` days swing less than the usual (median) level of the past year."""
+    v = np.log(d.c).diff().rolling(days).std()
+    return (v < v.rolling(year, min_periods=180).median()).astype(float).to_numpy()
+
+
+def deep_fall(d, fall=30, hold=60, look=365):
+    """In for `hold` days after BTC closes `fall`% or more under its highest close of the last `look` days."""
+    return hold_for((d.c <= d.c.rolling(look, min_periods=30).max() * (1 - fall / 100)).to_numpy(), hold)
+
+
+def red_streak(d, days=5, hold=5):
+    """In for `hold` days after `days` falling closes in a row."""
+    return hold_for(((d.c.diff() < 0).rolling(days).sum() == days).to_numpy(), hold)
+
+
+def weekdays(d, first=0, last=4):
+    """In for the UTC days `first` to `last` (Monday is 0). Decided the evening before."""
+    t = (d.index.dayofweek.to_numpy() + 1) % 7
+    return ((t >= first) & (t <= last)).astype(float)
+
+
+def month_turn(d, before=2, after=3):
+    """In for the last `before` days and first `after` days of each month."""
+    t = d.index + pd.Timedelta(days=1)
+    return ((t.day.to_numpy() <= after) | (t.days_in_month.to_numpy() - t.day.to_numpy() < before)).astype(float)
+
+
 RULES = {f.__name__: f for f in (cube_trend, cube_bounce, sq9_turn, season_turn, new_moon, mercury_direct,
-                                 momentum, above_average, breakout, rsi_dip)}
+                                 momentum, above_average, breakout, rsi_dip,
+                                 average_cross, calm_market, deep_fall, red_streak, weekdays, month_turn)}
+
+# What each number may be. Adding a rule here costs nothing; testing one raises the luck bar for all.
+LIMITS = {"cube_trend": {}, "cube_bounce": {"near": (.002, .05), "days": (2, 60)}, "sq9_turn": {"turn": (45, 2880)},
+          "season_turn": {"look": (3, 60), "days": (3, 60)}, "new_moon": {"half": (20, 160)}, "mercury_direct": {},
+          "momentum": {"days": (2, 365)}, "above_average": {"days": (5, 400)}, "breakout": {"up": (5, 250), "down": (3, 250)},
+          "rsi_dip": {"days": (5, 50), "below": (10, 50), "hold": (2, 90)}, "average_cross": {"fast": (3, 150), "slow": (20, 400)},
+          "calm_market": {"days": (7, 90), "year": (180, 730)}, "deep_fall": {"fall": (5, 80), "hold": (5, 365), "look": (30, 730)},
+          "red_streak": {"days": (2, 12), "hold": (1, 60)}, "weekdays": {"first": (0, 6), "last": (0, 6)},
+          "month_turn": {"before": (0, 10), "after": (0, 10)}}
+
+
+def problem(idea):
+    """Why this idea may not enter, or None."""
+    want = {"id", "name", "group", "added", "rule", "params", "does", "loser", "why"}
+    if set(idea) - {"source"} != want:
+        return "fields must be " + ", ".join(sorted(want)) + " (and source, if any)"
+    if not all(isinstance(v, str) and 0 < len(v) <= 240 for k, v in idea.items() if k != "params"):
+        return "texts must be 1 to 240 characters"
+    if idea["rule"] not in RULES:
+        return f"{idea['rule']} is not on the menu"
+    lim = LIMITS[idea["rule"]]
+    if set(idea["params"]) != set(lim):
+        return f"{idea['rule']} needs exactly these numbers: {sorted(lim)}"
+    for k, v in idea["params"].items():
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not lim[k][0] <= v <= lim[k][1]:
+            return f"{k} must be from {lim[k][0]} to {lim[k][1]}"
+        if k != "near" and v != int(v):
+            return f"{k} must be a whole number"
+    return None
 
 
 def key(rule, params):

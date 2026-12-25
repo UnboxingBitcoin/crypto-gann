@@ -1,0 +1,44 @@
+name: Macro card
+# Fed, recession and Bitcoin leverage readings for the Crypto tab, once a day.
+# "read" runs Digital Oracle at one fixed, reviewed commit with no write access; "publish" runs only our own code.
+on:
+  schedule:
+    - cron: "5 13 * * *"   # 18:35 IST
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/macro.py", ".github/workflows/macro.yml"]
+permissions: {}
+concurrency:
+  group: macro
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Read the sources
+        run: |
+          mkdir raw && git init -q oracle && cd oracle
+          git fetch -q --depth 1 https://github.com/komako-workshop/digital-oracle db086afb13c1265ee4e9069879a400e720a6e5a3 && git checkout -q FETCH_HEAD
+          for t in fed_rates recession btc_crypto; do python -m digital_oracle snapshot $t --json > ../raw/$t.json || echo "$t failed"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: raw, path: raw, retention-days: 7 }
+  publish:
+    needs: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    env:
+      REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - uses: actions/download-artifact@v4
+        with: { name: raw, path: raw }
+      - run: |
+          mkdir out && curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/macro/macro.json" -o out/macro.json || rm -f out/macro.json
+          python code/scripts/macro.py raw out
+          cd out && git init -q -b macro && git config user.name "gann-bot" && git config user.email "gann-bot@users.noreply.github.com"
+          git add macro.json && git commit -qm "Macro $(date -u +%F)" && git push -fq "$REPO" macro
