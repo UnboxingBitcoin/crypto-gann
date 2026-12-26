@@ -9,7 +9,7 @@ self.__lwcZoom=2.1;self.__lwcScale=1.4;
 // of the work while panning. The chart's canvases now draw at 2 pixels per point at most (still sharp; 44% of the pixels at 3x)
 self.__lwcDprF=r=>{const d=r||window.devicePixelRatio||1;return d>2.55?2.5/d:1};
 const PRE=n=>{const l=document.querySelector(`link[rel=preload][href^="${n}"]`);return l&&l.getAttribute("href")};// Dec 23: the address the page preloads, so the file is downloaded once
-const LIB=PRE("vendor/lightweight-charts")||"vendor/lightweight-charts.standalone.production.js?v=4",INDJS=PRE("indicators.js")||"indicators.js?v=24";
+const LIB=PRE("vendor/lightweight-charts")||"vendor/lightweight-charts.standalone.production.js?v=4",INDJS=PRE("indicators.js")||"indicators.js?v=25";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -452,12 +452,20 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Dec 26: the Lvl button has two steps ("One tap will only turn on ... daily, weekly and monthly lines, not the old quarterly lines
   // and annual lines. And when I tap it second time, then it show me all the regular lines"): step 1 (S.lvlM 1) day, week and month
   // only; step 2 everything below as before
-  const basic=S.lvlM===1;
-  if(!basic){put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q")}put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");
+  // Dec 26 (later): four taps ("instead of 3 tap we'll do it for 4 tap"): S.lvlS 1 = this week's daily opens only (Monday to today,
+  // charts under 4h: "I want the daily open of Monday, Tuesday, Wednesday, Thursday, Friday, and Saturday"), 2 = those plus the day,
+  // week and month lines, 3 = all the levels as before (user chose "A"), then off. From 4h up the daily opens are left out and tap 1
+  // is skipped. Setting "This week's days: high and low too" adds each day's high and low
+  const st=S.lvlS||3,lo4=((tf()||{}).sec||0)<14400,onlyWD=st===1&&lo4,basic=st<=2;
+  if(lo4&&st<=2&&D.length){const wl=wk(D[D.length-1].s),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    for(let i=0;i<D.length;i++){const b=D[i];if(wk(b.s)!==wl)continue;const today=i===D.length-1;if(today&&!onlyWD)continue;// today's open is the D line in tap 2
+      const nm=DN[new Date(b.s+O).getUTCDay()];out.push({p:b.o,lab:nm+" O",ci:0,s:b.s,cur:today?1:0});
+      if(p.wdHL){let h=b.h,l=b.l;if(today&&lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:h,lab:nm+" H",ci:0,s:b.s,cur:today?1:0},{p:l,lab:nm+" L",ci:0,s:b.s,cur:today?1:0})}}}
+  if(!onlyWD){if(!basic){put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q")}put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D")}
   // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
   // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
   // and quarter are left out (they have their own lines above), and so is this year. Nearest few of each kind above and below the price
-  const LL=CH.lvlL;if(!basic&&p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100,
+  const LL=CH.lvlL;if(!basic&&!onlyWD&&p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100,
       gap=Math.max(0,+(p.oGap??7))/100,mB=Math.max(1,Math.round(+p.oMn||12));
     const yr=ot=>new Date(ot+O).getUTCFullYear(),MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],dd=ot=>new Date(ot+O),y2=ot=>String(yr(ot)).slice(2);
     const skip=a=>new Set(a.slice(-2).map(x=>x.k)),sW=skip(W),sM=skip(M),sQ=skip(Q),yNow=r.length?yr(r[r.length-1].ot):null,now=r.length?r[r.length-1].ot:Date.now();
@@ -496,7 +504,7 @@ function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
 class KeyPrim{
   constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
-  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,S.lvlM,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,CH.lvlL&&CH.lvlL.at,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
+  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,S.lvlS,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,CH.lvlL&&CH.lvlL.at,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
     // worked out again only when the levels' data, the latest price or the settings change, not on every frame of a drag (Dec 20)
     if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst);for(const l of this.lv)l.i=barAt(l.s)}}
   paneViews(){return[this.pv]}
@@ -1369,11 +1377,14 @@ function toolbar(){
       if(!r&&!m)set("rsi",true);else if(r&&!m){set("rsi",false);set("macd",true)}else if(!r&&m)set("rsi",true);else{set("rsi",false);set("macd",false)}}}}
   [["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
     const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
-    // Dec 26: off, then day/week/month lines only ("Lvl"), then all lines ("Lvl+"), then off
-    eb.textContent=on&&S.lvlM!==1?"Lvl+":"Lvl";eb.setAttribute("aria-label",!on?"Show key levels: day, week and month":S.lvlM===1?"Day, week and month levels: tap for all levels":"All key levels: tap to hide");
+    // Dec 26 (later): off, Lvl1 (this week's daily opens, under 4h), Lvl2 (plus day, week and month lines), Lvl3 (all levels), off.
+    // From 4h up Lvl1 is skipped. Old saved two-step choice: day/week/month becomes Lvl2, all becomes Lvl3
+    if(S.lvlS==null)S.lvlS=S.lvlM===1?2:3;
+    const lo4=()=>((tf()||{}).sec||0)<14400,stp=()=>S.lvlS===1&&!lo4()?2:S.lvlS;
+    eb.textContent=on?"Lvl"+stp():"Lvl";eb.setAttribute("aria-label",!on?"Show key levels":stp()===1?"This week's daily opens: tap to add day, week and month lines":stp()===2?"Daily opens with day, week and month lines: tap for all levels":"All key levels: tap to hide");
     eb.onclick=()=>{const es=E(),vis=es.some(z=>!z.hide);
-      if(!vis){S.lvlM=1;save();if(!es.length){addInd(id);return}es.forEach(z=>{z.hide=false});changed(id);return}
-      if(S.lvlM===1){S.lvlM=2;save();changed(id);return}
+      if(!vis){S.lvlS=lo4()?1:2;save();if(!es.length){addInd(id);return}es.forEach(z=>{z.hide=false});changed(id);return}
+      const c=stp();if(c<3){S.lvlS=c+1;save();changed(id);return}
       es.forEach(z=>{z.hide=true});changed(id)}});// no "on"/"off" note: the lit button shows it (Dec 20: "don't want a label of notification saying invert on, or log on or macd on")
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
