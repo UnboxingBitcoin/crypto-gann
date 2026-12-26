@@ -28,8 +28,8 @@ function chStrikes(){const d=OP.d,e=OP.sel,rows=(d.strikes[e]||[]);if(!rows.leng
   let g=`<line x1="${f.l}" x2="${f.W-f.r}" y1="${mid}" y2="${mid}" class="op-grid"/>`;
   for(const[k,c,p]of rows){const x=X(k)-bw/2;g+=`<rect x="${x}" y="${mid-Y(c)}" width="${bw}" height="${Y(c)}" fill="${UP}"/><rect x="${x}" y="${mid}" width="${bw}" height="${Y(p)}" fill="${DN}"/>`}
   const vl=(v,c,lab,dy)=>v>=k0&&v<=k1?`<line x1="${X(v)}" x2="${X(v)}" y1="${f.t}" y2="${f.t+f.ih}" stroke="${c}" stroke-dasharray="4 3" stroke-width="1.2"/>${T(X(v),f.t+dy,lab,X(v)>f.W-90?"end":"start","op-lab")}`:"";
-  g+=vl(d.sum.spot,css("--ink"),"  Spot "+kk(Math.round(d.sum.spot/100)*100)+" ",10)+(ex.mp?vl(ex.mp,css("--warn"),"  Max pain "+kk(ex.mp)+" ",24):"");
-  const step=Math.max(1,Math.ceil(rows.length/8));rows.forEach((r,i)=>{if(i%step===0)g+=T(X(r[0]),f.H-8,kk(r[0]))});
+  g+=vl(d.sum.spot,css("--ink"),"  Spot "+kk(Math.round(d.sum.spot/100)*100)+" ",10)+(ex.mp?vl(ex.mp,css("--warn"),"  Max pain "+kk(ex.mp)+" ",28):"");
+  for(const v of yTicks(k0,k1,Math.max(3,Math.floor(f.iw/45))))g+=T(X(v),f.H-8,kk(v));// round strikes, evenly spaced
   g+=T(f.l-6,f.t+10,mx.toFixed(0)+" BTC","end")+T(f.l-6,mid+4,"0","end")+T(f.l-6,f.t+f.ih,mx.toFixed(0),"end");
   return svg(f,g)+`<div class="op-key"><i style="background:${UP}"></i>Calls <i style="background:${DN}"></i>Puts · open interest in BTC</div>`}
 
@@ -79,8 +79,8 @@ function chGex(){const d=OP.d,G=d.gex||[];if(!G.length)return"";const f=frame(OP
   let g=`<line x1="${f.l}" x2="${f.W-f.r}" y1="${mid}" y2="${mid}" class="op-grid"/>`;
   for(const[k,v]of G){const h=Math.abs(Y(v));g+=`<rect x="${X(k)-bw/2}" y="${v>=0?mid-h:mid}" width="${bw}" height="${h}" fill="${v>=0?UP:DN}" fill-opacity=".8"/>`}
   const vl=(v,c,lab,dy)=>v>=k0&&v<=k1?`<line x1="${X(v)}" x2="${X(v)}" y1="${f.t}" y2="${f.t+f.ih}" stroke="${c}" stroke-dasharray="4 3" stroke-width="1.2"/>${T(X(v),f.t+dy,lab,X(v)>f.W-100?"end":"start","op-lab")}`:"";
-  g+=vl(d.sum.spot,css("--ink"),"  Spot ",10)+(d.sum.flip?vl(d.sum.flip,css("--warn"),"  Flip "+kk(Math.round(d.sum.flip/100)*100)+" ",24):"");
-  const step=Math.max(1,Math.ceil(G.length/8));G.forEach((x,i)=>{if(i%step===0)g+=T(X(x[0]),f.H-8,kk(x[0]))});g+=T(f.l-6,f.t+10,k$(mx),"end")+T(f.l-6,f.t+f.ih,"−"+k$(mx),"end");
+  g+=vl(d.sum.spot,css("--ink"),"  Spot ",10)+(d.sum.flip?vl(d.sum.flip,css("--warn"),"  Flip "+kk(Math.round(d.sum.flip/100)*100)+" ",28):"");
+  for(const v of yTicks(k0,k1,Math.max(3,Math.floor(f.iw/45))))g+=T(X(v),f.H-8,kk(v));g+=T(f.l-6,f.t+10,k$(mx),"end")+T(f.l-6,f.t+f.ih,"−"+k$(mx),"end");
   return svg(f,g)+`<div class="op-key">An estimate: assumes dealers sold every option, which is often not true in crypto. Above the flip dealers tend to calm moves; below it they can speed them up. $ of hedging per 1% move.</div>`}
 
 function draw(){const box=$("#op-body");if(!box)return;const d=OP.d;

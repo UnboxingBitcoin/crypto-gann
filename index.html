@@ -299,7 +299,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.v
   let v="watch";try{v=localStorage.getItem("cg-mk")||v}catch(e){}if(!MK.includes(v))v="watch";
   const sb=document.querySelector('#mk-seg button[data-v="'+v+'"]');if(sb)sb.click();else go(v)});
 /* Options tab (Dec 26): options.js loads the first time the tab opens */
-function optionsOpen(){if(window.cgOptions){cgOptions.load();return}const sc=document.createElement("script");sc.src="options.js?v=1";sc.onload=()=>window.cgOptions&&cgOptions.load();document.head.appendChild(sc)}
+function optionsOpen(){if(window.cgOptions){cgOptions.load();return}const sc=document.createElement("script");sc.src="options.js?v=2";sc.onload=()=>window.cgOptions&&cgOptions.load();document.head.appendChild(sc)}
 /* ---------- News tab (Dec 26: "all the news regarding Bitcoin, crypto, tokenizations, and many big funds moving to the blockchain
    thing. AI and the emergence of AI and Bitcoin ... I only know the high headlines only"). Headlines come from news.json on the
    "news" branch, collected every 15 minutes by .github/workflows/news.yml (scripts/news.py). */
