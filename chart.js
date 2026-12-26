@@ -449,11 +449,15 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     // Dec 21: yesterday's and last week's open, high, low and close always show ("why previous weekly low high open is not marked");
     // the % rule now keeps only today's and this week's lines near the price (setting "Yesterday and last week: always show")
     for(const x of o)if(ci>1||near(x.p)||(p.pAll!==false&&x.lab[0]==="P"))out.push(x)};
-  put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q");put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");
+  // Dec 26: the Lvl button has two steps ("One tap will only turn on ... daily, weekly and monthly lines, not the old quarterly lines
+  // and annual lines. And when I tap it second time, then it show me all the regular lines"): step 1 (S.lvlM 1) day, week and month
+  // only; step 2 everything below as before
+  const basic=S.lvlM===1;
+  if(!basic){put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q")}put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D");
   // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
   // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
   // and quarter are left out (they have their own lines above), and so is this year. Nearest few of each kind above and below the price
-  const LL=CH.lvlL;if(p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100,
+  const LL=CH.lvlL;if(!basic&&p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100,
       gap=Math.max(0,+(p.oGap??7))/100,mB=Math.max(1,Math.round(+p.oMn||12));
     const yr=ot=>new Date(ot+O).getUTCFullYear(),MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],dd=ot=>new Date(ot+O),y2=ot=>String(yr(ot)).slice(2);
     const skip=a=>new Set(a.slice(-2).map(x=>x.k)),sW=skip(W),sM=skip(M),sQ=skip(Q),yNow=r.length?yr(r[r.length-1].ot):null,now=r.length?r[r.length-1].ot:Date.now();
@@ -492,7 +496,7 @@ function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
 class KeyPrim{
   constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
-  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,CH.lvlL&&CH.lvlL.at,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
+  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,S.lvlM,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,CH.lvlL&&CH.lvlL.at,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
     // worked out again only when the levels' data, the latest price or the settings change, not on every frame of a drag (Dec 20)
     if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst);for(const l of this.lv)l.i=barAt(l.s)}}
   paneViews(){return[this.pv]}
@@ -1365,7 +1369,12 @@ function toolbar(){
       if(!r&&!m)set("rsi",true);else if(r&&!m){set("rsi",false);set("macd",true)}else if(!r&&m)set("rsi",true);else{set("rsi",false);set("macd",false)}}}}
   [["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
     const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
-    eb.onclick=()=>{const es=E();if(!es.length){addInd(id);return}const v=!es.some(z=>!z.hide);es.forEach(z=>{z.hide=!v});changed(id)}});// no "on"/"off" note: the lit button shows it (Dec 20: "don't want a label of notification saying invert on, or log on or macd on")
+    // Dec 26: off, then day/week/month lines only ("Lvl"), then all lines ("Lvl+"), then off
+    eb.textContent=on&&S.lvlM!==1?"Lvl+":"Lvl";eb.setAttribute("aria-label",!on?"Show key levels: day, week and month":S.lvlM===1?"Day, week and month levels: tap for all levels":"All key levels: tap to hide");
+    eb.onclick=()=>{const es=E(),vis=es.some(z=>!z.hide);
+      if(!vis){S.lvlM=1;save();if(!es.length){addInd(id);return}es.forEach(z=>{z.hide=false});changed(id);return}
+      if(S.lvlM===1){S.lvlM=2;save();changed(id);return}
+      es.forEach(z=>{z.hide=true});changed(id)}});// no "on"/"off" note: the lit button shows it (Dec 20: "don't want a label of notification saying invert on, or log on or macd on")
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
@@ -1989,7 +1998,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
-window.CG={S,setTf,gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
+window.CG={S,setTf,kpLabs:()=>(CH.kp&&CH.kp.inst&&!CH.kp.inst.hide&&CH.kp.lv||[]).map(l=>l.lab),gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
   ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===dkey()){dload();D.sel=null;D.pend=null;histReset();if(CH.chart){drawUI();redraw()}}return}
     const tf1=S.tf,tf0=window.CG._tf;norm();uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;

@@ -192,6 +192,9 @@ async def main():
             # Dec 26: 1D shows primary cubes only, 4H primary and secondary, under 4H all (squares not counted)
             ct = await pg.evaluate("(async()=>{const G=window.CG,w=()=>new Promise(r=>setTimeout(r,1200)),c=()=>(G.gLv()||[]).filter(x=>x<3);G.setTf('1d');await w();if(!(G.gLv()||[]).length){document.querySelector('#cg-gann').click();await w()}const o={};for(const k of ['1d','4h','1h']){G.setTf(k);await w();o[k]=c()}G.setTf('1d');await w();return o})()")
             ok(ct.get("1d") == [0] and ct.get("4h") == [0, 1] and ct.get("1h") == [0, 1, 2], f"cubes by timeframe: 1D primary, 4H +secondary, 1H all (got {ct})")
+            # Dec 26: Lvl steps: off -> day/week/month only (Lvl) -> all (Lvl+) -> off
+            lv = await pg.evaluate("(async()=>{const G=window.CG,b=document.querySelector('#cg-lvl'),w=()=>new Promise(r=>setTimeout(r,1500)),out=[];G.setTf('1h');await w();for(let i=0;i<4&&b.classList.contains('on');i++){b.click();await w()}for(let i=0;i<3;i++){b.click();await w();const L=G.kpLabs();out.push([b.textContent.trim(),b.classList.contains('on'),L.length,L.filter(x=>!/^P?[DWM][OHLC]$/.test(x)).length])}G.setTf('1d');await w();return out})()")
+            ok(lv[0][0] == "Lvl" and lv[0][1] and lv[0][2] > 0 and lv[0][3] == 0 and lv[1][0] == "Lvl+" and lv[1][2] >= lv[0][2] and not lv[2][1], f"Lvl: day/week/month first, all second, off third (got {lv})")
             # Invert and RSI keep a gap, and a button press fires the haptic
             gp = await pg.evaluate("(()=>{const a=document.querySelector('#cg-sc [data-sc=inv]').getBoundingClientRect(),b=document.querySelector('#cg-rsi').getBoundingClientRect();let n=0;const o=navigator.vibrate;navigator.vibrate=()=>{n++;return true};document.querySelector('#cg-sc [data-sc=log]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));navigator.vibrate=o;return[b.left-a.right,n]})()")
             ok(gp[0] >= 6, f"Invert and RSI have a gap (got {gp[0]}px)")
@@ -204,7 +207,7 @@ async def main():
             # Key levels button: day, week, month and quarter levels appear, solid, 30% opaque, with an opacity slider in the settings
             # (on 4 hours: on the daily chart the day lines are left out, Dec 22)
             await pg.evaluate(f"window.__{PRE}SetTf('4h')"); await pg.wait_for_timeout(2000)
-            await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)
+            await pg.click("#cg-lvl"); await pg.wait_for_timeout(800); await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)  # Dec 26: second tap shows all levels
             n = await pg.evaluate("CH.kp&&CH.kp.lv?CH.kp.lv.length:0")
             # Dec 20: quarter and month lines always show (14); day and week lines only within 3% of the price, so their count depends on the candles
             ok(n >= 14, f"Key levels draw quarter and month lines, plus day and week lines near the price (got {n})")
