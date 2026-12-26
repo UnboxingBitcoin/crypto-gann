@@ -941,3 +941,7 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 .op-tab th{font-size:11px;color:var(--muted);font-weight:600;text-align:right;padding:4px 6px;border-bottom:1px solid var(--hair)}.op-tab th:first-child,.op-tab td:first-child{text-align:left}
 .op-tab td{text-align:right;padding:6px;border-bottom:1px solid var(--hair);cursor:pointer}.op-tab td small{display:block;font-size:10.5px;color:var(--muted)}
 .op-tab tr.on td{background:var(--soft);font-weight:700}
+/* Dec 26: Markets switch (Watchlist, Options, Crypto, Desk) above the page */
+.mk-seg{margin:14px 0 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mk-seg::-webkit-scrollbar{display:none}
+.mk-seg[hidden]{display:none}
+.mk-seg .chip{flex:1 0 auto;text-align:center}

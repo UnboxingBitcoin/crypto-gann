@@ -21,6 +21,6 @@ function open_(r){
   <div class="dk-p">${esc(r.what)}</div>${r.note?`<div class="dk-p">${esc(r.note)}</div>`:""}
   <div style="margin-top:12px">${row("Change in 7 days",r.c7)}${row("Change in 30 days",r.c30)}${row("Date of this number",dfmt(r.d))}${row("Source",r.src)}</div>`;
   $("#sheet-bg").classList.add("on");$("#sheet").scrollTop=0;$("#sh-x").onclick=closeSheet}
-document.querySelector('nav button[data-v="crypto"]').addEventListener("click",()=>{if(Date.now()-at>6e5)load()});
+document.querySelector('#mk-seg button[data-v="crypto"]').addEventListener("click",()=>{if(Date.now()-at>6e5)load()});
 $("#refresh").addEventListener("click",()=>{if(document.body.dataset.v==="crypto")load()});
 })();

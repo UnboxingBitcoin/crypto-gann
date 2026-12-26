@@ -108,7 +108,7 @@ let first=true,wait=0;
 function show(){fillPrice();clearInterval(wait);let k=0;wait=setInterval(()=>{fillPrice();if($d("dk-e").value||++k>20)clearInterval(wait)},500);if(Date.now()-loaded>6e5)load();if(first){first=false;drawMarket();own();size()}}
 ["dk-s","dk-y","dk-t"].forEach(i=>$d(i).addEventListener("input",own));["dk-a","dk-e","dk-x"].forEach(i=>$d(i).addEventListener("input",size));
 $d("dk-new").onclick=()=>{seed=1+Math.floor(Math.random()*1e6);drawMarket()};
-const nb=document.querySelector('nav button[data-v="desk"]');nb.addEventListener("click",show);
+const nb=document.querySelector('#mk-seg button[data-v="desk"]');nb.addEventListener("click",show);
 $("#refresh").addEventListener("click",()=>{if(document.body.dataset.v==="desk")load()});
 window.deskTest={luckBar,conf,maxSize};
 if(location.hash==="#desk")nb.click();

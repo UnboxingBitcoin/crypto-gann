@@ -78,7 +78,7 @@ async def main(data, shots, mac):
                 for _ in range(60):
                     await pg.click("#dk-new"); n += "fooled" in await pg.inner_text("#dk-rand")
                 ok(n <= 9, f"random markets are nearly always rejected (fooled {n} of 60)")
-            await pg.click('nav button[data-v="crypto"]'); await pg.wait_for_selector("#mc-table .stock")
+            await pg.click('#mk-seg button[data-v="crypto"]'); await pg.wait_for_selector("#mc-table .stock")
             for n in range(3):
                 await pg.locator("#mc-tabs .chip").nth(n).click(); await pg.wait_for_timeout(120)
                 if shots: await pg.screenshot(path=f"{shots}/macro-{w}-{n}.png")
@@ -96,7 +96,7 @@ async def main(data, shots, mac):
         await pg.route("**/*", lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
         await pg.goto(url + "#desk"); await pg.wait_for_timeout(600)
         ok("didn't load" in await pg.inner_text("#dk-top"), "results missing: the tab says so")
-        await pg.click('nav button[data-v="crypto"]'); await pg.wait_for_timeout(300)
+        await pg.click('#mk-seg button[data-v="crypto"]'); await pg.wait_for_timeout(300)
         ok("didn't load" in await pg.inner_text("#mc-table"), "macro missing: the card says so")
         await b.close()
     if bad: sys.exit(f"{len(bad)} checks failed")

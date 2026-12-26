@@ -17,7 +17,7 @@
 <script>/* the chart opens first: start its library downloading now, alongside the page */
 if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.production.js?v=4","indicators.js?v=24"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"></noscript><!-- Dec 23: fonts load without holding up the first paint -->
-<link rel="stylesheet" href="style.css?v=75">
+<link rel="stylesheet" href="style.css?v=76">
 <link rel="stylesheet" href="hig.css?v=7">
 </head>
 <body data-v="coins">
@@ -30,9 +30,14 @@ if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.
     </div>
   </div>
   <div id="msg"></div>
+  <div class="chips mk-seg" id="mk-seg" role="tablist" aria-label="Markets" hidden><button class="chip" data-v="watch">Watchlist</button><button class="chip" data-v="options">Options</button><button class="chip" data-v="crypto">Crypto</button><button class="chip" data-v="desk">Desk</button></div>
   <section class="view on" id="v-coins">
     <div class="section"><div class="row between"><h2>Bitcoin</h2><span class="sub">USD · live</span></div><div id="coins"><div class="empty">Loading…</div></div></div>
     <div class="section"><h2>Pivot windows ahead</h2><div class="sub" style="margin-bottom:6px">Next Gann time windows for every coin, soonest first.</div><div id="c-wins"><div class="empty">Loading…</div></div></div>
+    <!-- Dec 26: the Time tab's sections now sit under Bitcoin (5-button bar) -->
+    <div class="section"><h2>Astro events ahead</h2><div id="time-astro"><div class="empty">Loading…</div></div>
+      <div class="sub" style="margin-top:10px">Full calendar: <a href="https://unboxingbitcoin.github.io/astro-calendar/#feed" style="color:inherit">Krishna Mukh astro calendar</a></div></div>
+    <div class="section"><h2>Gann pressure dates</h2><div id="time-press"></div></div>
   </section>
   <section class="view" id="v-news">
     <div class="section"><div class="row between"><h2>News</h2><span class="sub" id="nw-asof"></span></div>
@@ -93,11 +98,6 @@ if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.
       <div class="chips" id="ln-chain" style="margin-bottom:10px"></div>
       <div id="ln-table"><div class="empty">Loading…</div></div></div>
   </section>
-  <section class="view" id="v-time">
-    <div class="section"><h2>Astro events ahead</h2><div id="time-astro"><div class="empty">Loading…</div></div>
-      <div class="sub" style="margin-top:10px">Full calendar: <a href="https://unboxingbitcoin.github.io/astro-calendar/#feed" style="color:inherit">Krishna Mukh astro calendar</a></div></div>
-    <div class="section"><h2>Gann pressure dates</h2><div id="time-press"></div></div>
-  </section>
   <section class="view" id="v-desk">
     <div class="section"><div class="row between"><h2>The verdict</h2><span class="sub" id="dk-asof"></span></div><div id="dk-top"><div class="empty">Loading…</div></div></div>
     <div class="section" id="dk-box" hidden><h2>Passed, now on paper</h2><div id="dk-ideas"></div><div class="sub" style="margin-top:8px">Tap an idea for its full test.</div></div>
@@ -124,12 +124,9 @@ if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.
 </div>
 <nav><div class="in">
   <button data-v="coins" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM11 6v2m0 8v2"/></svg><span>Bitcoin</span></button>
-  <button data-v="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 16h3"/></svg><span>News</span></button>
-  <button data-v="watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Watchlist</span></button>
   <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg><span>Chart</span></button>
-  <button data-v="crypto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z"/><path d="M12 12 20 7.4M12 12v9.2M12 12 4 7.4"/></svg><span>Crypto</span></button>
-  <button data-v="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Time</span></button>
-  <button data-v="desk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-2.5 6h5zM19 7l-2.5 6h5z"/></svg><span>Desk</span></button>
+  <button data-v="markets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Markets</span></button>
+  <button data-v="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 16h3"/></svg><span>News</span></button>
   <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
 </div></nav>
 <div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
@@ -288,10 +285,19 @@ function openChain(id){
     else sh.style.transform="";y0=null;drag=false});
 })();
 $("#sheet-bg").onclick=e=>{if(e.target.id==="sheet-bg")closeSheet()};
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
-  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
-  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));document.body.dataset.v=b.dataset.v;window.scrollTo(0,0);
-  if(window.chartView)chartView(b.dataset.v);if(b.dataset.v==="news")newsLoad();if(b.dataset.v==="options")optionsOpen()});
+/* Dec 26: five buttons ("there are 7 to 8 tabs in the phone in the bottom ... Adjust it very intuitively"): Bitcoin (with the Time
+   sections), Chart, Markets, News, More. Markets has its own switch for Watchlist, Options, Crypto and Desk and opens on the last one used. */
+const MK=["watch","options","crypto","desk"];
+function go(v){const top=MK.includes(v)?"markets":v;
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===top));
+  document.querySelectorAll("#mk-seg button").forEach(x=>{x.classList.toggle("on",x.dataset.v===v);x.setAttribute("aria-selected",x.dataset.v===v)});
+  $("#mk-seg").hidden=top!=="markets";if(top==="markets")try{localStorage.setItem("cg-mk",v)}catch(e){}
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));document.body.dataset.v=v;window.scrollTo(0,0);
+  if(window.chartView)chartView(v);if(v==="news")newsLoad();if(v==="options")optionsOpen()}
+document.querySelectorAll("#mk-seg button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.v)));
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.v!=="markets"){go(b.dataset.v);return}
+  let v="watch";try{v=localStorage.getItem("cg-mk")||v}catch(e){}if(!MK.includes(v))v="watch";
+  const sb=document.querySelector('#mk-seg button[data-v="'+v+'"]');if(sb)sb.click();else go(v)});
 /* Options tab (Dec 26): options.js loads the first time the tab opens */
 function optionsOpen(){if(window.cgOptions){cgOptions.load();return}const sc=document.createElement("script");sc.src="options.js?v=1";sc.onload=()=>window.cgOptions&&cgOptions.load();document.head.appendChild(sc)}
 /* ---------- News tab (Dec 26: "all the news regarding Bitcoin, crypto, tokenizations, and many big funds moving to the blockchain
@@ -335,8 +341,8 @@ render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)
 </script>
 <script src="motion.js?v=2"></script>
 <script src="chart.js?v=127"></script>
-<script src="desk.js?v=2"></script>
-<script src="macro.js?v=1"></script>
+<script src="desk.js?v=3"></script>
+<script src="macro.js?v=2"></script>
 <script src="vendor/nostr-tools.js?v=1" defer></script>
 <script src="nostr-sync.js?v=7" defer></script>
 <script src="alerts.js?v=4" defer></script>
