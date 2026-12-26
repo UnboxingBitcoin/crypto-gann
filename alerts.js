@@ -10,7 +10,8 @@ const KEY="cg-alerts",D_TAG="cg1:alerts",T_TAG="crypto-gann-alerts",KIND=30078;
 const RELAYS=["wss://relay.damus.io","wss://nos.lol","wss://relay.primal.net","wss://nostr.mom"];
 const FIRED_URL="https://raw.githubusercontent.com/UnboxingBitcoin/crypto-gann/alerts/fired.json";
 const esc=IG.esc,toast=IG.toast;
-const isBtc=s=>String(s||"").split(".")[0]==="BTCUSDT";
+// Dec 26: the BTC ALL chart (full history, live from BTCUSDT) takes alerts too ("plus doesn't appear on BTC ALL chart")
+const isBtc=s=>["BTCUSDT","BTCHIST"].includes(String(s||"").split(".")[0]);
 let A={list:[],hist:[],u:0,pubU:0};
 try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o&&Array.isArray(o.list))A=Object.assign(A,o,{hist:Array.isArray(o.hist)?o.hist:[]})}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(A))}catch(e){}};
