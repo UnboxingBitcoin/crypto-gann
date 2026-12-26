@@ -207,7 +207,7 @@ async def main():
             # Key levels button: day, week, month and quarter levels appear, solid, 30% opaque, with an opacity slider in the settings
             # (on 4 hours: on the daily chart the day lines are left out, Dec 22)
             await pg.evaluate(f"window.__{PRE}SetTf('4h')"); await pg.wait_for_timeout(2000)
-            await pg.click("#cg-lvl"); await pg.wait_for_timeout(800); await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)  # Dec 26: second tap shows all levels
+            await pg.click("#cg-lvl"); await pg.wait_for_timeout(800); await pg.click("#cg-lvl"); await pg.wait_for_timeout(800); await pg.click("#cg-lvl"); await pg.wait_for_timeout(2500)  # Dec 26: on 4h the third tap (Lvl3) shows all levels
             n = await pg.evaluate("CH.kp&&CH.kp.lv?CH.kp.lv.length:0")
             # Dec 20: quarter and month lines always show (14); day and week lines only within 3% of the price, so their count depends on the candles
             ok(n >= 14, f"Key levels draw quarter and month lines, plus day and week lines near the price (got {n})")

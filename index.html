@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://data-api.binance.vision" crossorigin>
 <script>/* the chart opens first: start its library downloading now, alongside the page */
-if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.production.js?v=4","indicators.js?v=25"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
+if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.production.js?v=4","indicators.js?v=26"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"></noscript><!-- Dec 23: fonts load without holding up the first paint -->
 <link rel="stylesheet" href="style.css?v=76">
 <link rel="stylesheet" href="hig.css?v=7">
@@ -340,7 +340,7 @@ let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n
 render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
 </script>
 <script src="motion.js?v=2"></script>
-<script src="chart.js?v=128"></script>
+<script src="chart.js?v=129"></script>
 <script src="desk.js?v=3"></script>
 <script src="macro.js?v=2"></script>
 <script src="vendor/nostr-tools.js?v=1" defer></script>
