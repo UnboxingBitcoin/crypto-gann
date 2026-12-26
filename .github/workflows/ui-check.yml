@@ -1,7 +1,8 @@
 name: UI check
-# Runs tests/ui_check.py on every pull request and push to main: the chart tab with sample candles, checking the things that broke before.
+# Runs tests/ui_check.py on every push to main: the chart tab with sample candles, checking the things that broke before.
+# Not on pull requests: every test push there emailed the owner a "PR run failed" (Dec 26, owner asked to stop it).
+# Before opening or merging a pull request, run these same checks locally: python tests/ui_check.py (and the others below).
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
