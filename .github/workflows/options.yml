@@ -1,0 +1,35 @@
+name: Options
+# Bitcoin options data for the Options tab, every hour, written to options.json on the "options" branch (the site reads it from there).
+# A Deribit outage keeps the last good file and never fails the run. A pull request that changes the collector runs it once without
+# publishing (that run can't fail either), to show what it reads.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: ["scripts/options.py", ".github/workflows/options.yml"]
+permissions: {}
+concurrency:
+  group: options-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+jobs:
+  options:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions: { contents: write }
+    env:
+      REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Read Deribit
+        run: |
+          mkdir out && curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/options/options.json" -o prev.json || echo '{}' > prev.json
+          python code/scripts/options.py out prev.json || echo "collector stopped early"
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        run: |
+          [ -s out/options.json ] || { echo "nothing to publish"; exit 0; }
+          cd out && git init -q -b options && git config user.name "gann-bot" && git config user.email "gann-bot@users.noreply.github.com"
+          git add options.json && git commit -qm "Options $(date -u +%FT%H:%MZ)" && git push -fq "$REPO" options
