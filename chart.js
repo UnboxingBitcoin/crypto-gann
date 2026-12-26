@@ -459,8 +459,8 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   const st=S.lvlS||3,lo4=((tf()||{}).sec||0)<=43200,onlyWD=st===1&&lo4,basic=st<=2;
   if(lo4&&st<=2&&D.length){const wl=wk(D[D.length-1].s),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
     for(let i=0;i<D.length;i++){const b=D[i];if(wk(b.s)!==wl)continue;const today=i===D.length-1;
-      const nm=DN[new Date(b.s+O).getUTCDay()];out.push({p:b.o,lab:nm+" O",ci:0,s:b.s,op:.5});// Dec 26: "Opacity 50": every daily-open line at 50%, today's too
-      if(p.wdHL){let h=b.h,l=b.l;if(today&&lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:h,lab:nm+" H",ci:0,s:b.s,op:.5},{p:l,lab:nm+" L",ci:0,s:b.s,op:.5})}}}
+      const nm=DN[new Date(b.s+O).getUTCDay()];out.push({p:b.o,lab:nm+" O",ci:0,s:b.s,op:.3});// Dec 26: every daily-open line at 30%, today's too ("Opacity 50", then "Still too bright 30%")
+      if(p.wdHL){let h=b.h,l=b.l;if(today&&lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:h,lab:nm+" H",ci:0,s:b.s,op:.3},{p:l,lab:nm+" L",ci:0,s:b.s,op:.3})}}}
   if(!onlyWD){if(!basic){put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q")}put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D")}
   // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
   // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
@@ -517,7 +517,7 @@ class KeyPrim{
       x.font=`400 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";// thin text (Dec 22: "Keep it 1x pixel thickness")
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
-        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1));/* this period's lines at half; this week's daily opens at 50% */x.fillStyle=hh;
+        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1));/* this period's lines at half; this week's daily opens at 30% */x.fillStyle=hh;
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
         x.fillRect(X0,Y-Math.floor(w/2),m.width-X0,w);// filled on the device pixel grid like the Cubes lines: a crisp 1 px line, not a 2 px blur
         if(p.lab){const la=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1)),g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7){g.t.push(l.lab);g.a=Math.max(g.a,la)}else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:la})}}
