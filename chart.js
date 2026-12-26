@@ -454,13 +454,13 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // only; step 2 everything below as before
   // Dec 26 (later): four taps ("instead of 3 tap we'll do it for 4 tap"): S.lvlS 1 = this week's daily opens only (Monday to today,
   // charts under 4h: "I want the daily open of Monday, Tuesday, Wednesday, Thursday, Friday, and Saturday"), 2 = those plus the day,
-  // week and month lines, 3 = all the levels as before (user chose "A"), then off. From 4h up the daily opens are left out and tap 1
+  // week and month lines (a day, week or month line at the same price as a day of the week is left out), 3 = all the levels as before (user chose "A"), then off. From 4h up the daily opens are left out and tap 1
   // is skipped (later: 12h and below, "the level 1 should be visible in the 12 hour time frame and below"). Setting "This week's days: high and low too" adds each day's high and low
   const st=S.lvlS||3,lo4=((tf()||{}).sec||0)<=43200,onlyWD=st===1&&lo4,basic=st<=2;
   if(lo4&&st<=2&&D.length){const wl=wk(D[D.length-1].s),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-    for(let i=0;i<D.length;i++){const b=D[i];if(wk(b.s)!==wl)continue;const today=i===D.length-1;if(today&&!onlyWD)continue;// today's open is the D line in tap 2
-      const nm=DN[new Date(b.s+O).getUTCDay()];out.push({p:b.o,lab:nm+" O",ci:0,s:b.s,cur:today?1:0});
-      if(p.wdHL){let h=b.h,l=b.l;if(today&&lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:h,lab:nm+" H",ci:0,s:b.s,cur:today?1:0},{p:l,lab:nm+" L",ci:0,s:b.s,cur:today?1:0})}}}
+    for(let i=0;i<D.length;i++){const b=D[i];if(wk(b.s)!==wl)continue;const today=i===D.length-1;
+      const nm=DN[new Date(b.s+O).getUTCDay()];out.push({p:b.o,lab:nm+" O",ci:0,s:b.s,op:.5});// Dec 26: "Opacity 50": every daily-open line at 50%, today's too
+      if(p.wdHL){let h=b.h,l=b.l;if(today&&lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:h,lab:nm+" H",ci:0,s:b.s,op:.5},{p:l,lab:nm+" L",ci:0,s:b.s,op:.5})}}}
   if(!onlyWD){if(!basic){put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q")}put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D")}
   // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
   // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
@@ -495,7 +495,11 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Dec 22: only lines from periods bigger than the chart's timeframe ("if I'm on a daily time frame, then only the weekly, monthly,
   // and only the higher time frame ... lines will be there"); on 12M the year lines stay, as nothing is bigger. Setting to turn it off
   const PER=[864e2,6048e2,2592e3,7776e3,31536e3,15552e3],ts=(tf()||{}).sec||0,big=l=>p.tfOnly===false||PER[l.ci]>ts||(l.ci===4&&ts>=PER[4]);
-  return out.filter(l=>{const k=kd(l);return big(l)&&(k==="H"||k==="L"?p.hl!==false:p.oc!==false)})}
+  const fo=out.filter(l=>{const k=kd(l);return big(l)&&(k==="H"||k==="L"?p.hl!==false:p.oc!==false)});
+  // Dec 26: where a day of this week has the same price as a day, week or month line, only the day's name shows ("Friday open is
+  // previous day open only": Fri O, not Fri O PDO; likewise today's open, Monday's open = week open)
+  const wp=fo.filter(l=>l.op!=null).map(l=>l.p);
+  return wp.length?fo.filter(l=>l.op!=null||!wp.some(v=>Math.abs(v-l.p)<=Math.abs(v)*1e-7)):fo}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
 function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
 const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity (this period: half)</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
@@ -513,10 +517,10 @@ class KeyPrim{
       x.font=`400 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";// thin text (Dec 22: "Keep it 1x pixel thickness")
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
-        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=Math.max(.05,c.a*(l.cur?.5:1));/* this period's lines at half */x.fillStyle=hh;
+        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1));/* this period's lines at half; this week's daily opens at 50% */x.fillStyle=hh;
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
         x.fillRect(X0,Y-Math.floor(w/2),m.width-X0,w);// filled on the device pixel grid like the Cubes lines: a crisp 1 px line, not a 2 px blur
-        if(p.lab){const la=Math.max(.05,c.a*(l.cur?.5:1)),g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7){g.t.push(l.lab);g.a=Math.max(g.a,la)}else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:la})}}
+        if(p.lab){const la=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1)),g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7){g.t.push(l.lab);g.a=Math.max(g.a,la)}else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:la})}}
       // labels at the right end of the lines, in the empty space after the latest candle. Levels at the same price share one label
       // ("QL ML WL DL 91,394.94") so labels stay next to their lines on long timeframes; close labels step down so none covers another
       x.setLineDash([]);x.textAlign="right";
