@@ -1,0 +1,121 @@
+"""Headlines for the News tab (Dec 26, owner: "all the news regarding Bitcoin, crypto, tokenizations, and many big funds moving to the
+blockchain thing. AI and the emergence of AI and Bitcoin ... I only know the high headlines only").
+Reads public RSS feeds (crypto news sites and Google News searches), keeps headlines from the last 7 days, tags each one by its words
+and writes news.json: {"asof": ISO time, "feeds": {source: count}, "items": [{"t": title, "u": link, "s": source, "d": unix time, "k": [tags]}]}.
+Usage: python scripts/news.py OUT_DIR [PREVIOUS_news.json]   (a feed that fails keeps its headlines from the previous file)."""
+import json, os, re, sys, time, html, urllib.request, urllib.parse
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
+from datetime import datetime, timezone
+
+SITES = [
+    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
+    ("Cointelegraph", "https://cointelegraph.com/rss"),
+    ("Decrypt", "https://decrypt.co/feed"),
+    ("The Block", "https://www.theblock.co/rss.xml"),
+    ("Bitcoin Magazine", "https://bitcoinmagazine.com/.rss/full/"),
+]
+GOOGLE = [  # Google News searches: wider coverage (Reuters, Bloomberg, CNBC ...); the publisher is named in each item
+    "bitcoin",
+    "tokenization OR tokenized fund OR \"real-world assets\"",
+    "BlackRock OR Fidelity OR \"asset manager\" blockchain OR tokenized OR bitcoin",
+    "\"artificial intelligence\" OR AI bitcoin OR crypto OR blockchain",
+]
+def gurl(q): return "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q + " when:7d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+
+TAGS = {  # first match wins nothing: a headline can carry several tags
+    "btc": r"\bbitcoin|\bbtc\b|\bsatoshi|\bhalving\b|\bsaylor\b|\blightning network",
+    "tok": r"tokeni[sz]|\brwas?\b|real[- ]world assets?|on-?chain (?:fund|treasur|bond|stock|equit)|\bbuidl\b|blackrock|fidelity|franklin templeton|vanguard|jpmorgan|j\.p\. morgan|goldman|citi(?:group|bank)?\b|asset manager|money market|\betfs?\b|digital bond|tokenised|stablecoin law|genius act|clarity act",
+    "ai": r"\bai\b|\ba\.i\.|artificial intelligence|openai|anthropic|nvidia|\bgpus?\b|machine learning|\bllms?\b|data cent(?:er|re)s?|bittensor|\bagi\b|chatgpt|ai agents?",
+    "crypto": r"crypto|blockchain|ethereum|\beth\b|solana|\bxrp\b|ripple|stablecoin|\bdefi\b|\bweb3\b|binance|coinbase|altcoin|\btoken|\bnft|\bsec\b|on-?chain|\bdao\b|tether|usdc|memecoin|exchange hack|wallet",
+}
+TAGRE = {k: re.compile(v, re.I) for k, v in TAGS.items()}
+UA = "Mozilla/5.0 (compatible; CryptoGannNews/1.0)"
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/xml, text/xml, */*"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+def text(el, *names):
+    for n in names:
+        x = el.find(n)
+        if x is not None:
+            v = (x.text or x.get("href") or "").strip()
+            if v: return v
+    return ""
+
+def when(s):
+    if not s: return None
+    try: return int(parsedate_to_datetime(s).timestamp())
+    except Exception: pass
+    try: return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+    except Exception: return None
+
+def clean(t):
+    t = html.unescape(re.sub(r"<[^>]+>", "", t or "")).strip()
+    return re.sub(r"\s+", " ", t)
+
+def parse(raw, source, google=False):
+    root = ET.fromstring(raw)
+    A = "{http://www.w3.org/2005/Atom}"
+    items = root.findall(".//item") or root.findall(f".//{A}entry")
+    out = []
+    for it in items:
+        t = clean(text(it, "title", f"{A}title"))
+        u = text(it, "link", f"{A}link")
+        if not u:
+            l = it.find(f"{A}link"); u = l.get("href", "") if l is not None else ""
+        d = when(text(it, "pubDate", f"{A}published", f"{A}updated", "{http://purl.org/dc/elements/1.1/}date"))
+        s = source
+        if google:
+            src = it.find("source")
+            if src is not None and (src.text or "").strip(): s = src.text.strip()
+            t = re.sub(r"\s+-\s+" + re.escape(s) + r"$", "", t)
+        if not t or not u.startswith(("https://", "http://")) or not d: continue
+        out.append({"t": t[:220], "u": u, "s": s[:40], "d": d})
+    return out
+
+def tag(it, from_crypto_site):
+    k = [n for n, r in TAGRE.items() if r.search(it["t"])]
+    if from_crypto_site and "crypto" not in k: k.append("crypto")
+    if "btc" in k and "crypto" not in k: k.append("crypto")
+    return k
+
+def norm(t): return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()[:90]
+
+def main(out_dir, prev_path=None):
+    prev = []
+    if prev_path and os.path.exists(prev_path):
+        try: prev = json.load(open(prev_path)).get("items", [])
+        except Exception: prev = []
+    now = int(time.time()); cutoff = now - 7 * 86400
+    got, feeds, failed = [], {}, []
+    jobs = [(n, u, False, True) for n, u in SITES] + [("Google News", gurl(q), True, False) for q in GOOGLE]
+    for name, url, google, crypto_site in jobs:
+        label = name if not google else "Google News: " + urllib.parse.unquote_plus(url.split("q=")[1].split("&")[0]).replace(" when:7d", "")[:60]
+        try:
+            items = parse(fetch(url), name, google)
+            for it in items: it["k"] = tag(it, crypto_site)
+            got += items; feeds[label] = len(items)
+        except Exception as e:
+            feeds[label] = 0; failed.append(f"{label}: {type(e).__name__}")
+    if failed:  # keep what a failed feed had last time
+        names = {f.split(":")[0] for f in failed}
+        got += [p for p in prev if p.get("s") in names]
+    seen, items = set(), []
+    for it in sorted(got, key=lambda x: -x["d"]):
+        if it["d"] < cutoff or it["d"] > now + 3600: continue
+        if not it.get("k"): continue  # Google results that match none of the topics
+        n = norm(it["t"])
+        if n in seen: continue
+        seen.add(n); items.append(it)
+    items = items[:250]
+    os.makedirs(out_dir, exist_ok=True)
+    doc = {"asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "feeds": feeds, "items": items}
+    json.dump(doc, open(os.path.join(out_dir, "news.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    print(json.dumps(feeds, indent=1)); print("kept", len(items), "failed", failed)
+    if not items: sys.exit("no headlines at all")
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)

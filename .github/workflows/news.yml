@@ -1,0 +1,37 @@
+name: News
+# Headlines for the News tab, every 15 minutes, written to news.json on the "news" branch (the site reads it from there).
+# A pull request that changes the collector runs it once without publishing, to show each feed's count.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/news.py", ".github/workflows/news.yml"]
+  pull_request:
+    paths: ["scripts/news.py", ".github/workflows/news.yml"]
+permissions: {}
+concurrency:
+  group: news-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    env:
+      REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Collect headlines
+        run: |
+          mkdir out && curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/news/news.json" -o prev.json || echo '{}' > prev.json
+          python code/scripts/news.py out prev.json
+          python -c "import json;d=json.load(open('out/news.json'));print(len(d['items']),'headlines');[print(' ',i['s'],'|',i['t'][:90],'|',','.join(i['k'])) for i in d['items'][:12]]"
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        run: |
+          cd out && git init -q -b news && git config user.name "gann-bot" && git config user.email "gann-bot@users.noreply.github.com"
+          git add news.json && git commit -qm "News $(date -u +%FT%H:%MZ)" && git push -fq "$REPO" news
