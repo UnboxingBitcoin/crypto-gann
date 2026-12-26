@@ -9,7 +9,7 @@ self.__lwcZoom=2.1;self.__lwcScale=1.4;
 // of the work while panning. The chart's canvases now draw at 2 pixels per point at most (still sharp; 44% of the pixels at 3x)
 self.__lwcDprF=r=>{const d=r||window.devicePixelRatio||1;return d>2.55?2.5/d:1};
 const PRE=n=>{const l=document.querySelector(`link[rel=preload][href^="${n}"]`);return l&&l.getAttribute("href")};// Dec 23: the address the page preloads, so the file is downloaded once
-const LIB=PRE("vendor/lightweight-charts")||"vendor/lightweight-charts.standalone.production.js?v=4",INDJS=PRE("indicators.js")||"indicators.js?v=25";
+const LIB=PRE("vendor/lightweight-charts")||"vendor/lightweight-charts.standalone.production.js?v=4",INDJS=PRE("indicators.js")||"indicators.js?v=26";
 const BN_REST=["https://data-api.binance.vision","https://api.binance.com"];
 const BN_WS=["wss://data-stream.binance.vision/ws/","wss://stream.binance.com:9443/ws/"];
 const CB=()=>`https://api.exchange.coinbase.com/products/${base()}-USD/candles`;
@@ -455,8 +455,8 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Dec 26 (later): four taps ("instead of 3 tap we'll do it for 4 tap"): S.lvlS 1 = this week's daily opens only (Monday to today,
   // charts under 4h: "I want the daily open of Monday, Tuesday, Wednesday, Thursday, Friday, and Saturday"), 2 = those plus the day,
   // week and month lines, 3 = all the levels as before (user chose "A"), then off. From 4h up the daily opens are left out and tap 1
-  // is skipped. Setting "This week's days: high and low too" adds each day's high and low
-  const st=S.lvlS||3,lo4=((tf()||{}).sec||0)<14400,onlyWD=st===1&&lo4,basic=st<=2;
+  // is skipped (later: 12h and below, "the level 1 should be visible in the 12 hour time frame and below"). Setting "This week's days: high and low too" adds each day's high and low
+  const st=S.lvlS||3,lo4=((tf()||{}).sec||0)<=43200,onlyWD=st===1&&lo4,basic=st<=2;
   if(lo4&&st<=2&&D.length){const wl=wk(D[D.length-1].s),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
     for(let i=0;i<D.length;i++){const b=D[i];if(wk(b.s)!==wl)continue;const today=i===D.length-1;if(today&&!onlyWD)continue;// today's open is the D line in tap 2
       const nm=DN[new Date(b.s+O).getUTCDay()];out.push({p:b.o,lab:nm+" O",ci:0,s:b.s,cur:today?1:0});
@@ -1378,9 +1378,9 @@ function toolbar(){
   [["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
     const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
     // Dec 26 (later): off, Lvl1 (this week's daily opens, under 4h), Lvl2 (plus day, week and month lines), Lvl3 (all levels), off.
-    // From 4h up Lvl1 is skipped. Old saved two-step choice: day/week/month becomes Lvl2, all becomes Lvl3
+    // Above 12h Lvl1 is skipped (Dec 26: "instead of 4 hour, the level 1 should be visible in the 12 hour time frame and below"). Old saved two-step choice: day/week/month becomes Lvl2, all becomes Lvl3
     if(S.lvlS==null)S.lvlS=S.lvlM===1?2:3;
-    const lo4=()=>((tf()||{}).sec||0)<14400,stp=()=>S.lvlS===1&&!lo4()?2:S.lvlS;
+    const lo4=()=>((tf()||{}).sec||0)<=43200,stp=()=>S.lvlS===1&&!lo4()?2:S.lvlS;
     eb.textContent=on?"Lvl"+stp():"Lvl";eb.setAttribute("aria-label",!on?"Show key levels":stp()===1?"This week's daily opens: tap to add day, week and month lines":stp()===2?"Daily opens with day, week and month lines: tap for all levels":"All key levels: tap to hide");
     eb.onclick=()=>{const es=E(),vis=es.some(z=>!z.hide);
       if(!vis){S.lvlS=lo4()?1:2;save();if(!es.length){addInd(id);return}es.forEach(z=>{z.hide=false});changed(id);return}
