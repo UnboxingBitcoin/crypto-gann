@@ -40,6 +40,7 @@ if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.
       <div id="nw-list"><div class="empty">Loading…</div></div>
       <div class="sub" style="margin-top:10px">Headlines only, newest first, from CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine and Google News. Checked every 15 minutes. Tap a headline to read it on its site.</div></div>
   </section>
+  <section class="view" id="v-options"><div id="op-body"></div></section>
   <section class="view" id="v-watch">
     <div class="section wv" id="wv"><div class="empty">Loading…</div></div>
   </section>
@@ -290,7 +291,9 @@ $("#sheet-bg").onclick=e=>{if(e.target.id==="sheet-bg")closeSheet()};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));document.body.dataset.v=b.dataset.v;window.scrollTo(0,0);
-  if(window.chartView)chartView(b.dataset.v);if(b.dataset.v==="news")newsLoad()});
+  if(window.chartView)chartView(b.dataset.v);if(b.dataset.v==="news")newsLoad();if(b.dataset.v==="options")optionsOpen()});
+/* Options tab (Dec 26): options.js loads the first time the tab opens */
+function optionsOpen(){if(window.cgOptions){cgOptions.load();return}const sc=document.createElement("script");sc.src="options.js?v=1";sc.onload=()=>window.cgOptions&&cgOptions.load();document.head.appendChild(sc)}
 /* ---------- News tab (Dec 26: "all the news regarding Bitcoin, crypto, tokenizations, and many big funds moving to the blockchain
    thing. AI and the emergence of AI and Bitcoin ... I only know the high headlines only"). Headlines come from news.json on the
    "news" branch, collected every 15 minutes by .github/workflows/news.yml (scripts/news.py). */

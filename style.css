@@ -926,3 +926,18 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 .nw-i:active{opacity:.6}
 /* Dec 26: 8 tabs in the bottom bar: on phones each tab takes room by its label, so "Watchlist" never touches its neighbours */
 @media (max-width:479px){nav button{flex:1 1 auto}}
+/* Dec 26: Options tab */
+.op-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+@media (max-width:420px){.op-tiles{grid-template-columns:repeat(2,1fr)}}
+.op-t{border:1.5px solid var(--hair);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.op-t span{font-size:11px;color:var(--muted)}.op-t b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-t small{font-size:10.5px;font-weight:500;color:var(--muted)}
+.op-svg{width:100%;height:auto;display:block;margin-top:6px;overflow:visible}
+.op-ax{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}.op-lab{font-size:11px;fill:var(--ink);font-weight:600}
+.op-grid{stroke:var(--hair);stroke-width:1}
+.op-key{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.4}.op-key i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 6px;vertical-align:-1px}.op-key i:first-child{margin-left:0}
+.op-tw{overflow-x:auto;margin-top:8px}
+.op-tab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.op-tab th{font-size:11px;color:var(--muted);font-weight:600;text-align:right;padding:4px 6px;border-bottom:1px solid var(--hair)}.op-tab th:first-child,.op-tab td:first-child{text-align:left}
+.op-tab td{text-align:right;padding:6px;border-bottom:1px solid var(--hair);cursor:pointer}.op-tab td small{display:block;font-size:10.5px;color:var(--muted)}
+.op-tab tr.on td{background:var(--soft);font-weight:700}
