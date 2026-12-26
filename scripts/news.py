@@ -8,13 +8,20 @@ import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 
-SITES = [
-    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
-    ("Cointelegraph", "https://cointelegraph.com/rss"),
-    ("Decrypt", "https://decrypt.co/feed"),
-    ("The Block", "https://www.theblock.co/rss.xml"),
-    ("Bitcoin Magazine", "https://bitcoinmagazine.com/.rss/full/"),
+SITES = [  # (name, feed, domain: if the feed refuses us, a Google News search of that domain stands in)
+    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/", "coindesk.com"),
+    ("Cointelegraph", "https://cointelegraph.com/rss", "cointelegraph.com"),
+    ("Decrypt", "https://decrypt.co/feed", "decrypt.co"),
+    ("The Block", "https://www.theblock.co/rss.xml", "theblock.co"),
+    ("Bitcoin Magazine", "https://bitcoinmagazine.com/.rss/full/", "bitcoinmagazine.com"),
 ]
+# Google News results are kept only from these publishers, so the tab stays big headlines (owner: "I only know the high headlines only")
+MAJOR = {s.lower() for s in """Reuters|Bloomberg|Bloomberg.com|The Wall Street Journal|WSJ|Financial Times|FT|CNBC|Forbes|Fortune|Barron's|MarketWatch|
+Yahoo Finance|Business Insider|Axios|Associated Press|AP News|BBC|CNN|CNN Business|The New York Times|The Washington Post|The Guardian|The Economist|
+Nikkei Asia|South China Morning Post|The Economic Times|Mint|Livemint|Moneycontrol|Business Standard|Hindustan Times|The Hindu BusinessLine|NDTV Profit|
+TechCrunch|The Verge|Wired|Ars Technica|Fast Company|Investopedia|Morningstar|Kiplinger|Fox Business|ABC News|CBS News|NBC News|Time|The Information|
+Semafor|Politico|Al Jazeera|Euronews|Handelsblatt|Le Monde|Yahoo News|Yahoo Finance UK|Benzinga|Investing.com|Blockworks|DL News|CoinDesk|The Block|
+Decrypt|Cointelegraph|Bitcoin Magazine|Unchained|CryptoSlate|The Defiant|Fortune Crypto|Coinbase|BlackRock|Fidelity|U.Today""".replace("\n", "").split("|")}
 GOOGLE = [  # Google News searches: wider coverage (Reuters, Bloomberg, CNBC ...); the publisher is named in each item
     "bitcoin",
     "tokenization OR tokenized fund OR \"real-world assets\"",
@@ -91,15 +98,22 @@ def main(out_dir, prev_path=None):
         except Exception: prev = []
     now = int(time.time()); cutoff = now - 7 * 86400
     got, feeds, failed = [], {}, []
-    jobs = [(n, u, False, True) for n, u in SITES] + [("Google News", gurl(q), True, False) for q in GOOGLE]
-    for name, url, google, crypto_site in jobs:
+    jobs = [(n, u, False, True, dom) for n, u, dom in SITES] + [("Google News", gurl(q), True, False, None) for q in GOOGLE]
+    for name, url, google, crypto_site, dom in jobs:
         label = name if not google else "Google News: " + urllib.parse.unquote_plus(url.split("q=")[1].split("&")[0]).replace(" when:7d", "")[:60]
         try:
             items = parse(fetch(url), name, google)
-            for it in items: it["k"] = tag(it, crypto_site)
-            got += items; feeds[label] = len(items)
+            if google: items = [i for i in items if i["s"].lower() in MAJOR]
         except Exception as e:
-            feeds[label] = 0; failed.append(f"{label}: {type(e).__name__}")
+            items = []
+            if dom:  # the site's own feed refused us: read its headlines through Google News instead
+                try:
+                    items = [dict(i, s=name) for i in parse(fetch(gurl("site:" + dom).replace("+when%3A7d", "+when%3A3d")), name, True)]
+                    label += " (via Google News)"
+                except Exception: items = []
+            if not items: failed.append(f"{label}: {type(e).__name__}")
+        for it in items: it["k"] = tag(it, crypto_site)
+        got += items; feeds[label] = len(items)
     if failed:  # keep what a failed feed had last time
         names = {f.split(":")[0] for f in failed}
         got += [p for p in prev if p.get("s") in names]
