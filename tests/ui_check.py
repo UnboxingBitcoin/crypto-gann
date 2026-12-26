@@ -189,6 +189,9 @@ async def main():
             # Cubes switch off above 1D by themselves and come back on 1D
             cu = await pg.evaluate("(async()=>{const G=window.CG,S=G.S,w=()=>new Promise(r=>setTimeout(r,1200)),on=()=>S.inds.some(x=>x.id==='gann'&&!x.hide);G.setTf('1d');await w();if(!on()){document.querySelector('#cg-gann').click();await w()}const a=on();G.setTf('1w');await w();const b=on();G.setTf('1d');await w();const c=on();G.setTf('1w');await w();document.querySelector('#cg-gann').click();await w();document.querySelector('#cg-gann').click();await w();G.setTf('1d');await w();return[a,b,c,on()]})()")
             ok(cu[0] and not cu[1] and cu[2], f"cubes off on 1W, back on 1D (got {cu})")
+            # Dec 26: 1D shows primary cubes only, 4H primary and secondary, under 4H all (squares not counted)
+            ct = await pg.evaluate("(async()=>{const G=window.CG,w=()=>new Promise(r=>setTimeout(r,1200)),c=()=>(G.gLv()||[]).filter(x=>x<3);G.setTf('1d');await w();if(!(G.gLv()||[]).length){document.querySelector('#cg-gann').click();await w()}const o={};for(const k of ['1d','4h','1h']){G.setTf(k);await w();o[k]=c()}G.setTf('1d');await w();return o})()")
+            ok(ct.get("1d") == [0] and ct.get("4h") == [0, 1] and ct.get("1h") == [0, 1, 2], f"cubes by timeframe: 1D primary, 4H +secondary, 1H all (got {ct})")
             # Invert and RSI keep a gap, and a button press fires the haptic
             gp = await pg.evaluate("(()=>{const a=document.querySelector('#cg-sc [data-sc=inv]').getBoundingClientRect(),b=document.querySelector('#cg-rsi').getBoundingClientRect();let n=0;const o=navigator.vibrate;navigator.vibrate=()=>{n++;return true};document.querySelector('#cg-sc [data-sc=log]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));navigator.vibrate=o;return[b.left-a.right,n]})()")
             ok(gp[0] >= 6, f"Invert and RSI have a gap (got {gp[0]}px)")
