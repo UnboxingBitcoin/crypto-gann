@@ -3,7 +3,7 @@ blockchain thing. AI and the emergence of AI and Bitcoin ... I only know the hig
 Reads public RSS feeds (crypto news sites and Google News searches), keeps headlines from the last 7 days, tags each one by its words
 and writes news.json: {"asof": ISO time, "feeds": {source: count}, "items": [{"t": title, "u": link, "s": source, "d": unix time, "k": [tags]}]}.
 Usage: python scripts/news.py OUT_DIR [PREVIOUS_news.json]   (a feed that fails keeps its headlines from the previous file)."""
-import json, os, re, sys, time, html, urllib.request, urllib.parse
+import json, os, re, sys, time, html, urllib.request, urllib.parse, urllib.error
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
@@ -39,10 +39,19 @@ TAGS = {  # first match wins nothing: a headline can carry several tags
 TAGRE = {k: re.compile(v, re.I) for k, v in TAGS.items()}
 UA = "Mozilla/5.0 (compatible; CryptoGannNews/1.0)"
 
-def fetch(url):
+def fetch(url, tries=3):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/xml, text/xml, */*"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return r.read()
+    for n in range(tries):
+        if "news.google.com" in url: time.sleep(1.5)  # Google News refuses quick bursts now and then
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 404, 410) or n == tries - 1: raise
+            time.sleep(4 * (n + 1))
+        except OSError:
+            if n == tries - 1: raise
+            time.sleep(4 * (n + 1))
 
 def text(el, *names):
     for n in names:
@@ -78,8 +87,9 @@ def parse(raw, source, google=False):
         if google:
             src = it.find("source")
             if src is not None and (src.text or "").strip(): s = src.text.strip()
-            t = re.sub(r"\s+-\s+" + re.escape(s) + r"$", "", t)
-        if not t or not u.startswith(("https://", "http://")) or not d: continue
+            t = re.sub(r"\s*-\s+" + re.escape(s) + r"$", "", t)
+        t = t.strip(" -|")
+        if len(t) < 15 or not u.startswith(("https://", "http://")) or not d: continue
         out.append({"t": t[:220], "u": u, "s": s[:40], "d": d})
     return out
 
