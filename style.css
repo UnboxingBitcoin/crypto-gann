@@ -945,3 +945,5 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 .mk-seg{margin:14px 0 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mk-seg::-webkit-scrollbar{display:none}
 .mk-seg[hidden]{display:none}
 .mk-seg .chip{flex:1 0 auto;text-align:center}
+/* Dec 27: Auto and Invert sat 2-3 px apart and the owner kept pressing one for the other ("accidentally pressing the invert button when I try to go press the auto button"): a 14 px spacer between them. It gives way first when the row is full (magnet showing, narrow screens), so no button gets squeezed */
+#cg-sc .cg-gap{flex:0 100 14px;min-width:0;pointer-events:none}
