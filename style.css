@@ -865,7 +865,9 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
    drawings button, Cubes and full screen. RSI is left out ("the horizontal time frame is too wide ... add the option for the 3 dots ... and the level and the pen ... RSI, MACD I don't
    need, but add every other button"; then "I don't want that watch list button, indicator button, the drawing button, the
    notification alert button, and the 3 dots ... expand the time frame bar"). The row runs to the screen's edges; only the chart keeps clear of the camera side. */
-@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+/* Dec 27: iPads sideways get the same one-row layout ("Why the landscape mode we designed for the iPhone, why it's not there for iPad?
+   It's taking too much space down below"): any touch screen 900 px or wider that is wider than tall, up to iPad Pro height */
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse),(orientation:landscape) and (min-width:900px) and (max-height:1100px) and (any-pointer:coarse){
   .cg-card.full{display:grid!important;grid-template-columns:auto minmax(84px,1fr) auto;grid-template-rows:minmax(0,1fr) 54px;column-gap:4px;padding-bottom:calc(env(safe-area-inset-bottom) * .5);padding-left:0!important;padding-right:0!important}
   .cg-card.full>.cg-plot{grid-column:1/-1;grid-row:1;min-height:0;margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
   .cg-card.full>#cg-tvb{display:contents!important}
