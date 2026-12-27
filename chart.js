@@ -445,7 +445,7 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   const put=(arr,cur,pre,ci,tag)=>{const a=arr[arr.length-1],b=arr[arr.length-2],o=[];
     if(cur&&a){let h=a.h,l=a.l;if(lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}o.push({p:a.o,lab:tag+"O",ci,s:a.s,cur:1},{p:h,lab:tag+"H",ci,s:a.s,cur:1},{p:l,lab:tag+"L",ci,s:a.s,cur:1})}
     // Dec 22: the last period's close is left out when it is this period's open ("daily open is there, so previous day close should not be there")
-    if(pre&&b){o.push({p:b.o,lab:"P"+tag+"O",ci,s:b.s},{p:b.h,lab:"P"+tag+"H",ci,s:b.s},{p:b.l,lab:"P"+tag+"L",ci,s:b.s});if(!(cur&&a&&Math.abs(a.o-b.c)<=Math.abs(a.o)*1e-6))o.push({p:b.c,lab:"P"+tag+"C",ci,s:b.s})}
+    if(pre&&b){o.push({p:b.o,lab:"P"+tag+"O",ci,s:b.s},{p:b.h,lab:"P"+tag+"H",ci,s:b.s},{p:b.l,lab:"P"+tag+"L",ci,s:b.s});if(!(cur&&a&&Math.abs(a.o-b.c)<=Math.abs(a.o)*1e-4))o.push({p:b.c,lab:"P"+tag+"C",ci,s:b.s})}// Dec 27: within 0.01%, not only the exact price: a new day's first trade is often a few cents off yesterday's close ("PDC and DO, both are same. Just keep the daily open")
     // Dec 21: yesterday's and last week's open, high, low and close always show ("why previous weekly low high open is not marked");
     // the % rule now keeps only today's and this week's lines near the price (setting "Yesterday and last week: always show")
     for(const x of o)if(ci>1||near(x.p)||(p.pAll!==false&&x.lab[0]==="P"))out.push(x)};
@@ -499,7 +499,7 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Dec 26: where a day of this week has the same price as a day, week or month line, only the day's name shows ("Friday open is
   // previous day open only": Fri O, not Fri O PDO; likewise today's open, Monday's open = week open)
   const wp=fo.filter(l=>l.op!=null).map(l=>l.p);
-  return wp.length?fo.filter(l=>l.op!=null||!wp.some(v=>Math.abs(v-l.p)<=Math.abs(v)*1e-7)):fo}
+  return wp.length?fo.filter(l=>l.op!=null||!wp.some(v=>Math.abs(v-l.p)<=Math.abs(v)*1e-4)):fo}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
 function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
 const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity (this period: half)</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
