@@ -1744,7 +1744,12 @@ function onChartClick(p){if(!p||!p.point||!CH.main)return;if(D.dragged){D.dragge
   D.sel=best?best.id:null;if(best)q("#cg-card").classList.add("drawing");drawUI();redraw();
   if(dbl){D.lt=null;dSet(best,best.type==="text"?"text":"style")}}
 // place the next point of the drawing being made (a mouse click, or a tap that sets the point under the touch cursor)
-function placePt(pt,pn,pid){const def=DTOOLS.find(z=>z[0]===D.tool);if(!def||!pt)return;const at=pn?{pn,pid}:{};
+// Dec 27: the date range tools sit on candles, as on TradingView, so the bar count and the dates name real candles
+const RNG={measure:1,tmeasure:1},onBar=pt=>{if(!pt)return pt;const l=tToL(pt.t);return l==null?pt:{...pt,t:lToT(Math.round(l))}};
+// Dec 27: while an end of a drawing is dragged, the chart's crosshair stands on the candle under it, with its date on the time axis and
+// its price on the price column ("the vertical crosshair should be visible on the candle, so that I know which date and on which candle I am")
+function dragCross(pt,ser){try{const ts=CH.chart.timeScale(),tm=ts.coordinateToTime(ts.logicalToCoordinate(Math.round(tToL(pt.t))));if(tm!=null)CH.chart.setCrosshairPosition(pt.p,tm,ser);else CH.chart.clearCrosshairPosition()}catch(e){}}
+function placePt(pt,pn,pid){const def=DTOOLS.find(z=>z[0]===D.tool);if(!def||!pt)return;if(RNG[D.tool])pt=onBar(pt);const at=pn?{pn,pid}:{};
   if(def[2]===2&&!D.pend){D.pend={id:Date.now().toString(36),type:D.tool,pts:[pt],c:D.tool==="fib"?"#ff9800":DCOL[0],w:LW(D.tool),...LO(D.tool),...at};D.mv=false;D.hover=pt;stepUI();redraw();return}
   const d=D.pend?{...D.pend,pts:[D.pend.pts[0],pt]}:{id:Date.now().toString(36),type:D.tool,pts:[pt],c:D.tool==="hline"?"#ff9800":DCOL[0],w:LW(D.tool),...LO(D.tool),...at};
   const tool=D.tool;
@@ -1865,8 +1870,8 @@ function initDraw(){
     CH.chart.applyOptions({handleScroll:false,handleScale:false});el.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation()},{capture:true});
   D.dragTo=(cx,cy)=>{const g=D.drag;if(!g)return;const x=cx-g.r.left,y=cy-g.r.top;if(Math.hypot(x-g.x0,y-g.y0)>3)g.moved=true;if(!g.moved)return;
     withS(g.ser,()=>{if(g.k>=0){const o=g.orig[g.k],ox=xOf(o),oy=yOf(o);let pt=ox==null||oy==null?ptAt(x,y,"weak"):ptAt(ox+(x-g.x0),oy+(y-g.y0),"weak");
-      if(pt&&g.s.pts.length===2)pt=ang45(pt,g.s.pts[1-g.k],g.s.type);if(pt)g.s.pts[g.k]=pt}
-    else{const ts=CH.chart.timeScale(),dl=ts.coordinateToLogical(x)-ts.coordinateToLogical(g.x0);
+      if(pt&&g.s.pts.length===2)pt=ang45(pt,g.s.pts[1-g.k],g.s.type);if(pt&&RNG[g.s.type])pt=onBar(pt);if(pt){g.s.pts[g.k]=pt;dragCross(pt,g.ser)}}
+    else{const ts=CH.chart.timeScale(),dl0=ts.coordinateToLogical(x)-ts.coordinateToLogical(g.x0),dl=RNG[g.s.type]?Math.round(dl0):dl0;
       g.s.pts=g.orig.map((p,i)=>{const y0=yOf(p),pp=dS().coordinateToPrice((y0??0)+(y-g.y0));return{t:lToT(g.l0[i]+dl),p:pp??p.p}})}});
     redraw()};
   el.addEventListener("pointermove",e=>{if(D.drag)D.dragTo(e.clientX,e.clientY)},{capture:true});
@@ -1874,7 +1879,7 @@ function initDraw(){
     if(D.tool||D.list.length)setTimeout(()=>tapAt(e),0)});
   // a pointercancel half way leaves the drag running on touch events (see the touch cursor above)
   const end=e=>{const g=D.drag;if(!g)return;if(e.type==="pointercancel"&&e.pointerType==="touch"){g.pc=true;return}D.dragEnd(e)};
-  D.dragEnd=e=>{const g=D.drag;if(!g)return;D.drag=null;try{if(e)el.releasePointerCapture(e.pointerId)}catch(x){}
+  D.dragEnd=e=>{const g=D.drag;if(!g)return;D.drag=null;try{if(e)el.releasePointerCapture(e.pointerId)}catch(x){}if(g.moved&&g.k>=0&&!D.cm)try{CH.chart.clearCrosshairPosition()}catch(x){}
     chartNav(true);
     if(g.moved){D.dragged=true;setTimeout(()=>D.dragged=false,350);dsave()}};
   el.addEventListener("pointerup",end,{capture:true});el.addEventListener("pointercancel",end,{capture:true});
