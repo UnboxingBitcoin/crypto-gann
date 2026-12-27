@@ -38,5 +38,10 @@
  {"id":"rsi-dip","name":"RSI dip under 30","group":"Classic","added":"2026-12-25","rule":"rsi_dip","params":{"days":14,"below":30,"hold":10},
   "does":"Buy when the 14-day RSI closes under 30. Keep it 10 days.",
   "loser":"Leveraged buyers whose positions are closed by force.",
-  "why":"Buying into a crash is uncomfortable, and some dips keep falling."}
+  "why":"Buying into a crash is uncomfortable, and some dips keep falling."},
+ {"id":"cross-20-50","name":"20/50-day average cross","group":"Classic","added":"2026-12-27","rule":"average_cross","params":{"fast":20,"slow":50},
+  "does":"Hold BTC while its 20-day average is above its 50-day average. Sell when it falls below.",
+  "loser":"People who sell winners too early, and holders who keep hoping while a fall goes on.",
+  "why":"It buys late, sells late and loses often in sideways markets, so many people quit. It is widely known, so any edge may be fading.",
+  "source":"https://harbourfrontquant.substack.com/p/bitcoin-trend-following-strategies"}
 ]
