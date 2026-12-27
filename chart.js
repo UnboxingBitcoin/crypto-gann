@@ -1475,9 +1475,9 @@ const DTOOLS=[
   ["vline","Vertical line",1,'<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'],
   ["rect","Rectangle",2,'<rect x="4" y="6" width="16" height="12" rx="1"/>'],
   ["fib","Fib retracement",2,'<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18" /><path d="M5 19L19 5" stroke-dasharray="2 2"/>'],
-  ["measure","Measure",2,'<path d="M5 19V5M5 5h4M5 19h4M15 9l3-3 3 3M18 6v12M15 15l3 3 3-3"/>'],
+  ["measure","Date and price range",2,'<path d="M5 19V5M5 5h4M5 19h4M15 9l3-3 3 3M18 6v12M15 15l3 3 3-3"/>'],
   // Dec 21: "just like percentage check tool ... give one tool to measure time ... between candles in minutes hours days weeks and all"
-  ["tmeasure","Time measure",2,'<circle cx="12" cy="13" r="6.5"/><path d="M12 9.5V13l2.4 1.6M9.5 3.5h5M3 13h2M19 13h2"/>'],
+  ["tmeasure","Date range",2,'<circle cx="12" cy="13" r="6.5"/><path d="M12 9.5V13l2.4 1.6M9.5 3.5h5M3 13h2M19 13h2"/>'],
   ["text","Text",1,'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>']];
 const DCOL=["#2962ff","#f23645","#089981","#ff9800","#9c27b0","#111111","#ffffff"];
 const FIB=[0,.236,.382,.5,.618,.786,1];
@@ -1566,16 +1566,20 @@ class DrawPrim{
           const ys=FIB.map(f=>b[1]+(a[1]-b[1])*f);for(let i=0;i<FIB.length-1;i++){x.fillStyle=alpha(c,i%2?.06:.12);x.fillRect(l,ys[i],r-l,ys[i+1]-ys[i])}
           FIB.forEach((f,i)=>{x.beginPath();x.moveTo(l,ys[i]);x.lineTo(r,ys[i]);x.stroke();x.fillStyle=c;x.textAlign="left";x.textBaseline="bottom";x.fillText(`${f} (${fp(p1+(p0-p1)*f)})`,l+4,ys[i]-2)});
           x.setLineDash([3,3]);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();x.textAlign="left"}
-        else if(d.type==="measure"){const p0=d.pts[0].p,p1=d.pts[1].p,ch=p1-p0,up=ch>=0,col=up?"#089981":"#f23645",bars=Math.round(tToL(d.pts[1].t)-tToL(d.pts[0].t));
-          x.fillStyle=alpha(col,.16);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo((a[0]+b[0])/2,a[1]);x.lineTo((a[0]+b[0])/2,b[1]);x.moveTo(a[0],(a[1]+b[1])/2);x.lineTo(b[0],(a[1]+b[1])/2);x.stroke();
-          const t=`${up?"+":""}${fp(ch)} (${up?"+":""}${(ch/p0*100).toFixed(2)}%) · ${bars} bars`;tag(x,t,(a[0]+b[0])/2,up?Math.min(a[1],b[1])-6:Math.max(a[1],b[1])+20,col,"center",true)}
-        else if(d.type==="tmeasure"){// time between the two points: a blue band with an arrow, "2 weeks 3 days (17 days) · 17 bars"
-          const col="#2962ff",dt=d.pts[1].t-d.pts[0].t,bars=Math.abs(Math.round(tToL(d.pts[1].t)-tToL(d.pts[0].t))),my=(a[1]+b[1])/2,dir=b[0]>=a[0]?1:-1;
+        // Dec 27: like TradingView's measuring tools ("a date drawing tool to measure the date, days and weeks and months in between the
+        // candle, just like TradingView has"): a rounded label box under or over the shape with the bars and the time between the two
+        // points ("-17 bars, 2 weeks 3 days (17 days)"), both dates, and the volume traded in the range. Measure = TradingView's
+        // "Date and price range" (the price change on top); Time measure = its "Date range"
+        else if(d.type==="measure"){const p0=d.pts[0].p,p1=d.pts[1].p,ch=p1-p0,up=ch>=0,col=up?"#089981":"#f23645",R=rngInfo(d),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+          x.fillStyle=alpha(col,.16);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo(mx,a[1]);x.lineTo(mx,b[1]);x.moveTo(a[0],my);x.lineTo(b[0],my);
+          const dy=b[1]>=a[1]?1:-1,dx=b[0]>=a[0]?1:-1;if(Math.abs(b[1]-a[1])>12){x.moveTo(mx-4,b[1]-dy*6);x.lineTo(mx,b[1]);x.lineTo(mx+4,b[1]-dy*6)}if(Math.abs(b[0]-a[0])>12){x.moveTo(b[0]-dx*6,my-4);x.lineTo(b[0],my);x.lineTo(b[0]-dx*6,my+4)}x.stroke();
+          rngBox(x,[`${up?"+":""}${fp(ch)} (${up?"+":""}${(ch/p0*100).toFixed(2)}%)`,R.span,R.dates].concat(R.vol?[R.vol]:[]),mx,up?Math.min(a[1],b[1]):Math.max(a[1],b[1]),!up,col,m)}
+        else if(d.type==="tmeasure"){// TradingView's Date range: a blue band between two edge lines, an arrow across, the label under it
+          const col="#2962ff",R=rngInfo(d),my=(a[1]+b[1])/2,dir=b[0]>=a[0]?1:-1;
           x.fillStyle=alpha(col,.12);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();
           x.moveTo(a[0],a[1]);x.lineTo(a[0],b[1]);x.moveTo(b[0],a[1]);x.lineTo(b[0],b[1]);x.moveTo(a[0],my);x.lineTo(b[0],my);
           if(Math.abs(b[0]-a[0])>12){x.moveTo(b[0]-dir*6,my-4);x.lineTo(b[0],my);x.lineTo(b[0]-dir*6,my+4)}x.stroke();
-          const t=`${durTxt(dt)} · ${bars} bar${bars===1?"":"s"}`,hw=x.measureText(t).width/2+7,L0=q("#cg-card").classList.contains("drawing")?52:0;// kept inside the chart and clear of the tools column, so the label is never cut off
-          tag(x,t,Math.max(L0+hw,Math.min(m.width-hw,(a[0]+b[0])/2)),Math.min(m.height-2,Math.max(a[1],b[1])+20),col,"center",true)}
+          rngBox(x,[R.span,R.dates].concat(R.vol?[R.vol]:[]),(a[0]+b[0])/2,Math.max(a[1],b[1]),true,col,m)}
         else if(d.type==="text"){const fs=d.fs||13;x.textBaseline="bottom";x.font=dFont(d,fs);const tw=x.measureText(d.text||"").width;
           x.globalAlpha=1;x.fillStyle=alpha(bg.startsWith("#")?bg:"#ffffff",.8);x.fillRect(a[0]-3,a[1]-fs-5,tw+6,fs+7);x.globalAlpha=d.o??1;x.fillStyle=c;x.fillText(d.text||"",a[0],a[1]);x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif"}
         if(d.text&&d.type!=="text"&&!d._pre)dText(x,d,P,m,c);
@@ -1606,6 +1610,20 @@ function durTxt(sec){const m=Math.round(Math.abs(sec)/60),pl=(n,w)=>n+" "+w+(n==
   if(d<61){const w=Math.floor(d/7),r=d%7;return pl(w,"week")+(r?" "+pl(r,"day"):"")+all}
   if(d<730){const mo=Math.floor(d/30.44),r=Math.floor((d-mo*30.44)/7);return pl(mo,"month")+(r?" "+pl(r,"week"):"")+all}
   return(d/365.25).toFixed(1)+" years"+all}
+// Dec 27: what the measuring tools show between their two points: bars (minus when drawn right to left, as on TradingView), the time
+// in words, both dates and the volume of the candles in the range
+function rngInfo(d){const t0=Math.min(d.pts[0].t,d.pts[1].t),t1=Math.max(d.pts[0].t,d.pts[1].t),bk=d.pts[1].t<d.pts[0].t,l0=tToL(t0),l1=tToL(t1),bars=Math.abs(Math.round((l1??0)-(l0??0)));
+  let v=0;const B=CH.bars;if(B.length&&l0!=null&&l1!=null){const i0=Math.max(0,Math.ceil(l0-1e-6)),i1=Math.min(B.length-1,Math.floor(l1+1e-6));for(let i=i0;i<=i1;i++)v+=+B[i].volume||0}
+  const vf=new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:2});
+  return{span:`${bk&&bars?"-":""}${bars} bar${bars===1?"":"s"}, ${durTxt(t1-t0)}`,dates:`${fmtDT(t0)} → ${fmtDT(t1)}`,vol:v>0?"Vol "+vf.format(v):""}}
+// a TradingView-style label: a rounded box, white text, one line each, under (below=true) or over the point y, kept inside the chart
+// and clear of the drawing tools column
+function rngBox(x,lines,cx,y,below,col,m){const ga=x.globalAlpha;x.globalAlpha=1;x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif";
+  const lh=15,w=Math.ceil(Math.max(...lines.map(t=>x.measureText(t).width)))+16,h=lines.length*lh+8,L0=q("#cg-card").classList.contains("drawing")?52:0;
+  const l=Math.max(L0+2,Math.min(m.width-w-2,cx-w/2));let t=below?y+8:y-8-h;t=Math.max(2,Math.min(m.height-h-2,t));
+  x.fillStyle=col;x.beginPath();if(x.roundRect)x.roundRect(l,t,w,h,4);else x.rect(l,t,w,h);x.fill();
+  x.fillStyle="#fff";x.textAlign="center";x.textBaseline="middle";lines.forEach((s,i)=>x.fillText(s,l+w/2,t+4+lh*i+lh/2+.5));
+  x.textAlign="left";x.textBaseline="bottom";x.globalAlpha=ga}
 function tag(x,t,px,py,col,al,box){x.textAlign=al;x.textBaseline="bottom";if(box){const w=x.measureText(t).width+10,l=al==="center"?px-w/2:al==="right"?px-w:px;x.fillStyle=col;x.fillRect(l,py-16,w,18);x.fillStyle="#fff";x.fillText(t,px,py-2)}
   else{x.fillStyle=col;x.fillText(t,px,py)}x.textAlign="left"}
 // one drawing layer on the price chart and one on each lower panel
