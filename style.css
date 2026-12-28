@@ -949,3 +949,13 @@ html[data-theme=noir] .wl-ch.on span{color:rgba(0,0,0,.65)}
 .mk-seg .chip{flex:1 0 auto;text-align:center}
 /* Dec 27: Auto and Invert sat 2-3 px apart and the owner kept pressing one for the other ("accidentally pressing the invert button when I try to go press the auto button"): a 14 px spacer between them. It gives way first when the row is full (magnet showing, narrow screens), so no button gets squeezed */
 #cg-sc .cg-gap{flex:0 100 14px;min-width:0;pointer-events:none}
+/* Dec 28: the Lvl menu, a small card just above the Lvl button; the chart stays in view ("it doesn't hide out the ... screen behind") */
+.cg-lvlm{--tv:#2962ff;--tv-line:rgba(0,0,0,.1);position:fixed;z-index:60;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:12px;background:var(--card);border:1px solid var(--tv-line);box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.cg-lvlm .lm-r{display:flex;gap:6px}
+html[data-theme=night] .cg-lvlm,html[data-theme=noir] .cg-lvlm{--tv:#6e95ff;--tv-line:rgba(255,255,255,.14)}
+html[data-theme=mono] .cg-lvlm{--tv:#000}html[data-theme=noir] .cg-lvlm{--tv:#fff}
+#cg-lvlm.cg-lvlm button{min-width:40px;height:36px;padding:0 10px;border-radius:8px;font-size:13px;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--tv-line)}
+#cg-lvlm.cg-lvlm button.on{background:var(--tv);border-color:var(--tv);color:#fff}
+html[data-theme=noir] #cg-lvlm.cg-lvlm button.on{color:#000}
+#cg-lvlm.cg-lvlm button:disabled{opacity:.35}
+#cg-lvlm.cg-lvlm .lm-off{margin-left:auto;font-weight:600}

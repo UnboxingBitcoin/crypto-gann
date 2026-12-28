@@ -457,16 +457,16 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // charts under 4h: "I want the daily open of Monday, Tuesday, Wednesday, Thursday, Friday, and Saturday"), 2 = those plus the day,
   // week and month lines (a day, week or month line at the same price as a day of the week is left out), 3 = all the levels as before (user chose "A"), then off. From 4h up the daily opens are left out and tap 1
   // is skipped (later: 12h and below, "the level 1 should be visible in the 12 hour time frame and below"). Setting "This week's days: high and low too" adds each day's high and low
-  const st=S.lvlS||3,lo4=((tf()||{}).sec||0)<=43200,onlyWD=st===1&&lo4,basic=st<=2;
-  if(lo4&&st<=2&&D.length){const wl=wk(D[D.length-1].s),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const st0=S.lvlS==null||(!S.lvlS&&!(S.lvlC||[]).length)?3:S.lvlS,st=st0||3,lo4=((tf()||{}).sec||0)<=43200,onlyWD=st===1&&lo4,basic=st<=2;// Dec 28: S.lvlS 0 = no Lvl1/2/3, only the D W M Q Y chips
+  if(st0&&lo4&&st<=2&&D.length){const wl=wk(D[D.length-1].s),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
     for(let i=0;i<D.length;i++){const b=D[i];if(wk(b.s)!==wl)continue;const today=i===D.length-1;
       const nm=DN[new Date(b.s+O).getUTCDay()];out.push({p:b.o,lab:nm+" O",ci:0,s:b.s,op:.3});// Dec 26: every daily-open line at 30%, today's too ("Opacity 50", then "Still too bright 30%")
       if(p.wdHL){let h=b.h,l=b.l;if(today&&lp!=null){h=Math.max(h,lp);l=Math.min(l,lp)}out.push({p:h,lab:nm+" H",ci:0,s:b.s,op:.3},{p:l,lab:nm+" L",ci:0,s:b.s,op:.3})}}}
-  if(!onlyWD){if(!basic){put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q")}put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D")}
+  if(st0&&!onlyWD){if(!basic){put(HY,p.H,p.PH,5,"6M");put(Q,p.Q,p.PQ,3,"Q")}put(M,p.M,p.PM,2,"M");put(W,p.W,p.PW,1,"W");put(D,p.D,p.PD,0,"D")}
   // Dec 22: old highs and lows. Weeks from the last year (within 5% of the price), months from the last 8 years, and every quarter and
   // year (within 10%): "if the price enters a new territory, the old monthly level should be visible there". This and last week, month
   // and quarter are left out (they have their own lines above), and so is this year. Nearest few of each kind above and below the price
-  const LL=CH.lvlL;if(!basic&&!onlyWD&&p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100,
+  const LL=CH.lvlL;if(st0&&!basic&&!onlyWD&&p.old!==false&&lp!=null&&LL&&LL.k===L.k){const N=Math.max(1,Math.round(+p.oN||3)),fw=Math.max(0,+p.nOW||5)/100,fm=Math.max(0,+p.nOM||10)/100,
       gap=Math.max(0,+(p.oGap??7))/100,mB=Math.max(1,Math.round(+p.oMn||12));
     const yr=ot=>new Date(ot+O).getUTCFullYear(),MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],dd=ot=>new Date(ot+O),y2=ot=>String(yr(ot)).slice(2);
     const skip=a=>new Set(a.slice(-2).map(x=>x.k)),sW=skip(W),sM=skip(M),sQ=skip(Q),yNow=r.length?yr(r[r.length-1].ot):null,now=r.length?r[r.length-1].ot:Date.now();
@@ -500,7 +500,29 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Dec 26: where a day of this week has the same price as a day, week or month line, only the day's name shows ("Friday open is
   // previous day open only": Fri O, not Fri O PDO; likewise today's open, Monday's open = week open)
   const wp=fo.filter(l=>l.op!=null).map(l=>l.p);
-  return wp.length?fo.filter(l=>l.op!=null||!wp.some(v=>Math.abs(v-l.p)<=Math.abs(v)*1e-4)):fo}
+  const base=wp.length?fo.filter(l=>l.op!=null||!wp.some(v=>Math.abs(v-l.p)<=Math.abs(v)*1e-4)):fo;
+  // Dec 28 (Crypto Gann): the D W M Q Y chips in the Lvl menu ("I press W there, then it marks me the previous 7 weeks of open, low,
+  // high, close ... even if I am on a weekly time frame, and I press the monthly button ... it give me all the monthly levels ... If
+  // the price is roaming around, then there are some very older days"). On any timeframe: this period's open, high and low, the last
+  // 7 periods' open, high, low and close (a close is left out when it is the next period's open), older ones fading, and older highs
+  // and lows near the price (days within 3%, weeks 5%, months, quarters and years 10%; nearest 3 above and below)
+  const CK=Array.isArray(S.lvlC)?S.lvlC:[];if(!CK.length||lp==null)return base;
+  const yr=ot=>new Date(ot+O).getUTCFullYear(),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],dd=ot=>new Date(ot+O),y2=ot=>"'"+String(yr(ot)).slice(2);
+  const okL=L0&&L0.k===L.k,mix=f=>okL&&L0.mo.length?grp(f,L0.mo.filter(b=>mo(b.ot)<m1).concat(r.filter(b=>mo(b.ot)>=m1))):grp(f),
+    w1=r.length?wk(r[0].ot)+1:0,WX=okL&&L0.wk&&L0.wk.length?grp(wk,L0.wk.filter(b=>wk(b.ot)<w1).concat(r.filter(b=>wk(b.ot)>=w1))):W;
+  const CH5={D:[D,0,"D",.03,b=>DN[dd(b.s).getUTCDay()],b=>dd(b.s).getUTCDate()+MN[dd(b.s).getUTCMonth()]],W:[WX,1,"W",.05,(b,i)=>"W-"+i,b=>"W "+dd(b.s).getUTCDate()+MN[dd(b.s).getUTCMonth()]+y2(b.s)],
+    M:[mix(mo),2,"M",.1,b=>MN[dd(b.s).getUTCMonth()],b=>MN[dd(b.s).getUTCMonth()]+y2(b.s)],Q:[mix(qt),3,"Q",.1,b=>"Q"+(Math.floor(dd(b.s).getUTCMonth()/3)+1),b=>"Q"+(Math.floor(dd(b.s).getUTCMonth()/3)+1)+y2(b.s)],
+    Y:[mix(yr),4,"Y",.1,b=>String(yr(b.s)),b=>String(yr(b.s))]};
+  const chip=[];
+  for(const c of["D","W","M","Q","Y"]){if(!CK.includes(c))continue;const[arr,ci,tag,f,nm,onm]=CH5[c];if(!arr||!arr.length)continue;const n=arr.length,a=arr[n-1];
+    let h=Math.max(a.h,lp),l=Math.min(a.l,lp);chip.push({p:a.o,lab:tag+"O",ci,s:a.s,cur:1,ck:1},{p:h,lab:tag+"H",ci,s:a.s,cur:1,ck:1},{p:l,lab:tag+"L",ci,s:a.s,cur:1,ck:1});
+    for(let i=1;i<=7&&n-1-i>=0;i++){const b=arr[n-1-i],nx=arr[n-i],t=nm(b,i),fa=1-(i-1)*.075;
+      chip.push({p:b.o,lab:t+" O",ci,s:b.s,fa,ck:1},{p:b.h,lab:t+" H",ci,s:b.s,fa,ck:1},{p:b.l,lab:t+" L",ci,s:b.s,fa,ck:1});
+      if(!(nx&&Math.abs(nx.o-b.c)<=Math.abs(nx.o)*1e-4))chip.push({p:b.c,lab:t+" C",ci,s:b.s,fa,ck:1})}
+    const c2=[];for(let j=0;j<n-8;j++){const b=arr[j];for(const[v,k]of[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c2.push({p:v,lab:onm(b)+" "+k,ci,s:b.s,fa:.5,ck:1})}
+    for(const side of[c2.filter(x=>x.p>=lp).sort((x,y)=>x.p-y.p),c2.filter(x=>x.p<lp).sort((x,y)=>y.p-x.p)])chip.push(...side.slice(0,3))}
+  // a Lvl1/2/3 line at the same price as a chip line is left out, so the label shows once
+  return base.filter(x=>!chip.some(y=>Math.abs(y.p-x.p)<=Math.abs(x.p)*1e-6)).concat(chip)}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
 function barAt(ms){const b=CH.bars;let lo=0,hi=b.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if((b[m].ot??0)<=ms){r=m;lo=m+1}else hi=m-1}return r}
 const opRow=(inst,ci,n)=>{const a=Math.round(lvlCol(instC(inst,ci)).a*100);return`<div class="st-r lv-op"><span>Opacity (this period: half)</span><input type="range" min="5" max="100" step="5" value="${a}" data-op="${ci}" aria-label="${esc(n)} opacity"><b class="lv-pc">${a}%</b></div>`};
@@ -509,7 +531,7 @@ function lvlCol(c){c=String(c||"");let m=/^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(
 class KeyPrim{
   constructor(){const self=this;this.lv=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})}}
   attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null}
-  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,S.lvlS,L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,CH.lvlL&&CH.lvlL.at,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
+  updateAllViews(){if(!this.inst){this.lv=[];return}const L=CH.lvl,b=CH.bars,k=[L,S.lvlS,(S.lvlC||[]).join(""),L&&L.k,lvlKey(),L&&L.rows&&L.rows.length,CH.lvlL&&CH.lvlL.at,b.length&&b[b.length-1].close,b.length,b.length&&b[0].ot,S.tf,JSON.stringify(this.inst.p||0),JSON.stringify(this.inst.c||0)];
     // worked out again only when the levels' data, the latest price or the settings change, not on every frame of a drag (Dec 20)
     if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.lv=lvlLevels(this.inst);for(const l of this.lv)l.i=barAt(l.s)}}
   paneViews(){return[this.pv]}
@@ -518,10 +540,10 @@ class KeyPrim{
       x.font=`400 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";// thin text (Dec 22: "Keep it 1x pixel thickness")
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
       for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
-        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1));/* this period's lines at half; this week's daily opens at 30% */x.fillStyle=hh;
+        const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1)*(l.fa||1));/* this period's lines at half; this week's daily opens at 30% */x.fillStyle=hh;
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
         x.fillRect(X0,Y-Math.floor(w/2),m.width-X0,w);// filled on the device pixel grid like the Cubes lines: a crisp 1 px line, not a 2 px blur
-        if(p.lab){const la=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1)),g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7){g.t.push(l.lab);g.a=Math.max(g.a,la)}else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:la})}}
+        if(p.lab){const la=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1)*(l.fa||1)),g=labs[labs.length-1];if(g&&Math.abs(g.p-l.p)<=Math.abs(l.p)*1e-7){g.t.push(l.lab);g.a=Math.max(g.a,la)}else labs.push({Y,p:l.p,t:[l.lab],c:hh,a:la})}}
       // labels at the right end of the lines, in the empty space after the latest candle. Levels at the same price share one label
       // ("QL ML WL DL 91,394.94") so labels stay next to their lines on long timeframes; close labels step down so none covers another
       x.setLineDash([]);x.textAlign="right";
@@ -1351,6 +1373,24 @@ function scaleApply(k){if(!CH.chart)return;const ps=CH.chart.priceScale("right",
   syncAuto();legend()}
 function setType(k){if(k===S.type)return;const v=snapView();S.type=k;save();if(CH.ctyIc)CH.ctyIc();if(!CH.chart)return;mainSeries();buildInds(false);drawAll();restoreView(v,true);requestAnimationFrame(()=>restoreView(v,true))}
 
+const lvlVis=()=>S.inds.some(z=>z.id==="lvl"&&!z.hide),lvl12=()=>((tf()||{}).sec||0)<=43200,lvlStep=()=>S.lvlS===1&&!lvl12()?2:(S.lvlS||0);
+function lvlApply(){const es=S.inds.filter(z=>z.id==="lvl"),want=!!S.lvlS||(S.lvlC||[]).length>0;if(want&&!es.length){save();addInd("lvl");return}es.forEach(z=>{z.hide=!want});changed("lvl")}
+function lvlMenuSync(){const m=q("#cg-lvlm");if(!m)return;const on=lvlVis(),st=on?lvlStep():0;
+  m.querySelectorAll("[data-lv]").forEach(b=>{const n=+b.dataset.lv,x=n>0&&st===n;b.classList.toggle("on",x);b.setAttribute("aria-checked",x);if(n===1){b.disabled=!lvl12();b.title=lvl12()?"This week's daily opens":"Lvl1 shows on 12h and below"}});
+  m.querySelectorAll("[data-lk]").forEach(b=>{const x=on&&S.lvlC.includes(b.dataset.lk);b.classList.toggle("on",x);b.setAttribute("aria-checked",x)})}
+function lvlMenu(eb){let m=q("#cg-lvlm");if(m){m.remove();return}
+  m=document.createElement("div");m.id="cg-lvlm";m.className="cg-lvlm";m.setAttribute("role","menu");m.setAttribute("aria-label","Key levels");
+  const T={D:"Daily levels",W:"Weekly levels",M:"Monthly levels",Q:"Quarterly levels",Y:"Yearly levels"};
+  m.innerHTML=`<div class="lm-r">${[1,2,3].map(n=>`<button role="menuitemcheckbox" data-lv="${n}">Lvl${n}</button>`).join("")}<button class="lm-off" data-lv="0">Off</button></div><div class="lm-r">${["D","W","M","Q","Y"].map(c=>`<button role="menuitemcheckbox" data-lk="${c}" title="${T[c]}" aria-label="${T[c]}">${c}</button>`).join("")}</div>`;
+  document.body.appendChild(m);lvlMenuSync();
+  const r=eb.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+"px";
+  if(r.top-h-8>8)m.style.top=(r.top-h-8)+"px";else m.style.top=(r.bottom+8)+"px";
+  m.onclick=e=>{const b=e.target.closest("button");if(!b||b.disabled)return;e.stopPropagation();const vis=lvlVis();if(!vis){S.lvlS=0;S.lvlC=[]}
+    if(b.dataset.lv!=null){const n=+b.dataset.lv;if(!n){S.lvlS=0;S.lvlC=[];lvlApply();m.remove();return}S.lvlS=vis&&lvlStep()===n?0:n}
+    else{const c=b.dataset.lk,a=new Set(S.lvlC);a.has(c)?a.delete(c):a.add(c);S.lvlC=["D","W","M","Q","Y"].filter(x=>a.has(x))}
+    lvlApply();lvlMenuSync()};
+  const off=e=>{if(!q("#cg-lvlm")){document.removeEventListener("pointerdown",off,true);return}if(e.target.closest("#cg-lvlm,#cg-lvl"))return;m.remove();document.removeEventListener("pointerdown",off,true)};
+  document.addEventListener("pointerdown",off,true)}
 function toolbar(){
   tfBar();
   // timeframe wheel: your starred timeframes (and the one in use); coin wheel: the selected watchlist (and the coin in use)
@@ -1380,17 +1420,14 @@ function toolbar(){
     const set=(id,on)=>{const es=E(id);if(on&&!es.length){addInd(id);return}let ch=false;es.forEach(z=>{if(!!z.hide===on){z.hide=!on;ch=true}});if(ch)changed(id)};
     rb.onclick=()=>{const r=vis("rsi"),m=vis("macd");
       if(!r&&!m)set("rsi",true);else if(r&&!m){set("rsi",false);set("macd",true)}else if(!r&&m)set("rsi",true);else{set("rsi",false);set("macd",false)}}}}
-  [["cg-lvl","lvl","Key levels"]].forEach(([bid,id,nm])=>{const eb=q("#"+bid);if(!eb)return;
-    const E=()=>S.inds.filter(z=>z.id===id),on=E().some(z=>!z.hide);eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);
-    // Dec 26 (later): off, Lvl1 (this week's daily opens, under 4h), Lvl2 (plus day, week and month lines), Lvl3 (all levels), off.
-    // Above 12h Lvl1 is skipped (Dec 26: "instead of 4 hour, the level 1 should be visible in the 12 hour time frame and below"). Old saved two-step choice: day/week/month becomes Lvl2, all becomes Lvl3
-    if(S.lvlS==null)S.lvlS=S.lvlM===1?2:3;
-    const lo4=()=>((tf()||{}).sec||0)<=43200,stp=()=>S.lvlS===1&&!lo4()?2:S.lvlS;
-    eb.textContent=on?"Lvl"+stp():"Lvl";eb.setAttribute("aria-label",!on?"Show key levels":stp()===1?"This week's daily opens: tap to add day, week and month lines":stp()===2?"Daily opens with day, week and month lines: tap for all levels":"All key levels: tap to hide");
-    eb.onclick=()=>{const es=E(),vis=es.some(z=>!z.hide);
-      if(!vis){S.lvlS=lo4()?1:2;save();if(!es.length){addInd(id);return}es.forEach(z=>{z.hide=false});changed(id);return}
-      const c=stp();if(c<3){S.lvlS=c+1;save();changed(id);return}
-      es.forEach(z=>{z.hide=true});changed(id)}});// no "on"/"off" note: the lit button shows it (Dec 20: "don't want a label of notification saying invert on, or log on or macd on")
+  // Dec 28 (Crypto Gann): the Lvl button opens a small menu above it, the chart stays in view ("when I press level button, the pop-up
+  // menu opens, and it doesn't hide out the ... screen behind"). Top row Lvl1 Lvl2 Lvl3 (as the four taps were; user chose "One menu
+  // with both"), Off; second row D W M Q Y chips, each its own switch, on any timeframe (lvlLevels). The button reads Lvl, Lvl2, or the
+  // chips ("L2·WM"). Old saved two-step choice: day/week/month becomes Lvl2, all becomes Lvl3
+  {const eb=q("#cg-lvl");if(eb){const on=lvlVis();if(S.lvlS==null)S.lvlS=S.lvlM===1?2:3;if(!Array.isArray(S.lvlC))S.lvlC=[];
+    const pre=on?lvlStep():0,ch=on?S.lvlC:[];eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);eb.setAttribute("aria-haspopup","menu");
+    eb.textContent=!on?"Lvl":ch.length?(pre?"L"+pre+"·":"")+ch.join(""):"Lvl"+(pre||"");eb.setAttribute("aria-label","Key levels menu");
+    eb.onclick=e=>{e.stopPropagation();lvlMenu(eb)};lvlMenuSync()}}
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
