@@ -512,21 +512,34 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     w1=r.length?wk(r[0].ot)+1:0,WX=okL&&L0.wk&&L0.wk.length?grp(wk,L0.wk.filter(b=>wk(b.ot)<w1).concat(r.filter(b=>wk(b.ot)>=w1))):W;
   const CH5={D:[D,0,"D",.03,b=>DN[dd(b.s).getUTCDay()],b=>dd(b.s).getUTCDate()+MN[dd(b.s).getUTCMonth()]],W:[WX,1,"W",.05,(b,i)=>"W-"+i,b=>"W "+dd(b.s).getUTCDate()+MN[dd(b.s).getUTCMonth()]+y2(b.s)],
     M:[mix(mo),2,"M",.1,b=>MN[dd(b.s).getUTCMonth()],b=>MN[dd(b.s).getUTCMonth()]+y2(b.s)],Q:[mix(qt),3,"Q",.1,b=>"Q"+(Math.floor(dd(b.s).getUTCMonth()/3)+1),b=>"Q"+(Math.floor(dd(b.s).getUTCMonth()/3)+1)+y2(b.s)],
+    H:[mix(hy),5,"6M",.1,b=>(dd(b.s).getUTCMonth()<6?"H1":"H2")+y2(b.s),b=>(dd(b.s).getUTCMonth()<6?"H1":"H2")+y2(b.s)],
     Y:[mix(yr),4,"Y",.1,b=>String(yr(b.s)),b=>String(yr(b.s))]};
   const chip=[];
-  for(const c of["D","W","M","Q","Y"]){if(!CK.includes(c))continue;const[arr,ci,tag,f,nm,onm]=CH5[c];if(!arr||!arr.length)continue;const n=arr.length,a=arr[n-1];
+  for(const c of["D","W","M","Q","H","Y"]){if(!CK.includes(c))continue;const[arr,ci,tag,f,nm,onm]=CH5[c];if(!arr||!arr.length)continue;const n=arr.length,a=arr[n-1];
     let h=Math.max(a.h,lp),l=Math.min(a.l,lp);chip.push({p:h,lab:tag+"H",ci,s:a.s,cur:1,ck:1,ag:0,hl:1},{p:l,lab:tag+"L",ci,s:a.s,cur:1,ck:1,ag:0,hl:1},{p:a.o,lab:tag+"O",ci,s:a.s,cur:1,ck:1,ag:0,op1:1});
     for(let i=1;i<=7&&n-1-i>=0;i++){const b=arr[n-1-i],nx=arr[n-i],t=nm(b,i),fa=1-(i-1)*.075;
       chip.push({p:b.h,lab:t+" H",ci,s:b.s,fa,ck:1,ag:i,hl:1},{p:b.l,lab:t+" L",ci,s:b.s,fa,ck:1,ag:i,hl:1},{p:b.o,lab:t+" O",ci,s:b.s,fa,ck:1,ag:i,op1:1});
       if(!(nx&&Math.abs(nx.o-b.c)<=Math.abs(nx.o)*1e-4))chip.push({p:b.c,lab:t+" C",ci,s:b.s,fa,ck:1,ag:i})}
     const c2=[];for(let j=0;j<n-8;j++){const b=arr[j];for(const[v,k]of[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c2.push({p:v,lab:onm(b)+" "+k,ci,s:b.s,fa:.5,ck:1,ag:8+(n-8-j),hl:1})}
     for(const side of[c2.filter(x=>x.p>=lp).sort((x,y)=>x.p-y.p),c2.filter(x=>x.p<lp).sort((x,y)=>y.p-x.p)])chip.push(...side.slice(0,3))}
-  // Dec 28: one line per 0.25% band ("if the price is within ... 0.25%, then we can ignore the one line and only keep one line ...
-  // the old lines are near the recent days low levels, then we can even ignore it"; user said "Yes" to the plan). Placed in order:
-  // the bigger timeframe first (Y, Q, M, W, D), then the newest period, then high and low before open and close; a line within the
-  // gap of one already placed is left out. Setting "D W M Q Y lines: one line within this %", 0 keeps all
-  const cg=Math.max(0,+(p.cGap==null||p.cGap===.25||p.cGap===1?.33:p.cGap))/100;/* 0.33% since Dec 28 (was 0.25%, then 1%: "instead of 1% for the daily ... make it 0.33%") */if(cg>0){const ord=chip.slice().sort((x,y)=>y.ci-x.ci||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)),keep=[];
-    for(const x of ord)if(x.ci>0||x.op1||!keep.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*cg))keep.push(x);/* Dec 28 (later): only the day highs, lows and closes give way ("this 1% rule only applies to daily line, not the weekly, monthly and quarterly and yearly"; "I actually want the Friday, Saturday, all this daily open to be there ... make it 0.33%"): week, month, quarter and year lines and every day open stay */chip.length=0;chip.push(...keep)}
+  // Dec 28 (later, user said "Yes" to the rules): week, month, quarter, half-year and year lines ("for if open and low is less than 1%
+  // away, then give away the low ... But if the price is near that level ... you should include it ... only include the latest month
+  // ... if that line, the monthly line is only the quarterly line only, then use that quarterly line ... the old yearly highs or lows
+  // are there, then include that also"):
+  //   1. a period's open and close stay; its high or low goes when within 1% of that period's open or close, unless the price is
+  //      within 1% of that open or close
+  //   2. lines of the same kind from different periods within 1% of each other: only the newest period's stays; two opens or
+  //      closes only within 0.5% ("for this open, make a rule for 0.5% ... if they are more than 0.5% away, then only you will show me")
+  //   3. a bigger kind wins over a smaller one within 1% (half-year above quarter); year lines always stay
+  // Day lines ("I actually want the Friday, Saturday, all this daily open to be there ... make it 0.33%"): every day open stays;
+  // a day high, low or close goes when within 0.33% of a line already placed (setting, 0 keeps all)
+  const bg=Math.max(0,+(p.bGap??1))/100,RK={1:1,2:2,3:3,5:4,4:5},nearP=v=>Math.abs(v-lp)<=lp*.01,BIG=chip.filter(x=>x.ci>0),DAY=chip.filter(x=>x.ci===0);
+  let kb=BIG;if(bg>0){const r1=BIG.filter(x=>!(x.hl&&BIG.some(y=>!y.hl&&y.ci===x.ci&&y.s===x.s&&Math.abs(y.p-x.p)<=y.p*bg&&!nearP(y.p))));
+    const ord=r1.slice().sort((x,y)=>RK[y.ci]-RK[x.ci]||x.ag-y.ag||(x.hl?1:0)-(y.hl?1:0));kb=[];
+    for(const x of ord){if(x.ci!==4&&kb.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*(!x.hl&&!k.hl?bg/2:bg)&&(RK[k.ci]>RK[x.ci]||(k.ci===x.ci&&k.s!==x.s))))continue;kb.push(x)}}
+  const cg=Math.max(0,+(p.cGap==null||p.cGap===.25||p.cGap===1?.33:p.cGap))/100,keep=kb.slice();
+  for(const x of DAY.slice().sort((x,y)=>(y.op1?1:0)-(x.op1?1:0)||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)))if(cg<=0||x.op1||!keep.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*cg))keep.push(x);
+  chip.length=0;chip.push(...keep);
   // a Lvl1/2/3 line at the same price as a chip line is left out, so the label shows once
   return base.filter(x=>!chip.some(y=>Math.abs(y.p-x.p)<=Math.abs(x.p)*1e-6)).concat(chip)}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
@@ -1386,14 +1399,14 @@ function lvlMenuSync(){const m=q("#cg-lvlm");if(!m)return;const on=lvlVis(),st=o
   m.querySelectorAll("[data-lk]").forEach(b=>{const x=on&&S.lvlC.includes(b.dataset.lk);b.classList.toggle("on",x);b.setAttribute("aria-checked",x)})}
 function lvlMenu(eb){let m=q("#cg-lvlm");if(m){m.remove();return}
   m=document.createElement("div");m.id="cg-lvlm";m.className="cg-lvlm";m.setAttribute("role","menu");m.setAttribute("aria-label","Key levels");
-  const T={D:"Daily levels",W:"Weekly levels",M:"Monthly levels",Q:"Quarterly levels",Y:"Yearly levels"};
-  m.innerHTML=`<div class="lm-r">${[1,2,3].map(n=>`<button role="menuitemcheckbox" data-lv="${n}">Lvl${n}</button>`).join("")}<button class="lm-off" data-lv="0">Off</button></div><div class="lm-r">${["D","W","M","Q","Y"].map(c=>`<button role="menuitemcheckbox" data-lk="${c}" title="${T[c]}" aria-label="${T[c]}">${c}</button>`).join("")}</div>`;
+  const T={D:"Daily levels",W:"Weekly levels",M:"Monthly levels",Q:"Quarterly levels",H:"Half-year levels",Y:"Yearly levels"};
+  m.innerHTML=`<div class="lm-r">${[1,2,3].map(n=>`<button role="menuitemcheckbox" data-lv="${n}">Lvl${n}</button>`).join("")}<button class="lm-off" data-lv="0">Off</button></div><div class="lm-r">${["D","W","M","Q","H","Y"].map(c=>`<button role="menuitemcheckbox" data-lk="${c}" title="${T[c]}" aria-label="${T[c]}">${c}</button>`).join("")}</div>`;
   document.body.appendChild(m);lvlMenuSync();
   const r=eb.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;m.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+"px";
   if(r.top-h-8>8)m.style.top=(r.top-h-8)+"px";else m.style.top=(r.bottom+8)+"px";
   m.onclick=e=>{const b=e.target.closest("button");if(!b||b.disabled)return;e.stopPropagation();const vis=lvlVis();if(!vis){S.lvlS=0;S.lvlC=[]}
     if(b.dataset.lv!=null){const n=+b.dataset.lv;if(!n){S.lvlS=0;S.lvlC=[];lvlApply();m.remove();return}S.lvlS=vis&&lvlStep()===n?0:n}
-    else{const c=b.dataset.lk,a=new Set(S.lvlC);a.has(c)?a.delete(c):a.add(c);S.lvlC=["D","W","M","Q","Y"].filter(x=>a.has(x))}
+    else{const c=b.dataset.lk,a=new Set(S.lvlC);a.has(c)?a.delete(c):a.add(c);S.lvlC=["D","W","M","Q","H","Y"].filter(x=>a.has(x))}
     lvlApply();lvlMenuSync()};
   const off=e=>{if(!q("#cg-lvlm")){document.removeEventListener("pointerdown",off,true);return}if(e.target.closest("#cg-lvlm,#cg-lvl"))return;m.remove();document.removeEventListener("pointerdown",off,true)};
   document.addEventListener("pointerdown",off,true)}
