@@ -536,7 +536,7 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // Day lines ("I actually want the Friday, Saturday, all this daily open to be there ... make it 0.33%"): every day open stays;
   // a day high, low or close goes when within 0.33% of a line already placed (setting, 0 keeps all)
   const bg=Math.max(0,+(p.bGap??1))/100,RK={1:1,2:2,3:3,5:4,4:5},nearP=v=>Math.abs(v-lp)<=lp*.01,BIG=chip.filter(x=>x.ci>0),DAY=chip.filter(x=>x.ci===0);
-  let kb=BIG;if(bg>0){const r1=BIG.filter(x=>x.ag<=1||nearP(x.p)||!(x.hl&&BIG.some(y=>!y.hl&&y.ci===x.ci&&y.s===x.s&&Math.abs(y.p-x.p)<=y.p*bg&&!nearP(y.p))));
+  let kb=BIG;if(bg>0){const r1=BIG.filter(x=>x.ag<=1||nearP(x.p)||!(x.hl&&BIG.some(y=>!y.hl&&y.ci===x.ci&&y.s===x.s&&Math.abs(y.p-x.p)<=y.p*bg/2&&!nearP(y.p))))/* Dec 28: a high or low gives way to its own period's open or close only within 0.5% ("make it a 0.5% rule instead of 1%") */;
     const ord=r1.slice().sort((x,y)=>RK[y.ci]-RK[x.ci]||x.ag-y.ag||(x.hl?1:0)-(y.hl?1:0));kb=[];
     const kd=l=>l.hl?l.lab.slice(-1):"OC";/* Dec 28: only like lines compete ("I also don't want to hide that"): a high gives way only to a high, a low to a low, an open or close to an open or close */
     for(const x of ord){if(x.ci!==4&&x.ag>1&&kb.some(k=>kd(k)===kd(x)&&Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*(!x.hl&&!k.hl?bg/2:bg)&&(RK[k.ci]>RK[x.ci]||(k.ci===x.ci&&k.s!==x.s))))continue;kb.push(x)}}
