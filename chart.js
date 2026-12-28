@@ -515,12 +515,18 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     Y:[mix(yr),4,"Y",.1,b=>String(yr(b.s)),b=>String(yr(b.s))]};
   const chip=[];
   for(const c of["D","W","M","Q","Y"]){if(!CK.includes(c))continue;const[arr,ci,tag,f,nm,onm]=CH5[c];if(!arr||!arr.length)continue;const n=arr.length,a=arr[n-1];
-    let h=Math.max(a.h,lp),l=Math.min(a.l,lp);chip.push({p:a.o,lab:tag+"O",ci,s:a.s,cur:1,ck:1},{p:h,lab:tag+"H",ci,s:a.s,cur:1,ck:1},{p:l,lab:tag+"L",ci,s:a.s,cur:1,ck:1});
+    let h=Math.max(a.h,lp),l=Math.min(a.l,lp);chip.push({p:h,lab:tag+"H",ci,s:a.s,cur:1,ck:1,ag:0,hl:1},{p:l,lab:tag+"L",ci,s:a.s,cur:1,ck:1,ag:0,hl:1},{p:a.o,lab:tag+"O",ci,s:a.s,cur:1,ck:1,ag:0});
     for(let i=1;i<=7&&n-1-i>=0;i++){const b=arr[n-1-i],nx=arr[n-i],t=nm(b,i),fa=1-(i-1)*.075;
-      chip.push({p:b.o,lab:t+" O",ci,s:b.s,fa,ck:1},{p:b.h,lab:t+" H",ci,s:b.s,fa,ck:1},{p:b.l,lab:t+" L",ci,s:b.s,fa,ck:1});
-      if(!(nx&&Math.abs(nx.o-b.c)<=Math.abs(nx.o)*1e-4))chip.push({p:b.c,lab:t+" C",ci,s:b.s,fa,ck:1})}
-    const c2=[];for(let j=0;j<n-8;j++){const b=arr[j];for(const[v,k]of[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c2.push({p:v,lab:onm(b)+" "+k,ci,s:b.s,fa:.5,ck:1})}
+      chip.push({p:b.h,lab:t+" H",ci,s:b.s,fa,ck:1,ag:i,hl:1},{p:b.l,lab:t+" L",ci,s:b.s,fa,ck:1,ag:i,hl:1},{p:b.o,lab:t+" O",ci,s:b.s,fa,ck:1,ag:i});
+      if(!(nx&&Math.abs(nx.o-b.c)<=Math.abs(nx.o)*1e-4))chip.push({p:b.c,lab:t+" C",ci,s:b.s,fa,ck:1,ag:i})}
+    const c2=[];for(let j=0;j<n-8;j++){const b=arr[j];for(const[v,k]of[[b.h,"H"],[b.l,"L"]])if(Math.abs(v-lp)<=lp*f)c2.push({p:v,lab:onm(b)+" "+k,ci,s:b.s,fa:.5,ck:1,ag:8+(n-8-j),hl:1})}
     for(const side of[c2.filter(x=>x.p>=lp).sort((x,y)=>x.p-y.p),c2.filter(x=>x.p<lp).sort((x,y)=>y.p-x.p)])chip.push(...side.slice(0,3))}
+  // Dec 28: one line per 0.25% band ("if the price is within ... 0.25%, then we can ignore the one line and only keep one line ...
+  // the old lines are near the recent days low levels, then we can even ignore it"; user said "Yes" to the plan). Placed in order:
+  // the bigger timeframe first (Y, Q, M, W, D), then the newest period, then high and low before open and close; a line within the
+  // gap of one already placed is left out. Setting "D W M Q Y lines: one line within this %", 0 keeps all
+  const cg=Math.max(0,+(p.cGap??.25))/100;if(cg>0){const ord=chip.slice().sort((x,y)=>y.ci-x.ci||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)),keep=[];
+    for(const x of ord)if(!keep.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*cg))keep.push(x);chip.length=0;chip.push(...keep)}
   // a Lvl1/2/3 line at the same price as a chip line is left out, so the label shows once
   return base.filter(x=>!chip.some(y=>Math.abs(y.p-x.p)<=Math.abs(x.p)*1e-6)).concat(chip)}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
