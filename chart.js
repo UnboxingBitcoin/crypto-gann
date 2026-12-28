@@ -355,10 +355,10 @@ const nw=tickNew;tickNew=false;if(!CH.chart||!CH.bars.length)return;const B=bArr
 /* ---------- Gann Cubes & Squares (drawn straight onto the price pane) ---------- */
 const GT=[["P","Primary cube"],["S","Secondary cube"],["T","Tertiary cube"],["SQ","Square"],["S9","Sq9"],["S12","Sq12"]];
 const GSTY=[{w:2,d:[]},{w:1.5,d:[]},{w:1.2,d:[6,4]},{w:1.2,d:[2,3]},{w:1,d:[8,3,2,3]},{w:1,d:[8,3,2,3]}];
-/* Dec 26: which cubes a timeframe shows ("on 1 day there is only the primary cubes will be there, also on 12 hour, and below the 12 hour
-   time frame the primary and secondary cubes will be there, and below the 4 hour time frame all the cubes will be there").
-   12h and up: primary only; 4h up to 12h: primary and secondary; under 4h: all. Squares are not affected. */
-const gTier=()=>{const s=(tf()||{}).sec||86400;return s>=43200?0:s>=14400?1:2};
+/* Dec 28 (user: "tertiary cubes up to 9-hour time frame ... primary and secondary view up to 3-day time frame ... primary cube up to
+   weekly time frame"; the fourth cube is India Gann's only): up to 9h all three; over 9h up to 3D primary and secondary; over 3D up to
+   1W primary only; above 1W the cubes turn off by themselves (cubeAuto). Squares are not affected. */
+const gTier=()=>{const s=(tf()||{}).sec||86400;return s<=32400?2:s<=259200?1:0};
 function gannLevels(inst,lo,hi){
   const p=instP(inst),out=[],b=CH.bars;if(!b.length)return out;const last=b[b.length-1].close;
   const r=calcLevelsSafe(last),short={Primary:"P",Secondary:"S",Tertiary:"T"};
@@ -1988,8 +1988,8 @@ async function fillTo(ms,g){// load older candles until the chart reaches ms (a 
     if(g!==CH.gen||rs.some(x=>!x))return;
     const m=new Map();rs.forEach(x=>x.forEach(y=>{if(y.ot<f)m.set(y.ot,y)}));if(rs.some(x=>x.length<1000))CH.done=true;if(!m.size){CH.done=true;break}
     const older=[...m.values()].sort((a,b)=>a.ot-b.ot);if(CH.raw){CH.raw=older.concat(CH.raw);CH.bars=built(t)}else CH.bars=older.concat(CH.bars)}}
-// Dec 25: above 1D (3D, 1W, 1M...) the Gann cubes switch off by themselves and come back on 1D or lower; a manual toggle cancels the return
-function cubeAuto(){const t=allTfs().find(z=>z.k===S.tf);if(!t)return;const hi=t.sec>86400,g=S.inds.find(x=>x.id==="gann"&&!x.hide);CH.ac=1;try{if(hi&&g){removeInd(g.u);S.gannAuto=1}else if(!hi&&S.gannAuto&&!g){addInd("gann");S.gannAuto=0}}finally{CH.ac=0}}
+// Dec 25, moved to above 1W on Dec 28: above 1W (2W, 1M...) the Gann cubes switch off by themselves and come back on 1W or lower; a manual toggle cancels the return
+function cubeAuto(){const t=allTfs().find(z=>z.k===S.tf);if(!t)return;const hi=t.sec>604800,g=S.inds.find(x=>x.id==="gann"&&!x.hide);CH.ac=1;try{if(hi&&g){removeInd(g.u);S.gannAuto=1}else if(!hi&&S.gannAuto&&!g){addInd("gann");S.gannAuto=0}}finally{CH.ac=0}}
 async function reload(force){cubeAuto();
   bcSave();CH.fillKeep=null;const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
