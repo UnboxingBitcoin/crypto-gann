@@ -370,9 +370,10 @@ function gannLevels(inst,lo,hi){
     // near the price: n cube lines above and n below (primary 2, secondary 3, tertiary 4 unless changed in settings)
     const D=(last<100?10:1)*m,c=Math.floor(Math.cbrt(last*D)+1e-9),N=Math.max(1,Math.min(12,+p["n"+k]||[2,2,4][ci]));
     for(let j=1;j<=N;j++){const lo=c-j+1,up=c+j;if(lo>0)out.push({p:lo**3/D,ci,lab:`${short[nm]} −${j}`});out.push({p:up**3/D,ci,lab:`${short[nm]} +${j}`})}});
-  if(p.SQ)near(3,"Square",x=>"Sq "+x.split(" ").pop());
-  if(p.S9)near(4,"Sq9 ",x=>"Sq9 "+x.split(" ").pop());
-  if(p.S12)near(5,"Sq12 ",x=>"Sq12 "+x.split(" ").pop());
+  // Dec 28: squares only where the tertiary cubes show, 9h and below ("Squares should only be visible when the tertiary cubes are there")
+  if(p.SQ&&tier>=2)near(3,"Square",x=>"Sq "+x.split(" ").pop());
+  if(p.S9&&tier>=2)near(4,"Sq9 ",x=>"Sq9 "+x.split(" ").pop());
+  if(p.S12&&tier>=2)near(5,"Sq12 ",x=>"Sq12 "+x.split(" ").pop());
   return out}
 function calcLevelsSafe(P){if(typeof calcLevels==="function")return calcLevels(P);// same maths as the Bitcoin tab
   const cb=n=>n**3,e=Math.floor(Math.cbrt(P)+1e-6),f=Math.floor(Math.cbrt(P*10)+1e-6),g=Math.floor(Math.cbrt(P*100)+1e-6),h=Math.sqrt(P),r={};
