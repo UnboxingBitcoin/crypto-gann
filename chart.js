@@ -525,7 +525,7 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
   // the old lines are near the recent days low levels, then we can even ignore it"; user said "Yes" to the plan). Placed in order:
   // the bigger timeframe first (Y, Q, M, W, D), then the newest period, then high and low before open and close; a line within the
   // gap of one already placed is left out. Setting "D W M Q Y lines: one line within this %", 0 keeps all
-  const cg=Math.max(0,+(p.cGap??.25))/100;if(cg>0){const ord=chip.slice().sort((x,y)=>y.ci-x.ci||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)),keep=[];
+  const cg=Math.max(0,+(p.cGap==null||p.cGap===.25?1:p.cGap))/100;/* 1% since Dec 28 ("Instead of 0.25%, make it 1%") */if(cg>0){const ord=chip.slice().sort((x,y)=>y.ci-x.ci||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)),keep=[];
     for(const x of ord)if(!keep.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*cg))keep.push(x);chip.length=0;chip.push(...keep)}
   // a Lvl1/2/3 line at the same price as a chip line is left out, so the label shows once
   return base.filter(x=>!chip.some(y=>Math.abs(y.p-x.p)<=Math.abs(x.p)*1e-6)).concat(chip)}
