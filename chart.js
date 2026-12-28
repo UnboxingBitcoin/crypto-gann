@@ -832,6 +832,7 @@ function mSync(a,b){const A=a.childNodes,B=b.childNodes;
     mSync(x,y)}}
 function legend(p){
   const el=q("#cg-legend");if(!el||!CH.bars.length)return;
+  if(!p&&CH.hover&&CH.cmP)p=CH.cmP;/* Dec 28: after the finger lifts the crosshair stays, and so does its candle's O H L C ("only shows the latest candle") */
   let i=CH.bars.length-1;if(p&&p.time!=null&&CH.byTime.has(p.time))i=CH.byTime.get(p.time);
   const b=CH.bars[i];if(!b)return;// a stale index while another symbol loads
   const pr=CH.bars[i-1],ch=pr?b.close/pr.close-1:b.close/b.open-1,cls=b.close>=b.open?"u":"d";
@@ -2006,7 +2007,7 @@ function create(){
     if(D.list.some(d=>serOf(d)===CH.main&&hit(d,p.point.x,p.point.y)<14))return;indsToggle()});
   let cmP=null,cmF=0;
   // the legend is built again only when the candle it shows changes: a pan with no crosshair keeps showing the latest candle
-  let lgK="";CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP,b=CH.bars[CH.bars.length-1];
+  let lgK="";CH.chart.subscribeCrosshairMove(p=>{CH.hover=!!(p&&p.time);cmP=p;CH.cmP=p;if(!cmF)cmF=requestAnimationFrame(()=>{cmF=0;const p=cmP,b=CH.bars[CH.bars.length-1];
     const k=(p&&p.time!=null?p.time:"L")+"|"+CH.bars.length+"|"+(b&&b.close)+"|"+S.tf+"|"+S.inds.length;
     // while the chart is being moved, the legend waits until it stops (rebuilding it on every frame cost more than drawing the chart)
     if(performance.now()-(CH.panAt||0)<160){clearTimeout(CH.lgT);CH.lgT=setTimeout(()=>{lgK="";legend(cmP)},180)}
