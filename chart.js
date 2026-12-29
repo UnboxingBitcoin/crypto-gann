@@ -542,7 +542,7 @@ function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)re
     for(const x of ord){if(x.ci!==4&&x.ag>1&&kb.some(k=>kd(k)===kd(x)&&Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*(!x.hl&&!k.hl?bg/2:bg)&&(RK[k.ci]>RK[x.ci]||(k.ci===x.ci&&k.s!==x.s))))continue;kb.push(x)}}
   const cg=Math.max(0,+(p.cGap==null||p.cGap===.25||p.cGap===1?.33:p.cGap))/100,keep=kb.slice();
   for(const x of DAY.slice().sort((x,y)=>(y.op1?1:0)-(x.op1?1:0)||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)))if(cg<=0||x.op1||!keep.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*cg))keep.push(x);
-  chip.length=0;chip.push(...keep);
+  chip.length=0;chip.push(...keep);for(const x of chip)if(x.ci===0)x.op=.3;/* Dec 29: every D chip line and its label at 30% ("make it ... 30% because it is too dark. Make it very light") */
   // a Lvl1/2/3 line at the same price as a chip line is left out, so the label shows once
   return base.filter(x=>!chip.some(y=>Math.abs(y.p-x.p)<=Math.abs(x.p)*1e-6)).concat(chip)}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
