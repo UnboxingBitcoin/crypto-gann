@@ -1176,7 +1176,7 @@ const tfGo=(w,k)=>{const ch=S.tfW!==w;S.tfW=w;if(S.tf===k){if(ch){save();toolbar
 const WT={slow:TF_SLOW,id:"cg-wheel",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inLo(S.tf)?S.tf:(S.tfLo&&inLo(S.tfLo)?S.tfLo:"1d"),go:k=>tfGo(1,k),pre:k=>bcPre(k),open:()=>openIntervals()};
 const WT2={slow:TF_SLOW,id:"cg-wheel2",list:[],i:0,off:0,row:20,lab:tfLab,now:()=>S.tf,cur:()=>inHi(S.tf)?S.tf:(S.tfHi&&inHi(S.tfHi)?S.tfHi:"1w"),go:k=>tfGo(2,k),pre:k=>bcPre(k),open:()=>openIntervals()};
 // the coin wheel: 30% slower on iPhone and iPad (Dec 14: "the ticker wheel is moving so fast ... make it 30% more slower")
-const WS={slow:IOS?1/0.7:1,id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
+const WS={slow:IOS?1/0.7:1,id:"cg-symw",list:[],i:0,off:0,row:20,sym:1,dead:14,lab:symShort,cur:()=>S.sym,go:k=>setSym(k),open:()=>openWatch()};
 // swipe the coin wheel left or right to change the watchlist (Dec 17): the same card lists the watchlists, and the first coin of the new list opens
 const WLC={id:"cg-wlc",list:[],i:0,i0:0,off:0,row:20,sym:1,lab:x=>x};
 WS.side={keys:()=>S.wls.map(x=>x.n),cur:()=>S.wi,set:i=>{S.wi=i;save();const L=wl().s;if(L.length&&L[0]!==S.sym)setSym(L[0]);toolbar();if(!L.length)toast(wl().n+" is empty")}};
@@ -1204,7 +1204,9 @@ function wheel(W,keys){const w=q("#"+W.id);if(!w)return;W.list=keys.slice();W.i=
   w.addEventListener("pointermove",e=>{if(y0==null)return;const dy=e.clientY-y0,dx=e.clientX-x0;
     if(W.side&&!mode&&!moved&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3&&W.side.keys().length>1){mode="h";moved=1;WLC.list=W.side.keys();WLC.i0=WLC.i=Math.min(W.side.cur(),WLC.list.length-1);whShow(WLC,1)}
     if(mode==="h"){const S1=19,d=-Math.round(dx/S1);if(d!==w._hd){w._hd=d;buzz()}WLC.i=whMod(WLC,WLC.i0+d);WLC.off=Math.max(-WLC.row,Math.min(WLC.row,(dx+d*S1)*WLC.row/S1));whDraw(WLC);return}
-    if(W.list.length<2)return;if(!moved&&Math.abs(dy)>4&&(!W.side||Math.abs(dy)>12||Math.abs(dy)>=Math.abs(dx)*.8)){moved=1;whShow(W,1)}if(!moved)return;
+    if(W.list.length<2)return;if(!moved&&Math.abs(dy)>(W.dead||4)&&(!W.side||Math.abs(dy)>12||Math.abs(dy)>=Math.abs(dx)*.8)){moved=1;whShow(W,1);if(W.dead){y0+=Math.sign(dy)*W.dead;return}}if(!moved)return;
+    /* W.dead (Dec 29, coin wheel, as India PR 137; user: "Even if my finger is moving little bit while touching it to search ... it just goes to the new ticker"):
+       the finger has to move this far before the wheel turns, and the turn starts from there, so a shaky tap stays a tap */
     // finger up = the next item slides into the middle
     // W.slow: more finger travel per step, so the list turns slower
     const P=W.row*(W.slow||1),d=-Math.round(dy/P),n=whMod(W,i0+d);if(d!==w._d){w._d=d;buzz();clearTimeout(w._pf);if(W.pre)w._pf=setTimeout(()=>W.pre(W.list[n]),120)}W.i=n;W.off=Math.max(-W.row,Math.min(W.row,(dy+d*P)/(W.slow||1)));whDraw(W)});
@@ -2097,7 +2099,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
-window.CG={S,setTf,kpLabs:()=>(CH.kp&&CH.kp.inst&&!CH.kp.inst.hide&&CH.kp.lv||[]).map(l=>l.lab),gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
+window.CG={S,setTf,closeSheet,kpLabs:()=>(CH.kp&&CH.kp.inst&&!CH.kp.inst.hide&&CH.kp.lv||[]).map(l=>l.lab),gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
   ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===dkey()){dload();D.sel=null;D.pend=null;histReset();if(CH.chart){drawUI();redraw()}}return}
     const tf1=S.tf,tf0=window.CG._tf;norm();uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;
