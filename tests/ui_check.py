@@ -196,10 +196,13 @@ async def main():
                     r = await pg.evaluate(f"[!!document.querySelector('.cg-wl'),{G}.S.sym]")
                     await pg.evaluate(f"{G}.closeSheet(true)"); await pg.wait_for_timeout(400)
                     return [r[0], r[1] == k0]
+                k_start = await pg.evaluate(f"{G}.S.sym")
                 vt1 = await vtap(10)
                 ok(vt1 == [True, True], f"a shaky tap on the coin wheel opens the list, same coin (got {vt1})")
                 vt3 = await vtap(-48)
                 ok(vt3 == [False, False], f"a real swipe on the coin wheel still moves to the next coin (got {vt3})")
+                vt4 = await vtap(48)  # back to the coin the later checks expect
+                ok(vt4 == [False, False] and await pg.evaluate(f"{G}.S.sym") == k_start, f"a swipe the other way goes back to the first coin (got {vt4})")
             # Cubes switch off above 1W by themselves (Dec 28; was above 1D) and come back on 1D
             cu = await pg.evaluate("(async()=>{const G=window.CG,S=G.S,w=()=>new Promise(r=>setTimeout(r,1200)),on=()=>S.inds.some(x=>x.id==='gann'&&!x.hide);G.setTf('1d');await w();if(!on()){document.querySelector('#cg-gann').click();await w()}const a=on();G.setTf('1M');await w();const b=on();G.setTf('1d');await w();const c=on();G.setTf('1M');await w();document.querySelector('#cg-gann').click();await w();document.querySelector('#cg-gann').click();await w();G.setTf('1d');await w();return[a,b,c,on()]})()")
             ok(cu[0] and not cu[1] and cu[2], f"cubes off on 1M, back on 1D (got {cu})")
