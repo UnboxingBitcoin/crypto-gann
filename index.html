@@ -346,5 +346,19 @@ render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)
 <script src="vendor/nostr-tools.js?v=1" defer></script>
 <script src="nostr-sync.js?v=7" defer></script>
 <script src="alerts.js?v=4" defer></script>
+<script>/* Dec 29: when the app or tab comes back after a while, it checks whether a newer version of the site is live and reloads into it,
+   on the same screen. A phone can keep a page open for days (user: an old bottom row with EMA and MACD showed until the app was closed
+   and opened again). Settings and drawings are saved, so a reload keeps them; it waits while a sheet or a text field is open. */
+(()=>{const K="gann-reload-view",vs=r=>[...r.querySelectorAll('script[src*="?v="],link[href*="?v="]')].map(e=>e.getAttribute("src")||e.getAttribute("href"));
+  let hid=0,busy=0;
+  const quiet=()=>!document.querySelector(".cg-sheet")&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+  async function chk(){if(busy||document.hidden)return false;busy=1;try{const r=await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"});
+      if(r.ok){const have=new Set(vs(document)),v=vs(new DOMParser().parseFromString(await r.text(),"text/html"));/* a file in the live page that this page doesn't have loaded = a newer version (chart.js adds some files itself, so only the live page's own list counts) */if(v.length&&v.some(x=>!have.has(x))&&quiet()){try{sessionStorage.setItem(K,document.body.dataset.v||"")}catch(e){}location.reload();return true}}}catch(e){}finally{busy=0}return false}
+  window.__verChk=chk;
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){hid=Date.now();return}if(hid&&Date.now()-hid>30000)chk();hid=0});
+  window.addEventListener("pageshow",e=>{if(e.persisted)chk()});
+  let v=null;try{v=sessionStorage.getItem(K);sessionStorage.removeItem(K)}catch(e){}
+  if(v&&typeof go==="function")window.addEventListener("load",()=>setTimeout(()=>{try{go(v)}catch(e){}},50))})();
+</script>
 </body>
 </html>
