@@ -959,3 +959,12 @@ html[data-theme=mono] .cg-lvlm{--tv:#000}html[data-theme=noir] .cg-lvlm{--tv:#ff
 html[data-theme=noir] #cg-lvlm.cg-lvlm button.on{color:#000}
 #cg-lvlm.cg-lvlm button:disabled{opacity:.35}
 #cg-lvlm.cg-lvlm .lm-off{margin-left:auto;font-weight:600}
+/* Dec 30: bar replay controls, a pill at the bottom of the chart above the date row */
+.cg-rp{--tv-line:rgba(0,0,0,.12);position:absolute;left:calc(50% - 30px);bottom:34px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:var(--card);border:1px solid var(--tv-line);box-shadow:0 4px 16px rgba(0,0,0,.16)}
+.cg-rp[hidden]{display:none}
+html[data-theme=night] .cg-rp,html[data-theme=noir] .cg-rp{--tv-line:rgba(255,255,255,.16)}
+.cg-rp button{min-width:40px;height:40px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.cg-rp button:disabled{opacity:.3}
+.cg-rp .rp-p{background:var(--ink);color:var(--card)}
+.cg-rp .rp-sp{min-width:44px}
+.cg-rp .rp-dt{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0}
