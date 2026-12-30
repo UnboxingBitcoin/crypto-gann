@@ -968,3 +968,6 @@ html[data-theme=night] .cg-rp,html[data-theme=noir] .cg-rp{--tv-line:rgba(255,25
 .cg-rp .rp-p{background:var(--ink);color:var(--card)}
 .cg-rp .rp-sp{min-width:44px}
 .cg-rp .rp-dt{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;bottom:0;left:0}
+.cg-rp .rp-g{min-width:30px;padding:0 4px;color:var(--muted);touch-action:none;cursor:grab}
+.cg-rp.moved{transform:none}
+@media (max-width:420px){.cg-rp{left:50%}}

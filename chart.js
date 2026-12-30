@@ -2114,10 +2114,29 @@ function rpPick(){// the crosshair already on a candle: start there; otherwise t
   RP.pick=true;rpUI();toast("Tap the candle to start the replay from, or pick a date")}
 function rpStart(ms){if(!ms||!isFinite(ms))return;rpPause();RP.pick=false;RP.on=true;RP.t=Math.min(ms,Date.now());stopLive();CH.keep=null;rpUI();reload()}
 function rpExit(){rpPause();const was=RP.on;RP.on=false;RP.pick=false;RP.all=null;RP.raw=null;rpUI();if(was){CH.keep=null;CH.src="Replay";reload()}}
+/* Dec 30: the replay bar moves ("it is hiding the RSI ... can we move it by holding it"): hold the grip at its left end and drag it
+   anywhere on the chart; the spot is kept (as a share of the chart's width and height, so it fits a turned phone too); a double
+   tap on the grip puts it back in the middle */
+const RPK="cg-rp-pos";
+function rpPlace(el){const pl=el.parentElement;if(!pl)return;let v=null;try{v=JSON.parse(localStorage.getItem(RPK)||"null")}catch(e){}
+  if(!v){el.style.left="";el.style.top="";el.style.bottom="";el.style.transform="";el.classList.remove("moved");return}
+  const W=pl.clientWidth,H=pl.clientHeight,w=el.offsetWidth||300,h=el.offsetHeight||50;
+  el.classList.add("moved");el.style.transform="none";el.style.bottom="auto";
+  el.style.left=Math.max(2,Math.min(W-w-2,v.x*W))+"px";el.style.top=Math.max(2,Math.min(H-h-2,v.y*H))+"px"}
+function rpGrip(el,pl){const g=el.querySelector(".rp-g");let d=null,tap=0;
+  g.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();const r=el.getBoundingClientRect(),P=pl.getBoundingClientRect();
+    d={dx:e.clientX-r.left,dy:e.clientY-r.top,P,id:e.pointerId,moved:false};try{g.setPointerCapture(e.pointerId)}catch(x){}});
+  g.addEventListener("pointermove",e=>{if(!d)return;e.preventDefault();const P=d.P,W=pl.clientWidth,H=pl.clientHeight,w=el.offsetWidth,h=el.offsetHeight;
+    const x=Math.max(2,Math.min(W-w-2,e.clientX-P.left-d.dx)),y=Math.max(2,Math.min(H-h-2,e.clientY-P.top-d.dy));d.moved=true;
+    el.classList.add("moved");el.style.transform="none";el.style.bottom="auto";el.style.left=x+"px";el.style.top=y+"px";d.x=x/W;d.y=y/H});
+  const up=()=>{if(!d)return;const m=d.moved;if(m&&d.x!=null)try{localStorage.setItem(RPK,JSON.stringify({x:d.x,y:d.y}))}catch(x){}d=null;
+    if(!m){const n=Date.now();if(n-tap<350){try{localStorage.removeItem(RPK)}catch(x){}rpPlace(el);tap=0}else tap=n}};
+  g.addEventListener("pointerup",up);g.addEventListener("pointercancel",up);g.addEventListener("touchmove",e=>{if(d)e.preventDefault()},{passive:false})}
 function rpUI(){let el=q("#cg-rp");const show=RP.on||RP.pick;
   if(!el){const pl=q(".cg-plot");if(!pl)return;el=document.createElement("div");el.className="cg-rp";el.id="cg-rp";el.setAttribute("role","group");el.setAttribute("aria-label","Bar replay");
     const I=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${d}</svg>`;
-    el.innerHTML=`<button data-rp="date" aria-label="Start from a date">${I('<path d="M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zM5 9h14v10H5V9z"/>')}</button>`+
+    el.innerHTML=`<button data-rp="grip" class="rp-g" aria-label="Move the replay bar: hold and drag, double tap to put it back">${I('<circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>')}</button>`+
+      `<button data-rp="date" aria-label="Start from a date">${I('<path d="M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zM5 9h14v10H5V9z"/>')}</button>`+
       `<button data-rp="back" aria-label="One candle back">${I('<path d="M6 5h2v14H6zM20 5v14L9 12z"/>')}</button>`+
       `<button data-rp="play" class="rp-p" aria-label="Play">${I('<path d="M7 4v16l13-8z"/>')}</button>`+
       `<button data-rp="fwd" aria-label="One candle forward">${I('<path d="M16 5h2v14h-2zM4 5v14l11-7z"/>')}</button>`+
@@ -2125,14 +2144,14 @@ function rpUI(){let el=q("#cg-rp");const show=RP.on||RP.pick;
       `<button data-rp="end" aria-label="Jump to now">${I('<path d="M4 5v14l8-7zM12 5v14l8-7zM20 5h2v14h-2z"/>')}</button>`+
       `<button data-rp="x" aria-label="Close replay">${I('<path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z"/>')}</button>`+
       `<input type="datetime-local" class="rp-dt" aria-label="Replay start date and time">`;
-    pl.appendChild(el);
-    el.addEventListener("click",e=>{const b=e.target.closest("[data-rp]");if(!b)return;e.stopPropagation();const k=b.dataset.rp;
+    pl.appendChild(el);rpGrip(el,pl);
+    el.addEventListener("click",e=>{const b=e.target.closest("[data-rp]");if(!b)return;e.stopPropagation();const k=b.dataset.rp;if(k==="grip")return;
       if(k==="play")rpPlay();else if(k==="back"){rpPause();rpStep(-1)}else if(k==="fwd"){rpPause();rpStep(1)}else if(k==="sp")rpSpeed();
       else if(k==="end"||k==="x")rpExit();
       else if(k==="date"){const i=el.querySelector(".rp-dt"),d=new Date((RP.on?RP.t:Date.now()-30*864e5)-new Date().getTimezoneOffset()*6e4);i.value=d.toISOString().slice(0,16);
         try{i.showPicker()}catch(x){i.focus();i.click()}}});
     el.querySelector(".rp-dt").addEventListener("change",e=>{const v=e.target.value;if(v)rpStart(new Date(v).getTime())})}
-  el.hidden=!show;el.classList.toggle("pick",RP.pick&&!RP.on);
+  el.hidden=!show;el.classList.toggle("pick",RP.pick&&!RP.on);if(show)rpPlace(el);
   const pb=el.querySelector("[data-rp=play]");pb.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${RP.play?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>'}</svg>`;
   pb.setAttribute("aria-label",RP.play?"Pause":"Play");el.querySelector("[data-rp=sp]").textContent=RP.sp+"x";
   ["back","play","fwd","sp","end"].forEach(k=>{el.querySelector(`[data-rp=${k}]`).disabled=!RP.on})}

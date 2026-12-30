@@ -10,6 +10,7 @@
 @media (min-width:700px){:is(.cg-sheet,.cg-sgh)>.cg-sh{animation:pgPop .42s cubic-bezier(.2,.8,.25,1)}}
 #cg-lvlm{animation:pgPop .34s cubic-bezier(.2,.8,.25,1);transform-origin:20% 100%}
 .cg-rp:not([hidden]){animation:pgPopX .38s cubic-bezier(.2,.8,.25,1)}
+.cg-rp.moved:not([hidden]){animation:pgPop .38s cubic-bezier(.2,.8,.25,1)}
 .cg-toast.on{transition:opacity .18s ease-out,transform .5s cubic-bezier(.3,1.6,.5,1)!important}
 
 /* ---------- 3. light glass on what floats: sheets, menus, the replay pill, the bottom pills, the round chart buttons ---------- */
