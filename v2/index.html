@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Crypto Gann · preview</title>
+<link rel="icon" id="fav" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" id="tc" content="#cfe8b0">
+<script>try{var _t=localStorage.getItem("cg-theme");if(_t==="noir"||_t==="mono")document.getElementById("tc").setAttribute("content",_t==="noir"?"#000000":"#ffffff")}catch(e){}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crypto Gann">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://data-api.binance.vision" crossorigin>
+<script>/* the chart opens first: start its library downloading now, alongside the page */
+if(!/^#(site|desk)$/.test(location.hash))["vendor/lightweight-charts.standalone.production.js?v=4","indicators.js?v=31"].forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="script";l.href=h;document.head.appendChild(l)})</script>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap"></noscript><!-- Dec 23: fonts load without holding up the first paint -->
+<link rel="stylesheet" href="style.css?v=80">
+<link rel="stylesheet" href="hig.css?v=7">
+<link rel="stylesheet" href="v2/polish.css?v=1">
+</head>
+<body data-v="coins">
+<div class="wrap">
+  <div class="hdr row between">
+    <div class="brand"><img id="brand-logo" src="logo.svg" alt=""><div><h1>Crypto Gann</h1><div class="sub" id="hdr-sub">Loading…</div></div></div>
+    <div class="row" style="gap:8px">
+            <button class="icon-btn" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg></button>
+      <button class="icon-btn" id="quick-theme" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <div class="chips mk-seg" id="mk-seg" role="tablist" aria-label="Markets" hidden><button class="chip" data-v="watch">Watchlist</button><button class="chip" data-v="options">Options</button><button class="chip" data-v="crypto">Crypto</button><button class="chip" data-v="desk">Desk</button></div>
+  <section class="view on" id="v-coins">
+    <div class="section"><div class="row between"><h2>Bitcoin</h2><span class="sub">USD · live</span></div><div id="coins"><div class="empty">Loading…</div></div></div>
+    <div class="section"><h2>Pivot windows ahead</h2><div class="sub" style="margin-bottom:6px">Next Gann time windows for every coin, soonest first.</div><div id="c-wins"><div class="empty">Loading…</div></div></div>
+    <!-- Dec 26: the Time tab's sections now sit under Bitcoin (5-button bar) -->
+    <div class="section"><h2>Astro events ahead</h2><div id="time-astro"><div class="empty">Loading…</div></div>
+      <div class="sub" style="margin-top:10px">Full calendar: <a href="https://unboxingbitcoin.github.io/astro-calendar/#feed" style="color:inherit">Krishna Mukh astro calendar</a></div></div>
+    <div class="section"><h2>Gann pressure dates</h2><div id="time-press"></div></div>
+  </section>
+  <section class="view" id="v-news">
+    <div class="section"><div class="row between"><h2>News</h2><span class="sub" id="nw-asof"></span></div>
+      <div class="chips" id="nw-tabs" style="margin:10px 0"></div>
+      <div id="nw-list"><div class="empty">Loading…</div></div>
+      <div class="sub" style="margin-top:10px">Headlines only, newest first, from CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine and Google News. Checked every 15 minutes. Tap a headline to read it on its site.</div></div>
+  </section>
+  <section class="view" id="v-options"><div id="op-body"></div></section>
+  <section class="view" id="v-watch">
+    <div class="section wv" id="wv"><div class="empty">Loading…</div></div>
+  </section>
+  <section class="view" id="v-chart">
+    <div class="cg-card" id="cg-card">
+      <div class="cg-plot">
+        <div id="cg-chart"></div>
+        <div class="cg-legend" id="cg-legend"></div>
+        <div class="cg-dtools" id="cg-dtools"></div>
+        <div class="cg-sc" id="cg-sc" role="group" aria-label="Price column"><button data-sc="auto" title="Fit the price column to the candles">Auto</button><span class="cg-gap" aria-hidden="true"></span><button data-sc="log" title="Log scale">Log</button><button data-sc="inv" title="Invert the price column">Invert</button><button id="cg-rsi" title="Show or hide RSI" aria-pressed="false">RSI</button><button class="cg-scb" id="cg-mag" hidden aria-label="Magnet" title="Magnet: pulls a point onto a candle's open, high, low or close when it comes close" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></svg></button><button class="cg-scb" id="cg-dv" aria-label="Show or hide drawings" title="Hide drawings" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button><button id="cg-lvl" title="Key levels: quarter, month, week and day open, high, low, close" aria-label="Key levels" aria-pressed="false">Lvl</button><button class="cg-scb cg-gn" id="cg-gann" aria-label="Gann Cubes and Squares" title="Gann Cubes &amp; Squares">◆</button><button class="cg-scb" id="cg-full" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <div class="cg-ur" id="cg-ur"><button class="cg-urb" id="cg-undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="cg-urb" id="cg-redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div>
+        <div class="cg-dsel" id="cg-dsel"></div>
+        <div class="cg-hint" id="cg-hint"></div>
+        <div class="cg-dstep" id="cg-dstep" role="status"></div>
+        <div class="cg-status" id="cg-status">Loading chart…</div>
+        <button class="cg-latest" id="cg-latest" aria-label="Go to latest bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+      </div>
+      <div class="cg-tfb" id="cg-tfb" role="group" aria-label="Timeframe wheel"></div>
+      <div class="cg-tvb" id="cg-tvb">
+        <div class="tvb-pill tvb-l">
+          <button class="tvb-lg cg-logo" id="cg-wlb" data-b="BTC" aria-label="Watchlists" title="Watchlists">₿</button>
+          <div class="cg-wheel cg-symw" id="cg-symw" role="listbox" aria-label="Coin: swipe up or down to change, tap for watchlists" tabindex="0"><div class="wh-in"></div></div>
+          <div class="cg-dtf" id="cg-dtf" role="group" aria-label="Timeframe"></div>
+          <div class="cg-wheel cg-wheel2" id="cg-wheel2" role="listbox" aria-label="Weekly and longer timeframes: swipe up or down to change, tap for all timeframes" tabindex="0"><div class="wh-in"></div></div>
+          <div class="cg-wheel" id="cg-wheel" role="listbox" aria-label="Timeframe: swipe up or down to change, tap for all timeframes and to add a custom interval" tabindex="0"><div class="wh-in"></div><label class="wh-hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label></div>
+        </div>
+        <span class="tvb-gap"></span>
+        <div class="tvb-pill tvb-r">
+          <button class="tvb-b" id="cg-wlr" aria-label="Watchlists" title="Watchlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg></button>
+          <button class="tvb-b" id="cg-draw" aria-label="Drawing tools" title="Drawing tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/><path d="M3 22c3-1 5 1 8 0"/></svg></button>
+          <button class="tvb-b" id="cg-fx" aria-label="Indicators" title="Indicators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l5-6 4 4 6-7 5 5"/><path d="M2 19l5-5 4 3 6-6 5 4"/></svg><span class="cg-n" id="cg-n"></span></button>
+          <button class="tvb-b" id="cg-alerts" aria-label="Price alerts" title="Price alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button>
+          <button class="tvb-b" id="cg-more" aria-label="Chart type, price column, Cubes and lists" title="More"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
+        </div>
+        <div class="cg-dbar" id="cg-dbar"></div>
+      </div>
+    </div>
+    <div class="sub" style="margin-top:10px;text-align:center">Pinch or scroll to zoom, drag to move. Drag the price column up or down to stretch it; Reset chart in ••• puts the whole chart back. At the bottom, swipe the coin or the timeframe up and down to change it, or tap it for the full list (the timeframe list is also where you add a custom interval). Tap the coin badge for your watchlists; ☆ at the top adds the coin to the selected list. Auto, Log and Invert sit at the bottom right of the chart. Under the price is the coin's futures funding rate. The pencil opens drawing tools with undo and redo under them, and ••• holds chart type, Log, Invert, Cubes, undo and redo. Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts.</div>
+  </section>
+  <section class="view" id="v-crypto">
+    <div class="section"><div class="row between"><h2>Macro</h2><span class="sub" id="mc-asof"></span></div>
+      <div class="chips" id="mc-tabs" style="margin-bottom:10px"></div>
+      <div id="mc-table"><div class="empty">Loading…</div></div>
+      <div class="sub" style="margin-top:8px">Tap a reading for what it means.</div></div>
+    <div class="section"><div class="row between"><h2>Blockchains</h2><span class="sub" id="ch-asof"></span></div>
+      <div class="chips" id="ch-metric" style="margin-bottom:10px"></div>
+      <div id="ch-table"><div class="empty">Loading…</div></div>
+      <div class="sub" style="margin-top:8px">Tap a chain for all its numbers.</div></div>
+    <div class="section"><div class="row between"><h2>Lending</h2><span class="sub" id="ln-asof"></span></div>
+      <div class="chips" id="ln-chain" style="margin-bottom:10px"></div>
+      <div id="ln-table"><div class="empty">Loading…</div></div></div>
+  </section>
+  <section class="view" id="v-desk">
+    <div class="section"><div class="row between"><h2>The verdict</h2><span class="sub" id="dk-asof"></span></div><div id="dk-top"><div class="empty">Loading…</div></div></div>
+    <div class="section" id="dk-box" hidden><h2>Passed, now on paper</h2><div id="dk-ideas"></div><div class="sub" style="margin-top:8px">Tap an idea for its full test.</div></div>
+    <div class="section"><h2>See luck at work</h2><div class="dk-p">These prices are random, so there is nothing to find. Pick the best of many rules anyway:</div><div class="chips" id="dk-n"></div><div id="dk-rand"></div><button class="link" id="dk-new" style="margin-top:12px">New random market</button></div>
+    <div class="section"><h2>Check a backtest</h2><div class="dk-f"><label>Sharpe ratio<input id="dk-s" inputmode="decimal" value="1.5"></label><label>Years tested<input id="dk-y" inputmode="decimal" value="5"></label><label>Tries<input id="dk-t" inputmode="numeric" value="50"></label></div><div id="dk-own"></div><div class="sub" style="margin-top:6px">Count every version and setting you tested. For a rule that mostly holds BTC, use its Sharpe above holding.</div></div>
+    <div class="section"><h2>Size check</h2><div class="dk-f"><label>Account $<input id="dk-a" inputmode="decimal" value="10000"></label><label>Buy at $<input id="dk-e" inputmode="decimal"></label><label>Stop at $<input id="dk-x" inputmode="decimal"></label></div><div id="dk-size"></div></div>
+    <div class="section"><h2>How the desk works</h2><ul class="plain"><li>An idea is a rule name, its numbers and a reason. It never brings its own code.</li><li>Once a week, up to 3 new ideas are added and tested. Ideas that fail are not shown, but every try is counted. More tries, higher bar.</li><li>The years after mid-2023 stay sealed. An idea that beats luck gets one look at them.</li><li>Then it runs on paper for at least 30 days. The desk has no keys and sends no orders.</li><li id="dk-self"></li><li>People have tried these classic rules for decades, so the true number of tries is higher than our count.</li></ul></div>
+  </section>
+  <section class="view" id="v-more">
+    <div class="section"><h2>Theme</h2><div class="themes" id="themes"></div></div>
+    <div class="section"><h2>How it works</h2><ul class="plain">
+      <li><b>Prices</b>: live from CoinGecko (Coinbase as backup), refreshed every minute.</li>
+      <li><b>Cube levels</b> on the USD price: primary n³ (1 above, 1 below), secondary n³/10 and tertiary n³/100 (3 above, 3 below). Coins under $100 shift one step: n³/10, n³/100, n³/1000.</li>
+      <li><b>Square of 9</b> (√P ± 0.5, 1, 2)² and <b>Square of 12</b> (√P ± 1/6, 1/3, 2/3)².</li>
+      <li><b>Pivot windows</b>: Gann counts from 30 to 1440 days and weeks from weekly, daily, all-time and 52-week highs and lows, grouped where 3 or more land within 4 days.</li>
+      <li><b>Astro history</b>: Swiss Ephemeris, Lahiri sidereal; a hit is a ±10-day turn within 2 days of the event.</li>
+      <li>Gann data refreshes daily at about 6:10 pm IST.</li>
+      <li><b>Chart tab</b>: BTCUSDT candles from Binance (Coinbase BTC-USD as backup), updating live while the tab is open. Indicators include about 55 classics (RSI, MACD, Bollinger Bands, Ichimoku and more) and a Gann Cubes &amp; Squares indicator using the same maths as the Bitcoin tab. Built with <a href="https://www.tradingview.com/" style="color:inherit">TradingView</a> Lightweight Charts™, open source under the Apache 2.0 licence.</li>
+      <li><b>Macro card</b> (Crypto tab): Fed, recession and Bitcoin readings, refreshed once a day, collected with <a href="https://github.com/komako-workshop/digital-oracle" style="color:inherit">Digital Oracle</a> from public sources. Each reading names its source and date. They are not trading signals.</li>
+      <li><b>Crypto tab</b>: blockchain and lending numbers from <a href="https://blockworks.com" style="color:inherit">Blockworks</a>, refreshed with the daily run. Levels (TVL, stablecoins, lending, borrowed) are the latest complete day; volumes, REV and net flow are 7-day totals; changes compare with 7 days earlier. Hyperliquid adds HyperCore and HyperEVM together.</li></ul></div>
+    <div class="section"><h2>Cube alerts</h2><div style="font-size:14px">A background job watches BTC around the clock and sends a phone notification through the ntfy app whenever the price touches a primary, secondary or tertiary cube line. Each line alerts at most once every 10 minutes. Primary cube alerts come with high priority.</div></div>
+  </section>
+  <div class="foot">Not investment advice. Levels are mechanical Gann calculations. Chain and lending data: Blockworks. Chart: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts™.</div>
+</div>
+<nav><div class="in">
+  <button data-v="coins" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zM11 6v2m0 8v2"/></svg><span>Bitcoin</span></button>
+  <button data-v="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v3M7 15v6M17 3v6M17 18v3"/><rect x="4.5" y="6" width="5" height="9" rx="1"/><rect x="14.5" y="9" width="5" height="9" rx="1" fill="currentColor"/></svg><span>Chart</span></button>
+  <button data-v="markets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Markets</span></button>
+  <button data-v="news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 16h3"/></svg><span>News</span></button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span></button>
+</div></nav>
+<div class="sheet-bg" id="sheet-bg"><div class="sheet" id="sheet"></div></div>
+<script>
+const DATA="https://raw.githubusercontent.com/UnboxingBitcoin/crypto-gann/data/";
+const CUR="$";
+// Coins shown on the page. Add more here and in scripts/build_data.py (CRYPTO).
+const COINS=[{code:"BTC",name:"Bitcoin",cg:"bitcoin",cb:"BTC-USD"}];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const st={band:.01,cm:null,astro:null,px:{},loadedAt:null};
+const TIERS=["Primary cube","Secondary cube","Tertiary cube"];
+function num(s){if(s==null)return null;const v=parseFloat(String(s).replace(/[,%\s$]/g,""));return isNaN(v)?null:v}
+const fmt=(v,d)=>{if(v==null)return"–";d=d??(v<1?4:2);return v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})};
+function chg(v){if(v==null)return`<span class="chg">–</span>`;const up=v>0,dn=v<0;return`<span class="chg ${up?"up":dn?"dn":""}">${up?"▲":dn?"▼":"•"} ${(Math.abs(v)*100).toFixed(2)}%</span>`}
+function sigTag(s,d){if(!s)return"";const c=s.startsWith("Primary")?"p":s.startsWith("Secondary")?"s":"t";return`<span class="tag ${c}">◆ ${esc(s.replace(" cube",""))}${d!=null?" "+(d>0?"+":"")+(d*100).toFixed(2)+"%":""}</span>`}
+function nearDist(P,r,t){let b=null;for(const k of LV_KEYS[t]){const d=num(r[k])/P-1;if(b==null||Math.abs(d)<Math.abs(b))b=d}return b}
+const LV_KEYS={"Primary cube":["Primary cube −1","Primary cube +1"],"Secondary cube":["Secondary cube −3","Secondary cube −2","Secondary cube −1","Secondary cube +1","Secondary cube +2","Secondary cube +3"],"Tertiary cube":["Tertiary cube −3","Tertiary cube −2","Tertiary cube −1","Tertiary cube +1","Tertiary cube +2","Tertiary cube +3"]};
+/* ---------- levels in the browser (same maths as the sheet) ---------- */
+function calcLevels(P){
+  const cheap=P<100,D=cheap?10:1,cb=n=>n*n*n,r={Mode:cheap?"Cheap":"Normal"};
+  const e=Math.floor(Math.cbrt(P*D)+1e-6),f=Math.floor(Math.cbrt(P*D*10)+1e-6),g=Math.floor(Math.cbrt(P*D*100)+1e-6),h=Math.sqrt(P);
+  r["Primary cube −1"]=cb(e)/D;r["Primary cube +1"]=cb(e+1)/D;
+  [[f,"Secondary",D*10],[g,"Tertiary",D*100]].forEach(([n,nm,d])=>{[-3,-2,-1].forEach((k,i)=>r[`${nm} cube ${k===-3?"−3":k===-2?"−2":"−1"}`]=cb(n+k+1)/d);[1,2,3].forEach(k=>r[`${nm} cube +${k}`]=cb(n+k)/d)});
+  r["Square −1"]=Math.floor(h)**2;r["Square +1"]=(Math.floor(h)+1)**2;
+  [["−360°",-2],["−180°",-1],["−90°",-.5],["+90°",.5],["+180°",1],["+360°",2]].forEach(([k,v])=>r["Sq9 "+k]=(h+v)**2);
+  [["−120°",-2/3],["−60°",-1/3],["−30°",-1/6],["+30°",1/6],["+60°",1/3],["+120°",2/3]].forEach(([k,v])=>r["Sq12 "+k]=(h+v)**2);
+  for(const k in r)if(typeof r[k]==="number")r[k]=String(+r[k].toFixed(2));
+  return r}
+function cubeSignal(P,r){for(const t of TIERS){if(LV_KEYS[t].some(k=>Math.abs(num(r[k])/P-1)<=st.band))return t}return""}
+
+const dfmt=d=>new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+const dshort=d=>new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+const iso=d=>d.toISOString().slice(0,10);
+/* ---------- stock sheet: time & astro ---------- */
+const TF={W:"weekly",D:"daily",ATH:"all-time",ATL:"all-time","52W":"52-week"};
+function why(w){const [cyc,side,tf,d]=w;const u=cyc.endsWith("w")?" weeks":" days";return`${cyc.slice(0,-1)}${u} from ${TF[tf]} ${side==="H"?"high":"low"} ${dfmt(d)}`}
+async function stockTime(sym,price,noLv){
+  const box=$("#sh-time");if(!box)return;
+  let d;try{const r=await fetch(DATA+"s/"+encodeURIComponent(sym)+".json?d="+(st.cm?.asof||""));if(!r.ok)throw 0;d=await r.json()}catch(e){box.innerHTML=`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Gann time</h2><div class="empty">${st.cm?"No history for this coin.":"Appears after the first nightly run."}</div></div>`;return}
+  const t=iso(new Date());
+  const wins=d.win.filter(w=>w.b>=iso(new Date(Date.now()-3*864e5)));
+  let h=`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Pivot windows ahead</h2><div class="sub" style="margin-bottom:4px">Gann day and week counts from major highs and lows, stacking on the same dates.</div>`;
+  h+=wins.map(w=>`<div class="win ${w.a<=t&&w.b>=t?"now":""}"><div class="wd">${dshort(w.a)}${w.b!==w.a?" – "+dfmt(w.b):", "+new Date(w.a).getFullYear()}<span class="sc">score ${w.sc} · ${w.n} cycles</span></div><div class="why">${w.why.slice(0,3).map(why).map(esc).join("<br>")}</div></div>`).join("")||'<div class="empty">No strong windows in the next year.</div>';
+  h+=`</div><div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Major highs & lows</h2>`;
+  h+=d.piv.slice().reverse().map(p=>`<div class="ar"><span class="k">${p[0]==="H"?"▲ High":"▼ Low"} <span class="sub">${TF[p[1]]}</span></span><span class="v">${dfmt(p[2])}</span>${noLv?"":`<span class="v" style="width:84px">${CUR}${fmt(p[3])}</span>`}</div>`).join("");
+  h+=`<div class="sub" style="margin-top:6px">History from ${dfmt(d.first)} · data as of ${dfmt(d.asof)}</div></div>`;
+  const cats=Object.entries(d.astro||{}).map(([k,v])=>({k,n:v[0],hit:v[1],base:v[2],mv:v[3],mvAll:v[4],rate:v[1]/v[0]})).map(x=>({...x,lift:x.base?x.rate/x.base:0})).sort((a,b)=>b.lift-a.lift);
+  if(cats.length){
+    const nextOf=k=>st.astro?.events.find(e=>e.c===k&&e.d>=t);
+    const row=x=>{const nx=nextOf(x.k);const cls=x.lift>=1.3&&x.n>=8?"hi":x.lift<=.75?"lo":"";
+      return`<div class="ar"><span class="k"><b>${esc(x.k)}</b><br><span class="sub">next ${nx?dshort(nx.d):"–"}${nx&&nx.t!==x.k?" · "+esc(nx.t):""}</span></span><span class="v">${x.hit}/${x.n} turned<br><span class="lift ${cls}">${Math.round(x.rate*100)}% vs ${Math.round(x.base*100)}% base</span></span></div>`};
+    h+=`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Astro history</h2><div class="sub" style="margin-bottom:4px">How often this coin turned (a ±10-day high or low) within 2 days of each event type, against its random-day base rate.</div>${cats.slice(0,8).map(row).join("")}${cats.length>8?`<details><summary>All ${cats.length} event types</summary>${cats.slice(8).map(row).join("")}</details>`:""}</div>`;
+  }
+  box.innerHTML=h;
+}
+
+function ladder(title,keys,s,r){
+  const rows=keys.map(k=>({k,v:num(r[k])})).filter(x=>x.v!=null);
+  rows.push({k:"Price now",v:s.price,now:true,ix:!!s.label});rows.sort((a,b)=>b.v-a.v);
+  return`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>${title}</h2><div class="lad">${rows.map(x=>{
+    if(x.now)return`<div class="lr now"><span class="k"><b>● Price now</b></span><span class="v">${CUR}${fmt(x.v)}</span><span class="d"></span></div>`;
+    const d=x.v/s.price-1,hit=Math.abs(d)<=st.band;
+    const tc=x.k.startsWith("Primary")?"tp":x.k.startsWith("Secondary")?"ts":x.k.startsWith("Tertiary")?"tt":"";
+    return`<div class="lr ${tc} ${hit?"hit":""}"><span class="k">${hit?"<b>":""}${esc(x.k)}${hit?"</b>":""}</span><span class="v">${fmt(x.v)}</span><span class="d">${d>0?"+":""}${(d*100).toFixed(2)}%</span></div>`}).join("")}</div></div>`}
+
+/* ---------- data ---------- */
+async function prices(){
+  const out={};
+  try{const ids=COINS.map(c=>c.cg).join(",");const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`);if(!r.ok)throw 0;const j=await r.json();
+    COINS.forEach(c=>{const x=j[c.cg];if(x&&x.usd)out[c.code]={p:x.usd,c:x.usd_24h_change!=null?x.usd_24h_change/100:null,src:"CoinGecko"}})}catch(e){}
+  for(const c of COINS){if(out[c.code])continue;
+    try{const r=await fetch(`https://api.exchange.coinbase.com/products/${c.cb}/stats`);const j=await r.json();const p=+j.last,o=+j.open;if(p)out[c.code]={p,c:o?p/o-1:null,src:"Coinbase"}}catch(e){}}
+  return out}
+async function load(){
+  st.px=await prices();st.loadedAt=new Date();
+  if(!Object.keys(st.px).length){$("#msg").innerHTML=`<div class="notice warn"><span class="dot"></span><span>Live prices didn't load. Showing the last daily close.</span></div>`}else $("#msg").innerHTML="";
+  render()}
+async function loadNightly(){
+  const d=new Date().toISOString().slice(0,10);
+  try{const [c,a]=await Promise.all([fetch(DATA+"crypto.json?d="+d).then(r=>r.ok?r.json():null),fetch(DATA+"astro.json?d="+d).then(r=>r.ok?r.json():null)]);st.cm=c;st.astro=a}catch(e){}
+  render();renderTime()}
+function coin(c){const live=st.px[c.code],row=st.cm?.rows.find(r=>r[0]==="C_"+c.code);
+  const price=live?live.p:row?row[2]:null,ch=live?live.c:row?row[3]:null;
+  let sig="",dist=null;if(price){const r=calcLevels(price);sig=cubeSignal(price,r);if(sig)dist=nearDist(price,r,sig)}
+  return{...c,price,chg:ch,live:!!live,src:live?.src,sig,dist,wa:row?.[4],wb:row?.[5],ws:row?.[6]}}
+function render(){
+  const t=st.loadedAt||new Date();$("#hdr-sub").textContent=`${t.toLocaleDateString("en-IN",{weekday:"short",month:"short",day:"numeric"})} · ${t.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}`;
+  const cs=COINS.map(coin);
+  $("#coins").innerHTML=cs.map(c=>`<button class="stock" data-c="${c.code}"><div class="grow"><div class="sy">${esc(c.code)}</div><div class="nmx">${esc(c.name)}${c.live?"":" · last close"}</div>${sigTag(c.sig,c.dist)}</div><div class="px">${c.price!=null?CUR+fmt(c.price):"–"}<br>${chg(c.chg)}</div></button>`).join("");
+  $("#coins").querySelectorAll(".stock").forEach(b=>b.onclick=()=>openCoin(b.dataset.c));
+  if(!st.cm){$("#c-wins").innerHTML=`<div class="empty">Appears after the next daily run.</div>`;return}
+  const w=cs.filter(c=>c.wa).sort((a,b)=>a.wa.localeCompare(b.wa));
+  $("#c-wins").innerHTML=w.map(c=>`<button class="stock" data-c="${c.code}"><div class="grow"><div class="sy">${esc(c.code)}<span class="sc">${c.ws}</span></div><div class="sub">${dshort(c.wa)}${c.wb!==c.wa?" – "+dfmt(c.wb):""}</div></div></button>`).join("")||'<div class="empty">No windows.</div>';
+  $("#c-wins").querySelectorAll(".stock").forEach(b=>b.onclick=()=>openCoin(b.dataset.c))}
+function renderTime(){
+  if(!st.astro){$("#time-astro").innerHTML=`<div class="empty">Appears after the next daily run.</div>`;return}
+  const t=iso(new Date()),lim=iso(new Date(Date.now()+75*864e5)),m31=iso(new Date(Date.now()+31*864e5));
+  const ev=st.astro.events.filter(e=>e.d>=t&&(e.d<=m31||(e.d<=lim&&!/^(New|Full) moon$/.test(e.t))));
+  $("#time-astro").innerHTML=ev.map(e=>`<div class="ar"><span class="v" style="text-align:left;width:70px">${dshort(e.d)}</span><span class="k">${esc(e.t)}</span></div>`).join("")||'<div class="empty">None.</div>';
+  $("#time-press").innerHTML=st.astro.pressure.filter(e=>e.d>=t).slice(0,6).map(e=>`<div class="ar"><span class="v" style="text-align:left;width:100px">${dfmt(e.d)}</span><span class="k">${esc(e.t)}</span></div>`).join("")}
+function openCoin(code){
+  const c=coin(COINS.find(x=>x.code===code));const s={sym:c.code,price:c.price,chg:c.chg};
+  let h=`<div class="grip"></div><div class="row between"><div class="grow"><h1 style="font-size:20px">${esc(c.name)}</h1><div class="sub">${esc(c.code)} / USD${c.live?" · "+esc(c.src):" · last daily close"}</div></div><button class="icon-btn" id="sh-x" aria-label="Close">✕</button></div>
+  <div class="row" style="margin-top:12px">${c.price!=null?`<span class="big">${CUR}${fmt(c.price)}</span>`:""}${chg(c.chg)}</div>
+  <div style="margin-top:10px">${c.sig?sigTag(c.sig,c.dist):`<span class="sub">No cube within ${(st.band*100).toFixed(0)}%</span>`}</div>`;
+  if(c.price){const r=calcLevels(c.price);
+    h+=ladder("Cube levels",[...LV_KEYS["Primary cube"],...LV_KEYS["Secondary cube"],...LV_KEYS["Tertiary cube"]],s,r);
+    h+=ladder("Squares & Square of 9",["Square −1","Square +1","Sq9 −360°","Sq9 −180°","Sq9 −90°","Sq9 +90°","Sq9 +180°","Sq9 +360°"],s,r);
+    h+=ladder("Square of 12",["Sq12 −120°","Sq12 −60°","Sq12 −30°","Sq12 +30°","Sq12 +60°","Sq12 +120°"],s,r)}
+  h+=`<div id="sh-time"><div class="empty" style="margin-top:14px">Loading Gann time…</div></div>`;
+  $("#sheet").innerHTML=h;$("#sheet-bg").classList.add("on");$("#sheet").scrollTop=0;$("#sh-x").onclick=closeSheet;
+  stockTime("C_"+c.code,c.price,false)}
+function closeSheet(){$("#sheet-bg").classList.remove("on")}
+/* ---------- Crypto tab (Blockworks) ---------- */
+const CM=[["tvl","TVL"],["stable","Stablecoins"],["lend","Lending TVL"],["borrow","Borrowed"],["dex","DEX vol 7d"],["perp","Perp vol 7d"],["rev","REV 7d"],["flow","Net flow 7d"],["addr","Active addr"]];
+const CM_NOTE={tvl:"Total value locked",stable:"Stablecoins on the chain",lend:"Lending deposits minus borrows",borrow:"Borrowed across lending apps",dex:"Spot DEX volume, last 7 days",perp:"Perp DEX volume, last 7 days",rev:"Fees plus MEV tips, last 7 days",flow:"Money bridged and minted in, minus out, last 7 days",addr:"Daily active addresses, 7-day average"};
+const LN_CH=[["ethereum","Ethereum"],["solana","Solana"],["hyperliquid","Hyperliquid"]];
+st.ch=null;st.chM="tvl";st.lnC="ethereum";
+function big(v,usd=true){if(v==null)return"–";const a=Math.abs(v),s=v<0?"−":"",p=usd?"$":"";
+  if(a>=1e9)return s+p+(a/1e9).toFixed(a>=1e11?0:a>=1e10?1:2)+"B";if(a>=1e6)return s+p+(a/1e6).toFixed(a>=1e8?0:1)+"M";if(a>=1e3)return s+p+(a/1e3).toFixed(0)+"K";return s+p+a.toFixed(0)}
+function pct(v){return v==null?"–":(v*100).toFixed(0)+"%"}
+async function loadChains(){
+  try{const r=await fetch(DATA+"chains.json?d="+new Date().toISOString().slice(0,10));st.ch=r.ok?await r.json():null}catch(e){st.ch=null}
+  renderCrypto()}
+function renderCrypto(){
+  const d=st.ch;
+  $("#ch-metric").innerHTML=CM.map(([k,n])=>`<button class="chip ${k===st.chM?"on":""}" data-k="${k}">${n}</button>`).join("");
+  $("#ch-metric").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{st.chM=b.dataset.k;renderCrypto()});
+  $("#ln-chain").innerHTML=LN_CH.map(([k,n])=>`<button class="chip ${k===st.lnC?"on":""}" data-k="${k}">${n}</button>`).join("");
+  $("#ln-chain").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{st.lnC=b.dataset.k;renderCrypto()});
+  if(!d){$("#ch-table").innerHTML=$("#ln-table").innerHTML=`<div class="empty">Appears after the next daily run.</div>`;$("#ch-asof").textContent=$("#ln-asof").textContent="";return}
+  $("#ch-asof").textContent="as of "+dshort(d.asof);$("#ln-asof").textContent="as of "+dshort(d.lendAsof||d.asof);
+  const k=st.chM,usd=k!=="addr",rows=d.chains.filter(c=>c.m[k]&&c.m[k][0]!=null).sort((a,b)=>Math.abs(b.m[k][0])-Math.abs(a.m[k][0]));
+  const mx=Math.max(...rows.map(c=>Math.abs(c.m[k][0])),1);
+  $("#ch-table").innerHTML=`<div class="sub" style="margin-bottom:4px">${esc(CM_NOTE[k])}${k==="flow"?"":" · change vs 7 days earlier"}</div>`+(rows.map((c,i)=>{const [v,ch]=c.m[k];
+    return`<button class="stock bw" data-c="${c.id}"><div class="rk">${i+1}</div><div class="grow"><div class="sy">${esc(c.name)}</div><div class="bar"><i style="width:${Math.max(2,Math.abs(v)/mx*100)}%;${v<0?"background:var(--bad)":""}"></i></div></div><div class="px">${big(v,usd)}<br>${k==="flow"?`<span class="chg ${v>0?"up":v<0?"dn":""}">${v>0?"▲ in":v<0?"▼ out":"•"}</span>`:chg(ch)}</div></button>`}).join("")||'<div class="empty">No data for this metric.</div>');
+  $("#ch-table").querySelectorAll(".stock").forEach(b=>b.onclick=()=>openChain(b.dataset.c));
+  const L=(d.lending||{})[st.lnC]||[];
+  $("#ln-table").innerHTML=L.length?`<div class="lt"><div class="lh"><span>Protocol</span><span>Deposits</span><span>Borrowed</span><span>Used</span></div>${L.map(x=>`<div class="lrw"><span><b>${esc(x.name)}</b><br><span class="sub">rev 7d ${big(x.rev[0])}</span></span><span>${big(x.dep[0])}<br>${chg(x.dep[1])}</span><span>${big(x.bor[0])}<br>${chg(x.bor[1])}</span><span>${pct(x.util)}<div class="bar"><i style="width:${Math.min(100,(x.util||0)*100)}%"></i></div></span></div>`).join("")}</div><div class="sub" style="margin-top:8px">Used = borrowed ÷ deposits. Changes vs 7 days earlier.</div>`:'<div class="empty">No lending data for this chain.</div>'}
+function openChain(id){
+  const c=st.ch.chains.find(x=>x.id===id);if(!c)return;
+  let h=`<div class="grip"></div><div class="row between"><div class="grow"><h1 style="font-size:20px">${esc(c.name)}</h1><div class="sub">Blockworks · as of ${dfmt(st.ch.asof)}</div></div><button class="icon-btn" id="sh-x" aria-label="Close">✕</button></div>
+  <div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Chain</h2>${CM.map(([k,n])=>{const [v,ch]=c.m[k]||[];return`<div class="ar"><span class="k"><b>${n}</b><br><span class="sub">${esc(CM_NOTE[k])}</span></span><span class="v">${big(v,k!=="addr")}<br>${k==="flow"?"":chg(ch)}</span></div>`}).join("")}</div>`;
+  const L=(st.ch.lending||{})[id];
+  if(L&&L.length)h+=`<div class="section" style="margin:14px 0 0;box-shadow:var(--shadow-sm)"><h2>Lending apps</h2>${L.map(x=>`<div class="ar"><span class="k"><b>${esc(x.name)}</b><br><span class="sub">borrowed ${big(x.bor[0])} · used ${pct(x.util)} · rev 7d ${big(x.rev[0])}</span></span><span class="v">${big(x.dep[0])}<br>${chg(x.dep[1])}</span></div>`).join("")}</div>`;
+  $("#sheet").innerHTML=h;$("#sheet-bg").classList.add("on");$("#sheet").scrollTop=0;$("#sh-x").onclick=closeSheet}
+/* swipe down to close (only when the sheet is scrolled to the top) */
+(()=>{const sh=document.getElementById("sheet");let y0=null,dy=0,drag=false;
+  sh.addEventListener("touchstart",e=>{y0=sh.scrollTop<=0?e.touches[0].clientY:null;dy=0;drag=false},{passive:true});
+  sh.addEventListener("touchmove",e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;
+    if(dy>0&&sh.scrollTop<=0){drag=true;e.preventDefault();sh.style.transition="none";sh.style.transform=`translateY(${dy}px)`}
+    else if(!drag)y0=null},{passive:false});
+  sh.addEventListener("touchend",()=>{if(!drag){y0=null;return}sh.style.transition="transform .2s";
+    if(dy>90){sh.style.transform="translateY(100%)";setTimeout(()=>{closeSheet();sh.style.transition="";sh.style.transform=""},180)}
+    else sh.style.transform="";y0=null;drag=false});
+})();
+$("#sheet-bg").onclick=e=>{if(e.target.id==="sheet-bg")closeSheet()};
+/* Dec 26: five buttons ("there are 7 to 8 tabs in the phone in the bottom ... Adjust it very intuitively"): Bitcoin (with the Time
+   sections), Chart, Markets, News, More. Markets has its own switch for Watchlist, Options, Crypto and Desk and opens on the last one used. */
+const MK=["watch","options","crypto","desk"];
+function go(v){const top=MK.includes(v)?"markets":v;
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===top));
+  document.querySelectorAll("#mk-seg button").forEach(x=>{x.classList.toggle("on",x.dataset.v===v);x.setAttribute("aria-selected",x.dataset.v===v)});
+  $("#mk-seg").hidden=top!=="markets";if(top==="markets")try{localStorage.setItem("cg-mk",v)}catch(e){}
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));document.body.dataset.v=v;window.scrollTo(0,0);
+  if(window.chartView)chartView(v);if(v==="news")newsLoad();if(v==="options")optionsOpen()}
+document.querySelectorAll("#mk-seg button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.v)));
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.v!=="markets"){go(b.dataset.v);return}
+  let v="watch";try{v=localStorage.getItem("cg-mk")||v}catch(e){}if(!MK.includes(v))v="watch";
+  const sb=document.querySelector('#mk-seg button[data-v="'+v+'"]');if(sb)sb.click();else go(v)});
+/* Options tab (Dec 26): options.js loads the first time the tab opens */
+function optionsOpen(){if(window.cgOptions){cgOptions.load();return}const sc=document.createElement("script");sc.src="options.js?v=2";sc.onload=()=>window.cgOptions&&cgOptions.load();document.head.appendChild(sc)}
+/* ---------- News tab (Dec 26: "all the news regarding Bitcoin, crypto, tokenizations, and many big funds moving to the blockchain
+   thing. AI and the emergence of AI and Bitcoin ... I only know the high headlines only"). Headlines come from news.json on the
+   "news" branch, collected every 15 minutes by .github/workflows/news.yml (scripts/news.py). */
+const NEWS="https://raw.githubusercontent.com/UnboxingBitcoin/crypto-gann/news/news.json";
+const NW={d:null,t:0,k:(()=>{try{return localStorage.getItem("cg-news-k")||"all"}catch(e){return "all"}})()};
+const NWT=[["all","All"],["btc","Bitcoin"],["crypto","Crypto"],["tok","Tokenization & funds"],["ai","AI"]];
+const nwAgo=d=>{const m=Math.max(0,Math.round((Date.now()/1000-d)/60));return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago"};
+function newsDraw(){const box=$("#nw-list");if(!box)return;
+  $("#nw-tabs").innerHTML=NWT.map(([k,l])=>`<button class="chip${NW.k===k?" on":""}" data-k="${k}">${esc(l)}</button>`).join("");
+  $("#nw-tabs").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;NW.k=b.dataset.k;try{localStorage.setItem("cg-news-k",NW.k)}catch(x){}newsDraw()};
+  if(!NW.d){box.innerHTML=`<div class="empty">${NW.t?"Headlines didn't load. Pull to refresh or try again in a minute.":"Loading…"}</div>`;return}
+  const L=NW.d.items.filter(i=>NW.k==="all"||(i.k||[]).includes(NW.k)).slice(0,80);
+  box.innerHTML=L.length?L.map(i=>`<a class="nw-i" href="${esc(/^https?:\/\//.test(i.u)?i.u:"#")}" target="_blank" rel="noopener noreferrer"><div class="nw-t">${esc(i.t)}</div><div class="nw-m">${esc(i.s)} · ${nwAgo(i.d)}</div></a>`).join(""):`<div class="empty">No headlines in this group in the last week.</div>`;
+  const a=NW.d.asof?new Date(NW.d.asof):null;$("#nw-asof").textContent=a?"updated "+nwAgo(a.getTime()/1000):""}
+async function newsLoad(force){if(!force&&NW.d&&Date.now()-NW.t<5*60e3){newsDraw();return}
+  NW.t=Date.now();newsDraw();
+  try{const r=await fetch(NEWS+"?t="+Math.floor(Date.now()/120e3));if(!r.ok)throw 0;const d=await r.json();if(d&&Array.isArray(d.items))NW.d=d}catch(e){}
+  newsDraw()}
+setInterval(()=>{if(document.body.dataset.v==="news"&&!document.hidden)newsLoad(true)},5*60e3);
+const THEMES=[["pista","Pista","#cfe8b0"],["butter","Butter","#ffe8a3"],["sky","Sky","#bfe3ff"],["bubblegum","Bubblegum","#ffc9e0"],["lilac","Lilac","#d9ccff"],["night","Night","#121a0f"],["mono","Mono","linear-gradient(135deg,#ffffff 50%,#000000 50%)"],["noir","Noir","#000000"]];
+function applyTheme(t){
+  t=THEMES.some(x=>x[0]===t)?t:"pista";
+  if(t==="pista")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);
+  try{localStorage.setItem("cg-theme",t)}catch(e){}
+  const bw=t==="mono"||t==="noir",lg=bw?"logo-"+t+".svg":"logo.svg";
+  $("#brand-logo").setAttribute("src",lg);$("#fav").setAttribute("href",bw?"logo-"+t+".png":"favicon.png");
+  $("#tc").setAttribute("content",t==="noir"?"#000000":t==="mono"?"#ffffff":getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+  $("#themes").innerHTML=THEMES.map(([k,n,c])=>`<button class="theme-btn ${k===t?"on":""}" data-t="${k}"><i style="background:${c}"></i>${n}</button>`).join("");
+  $("#themes").querySelectorAll(".theme-btn").forEach(b=>b.onclick=()=>applyTheme(b.dataset.t));
+  if(window.chartTheme)chartTheme();
+}
+let cur;try{cur=localStorage.getItem("cg-theme")}catch(e){}
+applyTheme(cur||"pista");
+$("#quick-theme").onclick=()=>{const t=document.documentElement.getAttribute("data-theme")||"pista";const i=THEMES.findIndex(x=>x[0]===t);applyTheme(THEMES[(i+1)%THEMES.length][0])};
+$("#refresh").onclick=()=>{load();loadNightly();loadChains();if(window.chartRefresh)chartRefresh()};
+document.addEventListener("gesturestart",e=>e.preventDefault());
+let lastTouch=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTouch<300)e.preventDefault();lastTouch=n},{passive:false});
+render();load();loadNightly();loadChains();setInterval(()=>{if(!document.hidden)load()},60*1000);
+</script>
+<script src="motion.js?v=2"></script>
+<script src="chart.js?v=152"></script>
+<script src="desk.js?v=3"></script>
+<script src="macro.js?v=2"></script>
+<script src="vendor/nostr-tools.js?v=1" defer></script>
+<script src="nostr-sync.js?v=7" defer></script>
+<script src="alerts.js?v=4" defer></script>
+<script>/* Dec 29: when the app or tab comes back after a while, it checks whether a newer version of the site is live and reloads into it,
+   on the same screen. A phone can keep a page open for days (user: an old bottom row with EMA and MACD showed until the app was closed
+   and opened again). Settings and drawings are saved, so a reload keeps them; it waits while a sheet or a text field is open. */
+(()=>{const K="gann-reload-view",vs=r=>[...r.querySelectorAll('script[src*="?v="],link[href*="?v="]')].map(e=>e.getAttribute("src")||e.getAttribute("href"));
+  let hid=0,busy=0;
+  const quiet=()=>!document.querySelector(".cg-sheet")&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+  async function chk(){if(busy||document.hidden)return false;busy=1;try{const r=await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"});
+      if(r.ok){const have=new Set(vs(document)),v=vs(new DOMParser().parseFromString(await r.text(),"text/html"));/* a file in the live page that this page doesn't have loaded = a newer version (chart.js adds some files itself, so only the live page's own list counts) */if(v.length&&v.some(x=>!have.has(x))&&quiet()){try{sessionStorage.setItem(K,document.body.dataset.v||"")}catch(e){}location.reload();return true}}}catch(e){}finally{busy=0}return false}
+  window.__verChk=chk;
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){hid=Date.now();return}if(hid&&Date.now()-hid>30000)chk();hid=0});
+  window.addEventListener("pageshow",e=>{if(e.persisted)chk()});
+  let v=null;try{v=sessionStorage.getItem(K);sessionStorage.removeItem(K)}catch(e){}
+  if(v&&typeof go==="function")window.addEventListener("load",()=>setTimeout(()=>{try{go(v)}catch(e){}},50))})();
+</script>
+<script src="v2/polish.js?v=1"></script>
+</body>
+</html>
