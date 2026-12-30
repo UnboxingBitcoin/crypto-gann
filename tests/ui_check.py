@@ -224,6 +224,9 @@ async def main():
             ok(dk[0] == 8, f"Lvl D chip keeps every day open (today and the last 7 days) (got {dk})")
             ok(dk[2] >= 3 and dk[3] == "H", f"Lvl H chip draws half-year lines (got {dk})")
             ok(dk[4] is True, f"Lvl D chip lines are all at 30% (got {dk})")
+            # Dec 30: bar replay starts at a candle, steps, keeps only the primary cube, and closes back to the live chart
+            rp = await pg.evaluate("(async()=>{const G=window.CG,w=t=>new Promise(r=>setTimeout(r,t));G.setTf('1h');await w(1800);const ot=CH.bars[300].ot;G.rp.start(ot);await w(1800);const a=[CH.bars.length,CH.bars[CH.bars.length-1].ot===ot,CH.src,G.gTier(),!!(CH.ws||CH.poll),!document.querySelector('#cg-rp').hidden];await G.rp.step(1);await w(200);const b=CH.bars.length;await G.rp.step(-1);await w(200);const c=CH.bars.length;G.rp.exit();await w(1800);const d=[CH.src,CH.bars.length,document.querySelector('#cg-rp').hidden];G.setTf('1d');await w(1500);return[a,b,c,d]})()")
+            ok(rp[0][0] == 301 and rp[0][1] and rp[0][2] == "Replay" and rp[0][3] == 0 and not rp[0][4] and rp[0][5] and rp[1] == 302 and rp[2] == 301 and rp[3][0] != "Replay" and rp[3][1] > 301 and rp[3][2], f"bar replay starts at the candle, steps forward and back, primary cube only, live feed off, closes back to live (got {rp})")
             # Invert and RSI keep a gap, and a button press fires the haptic
             gp = await pg.evaluate("(()=>{const a=document.querySelector('#cg-sc [data-sc=inv]').getBoundingClientRect(),b=document.querySelector('#cg-rsi').getBoundingClientRect();let n=0;const o=navigator.vibrate;navigator.vibrate=()=>{n++;return true};document.querySelector('#cg-sc [data-sc=log]').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));navigator.vibrate=o;return[b.left-a.right,n]})()")
             ok(gp[0] >= 6, f"Invert and RSI have a gap (got {gp[0]}px)")

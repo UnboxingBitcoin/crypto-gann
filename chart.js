@@ -191,6 +191,7 @@ async function specBars(p,t){// daily rows from the file (+ the newer days), gro
   if(t.sec<86400){CH.chart.applyOptions({timeScale:{timeVisible:false}});toast(`${p.lab} has daily bars only`)}
   return aggregate(rows,CH.tx)}
 async function loadBars(){
+  if(RP.on)return rpBars();
   const t=tf();CH.raw=null;CH.tx=null;const p=spec();
   if(p&&p.file&&(!p.live||t.sec>=86400)){try{return await specBars(p,t)}catch(e){CH.raw=null;CH.tx=null;if(!p.live)throw e;toast(`The ${p.lab} history file isn't ready yet, so this shows Binance's history`)}}
   const g=CH.gen;try{const b=await bnKlines(t,"limit=1000");if(g!==CH.gen)return[];CH.src="Binance";if(t.n){CH.raw=b;let p=0;
@@ -376,7 +377,7 @@ const GSTY=[{w:2,d:[]},{w:1.5,d:[]},{w:1.2,d:[6,4]},{w:1.2,d:[2,3]},{w:1,d:[8,3,
 /* Dec 28 (user: "tertiary cubes up to 9-hour time frame ... primary and secondary view up to 3-day time frame ... primary cube up to
    weekly time frame"; the fourth cube is India Gann's only): up to 9h all three; over 9h up to 3D primary and secondary; over 3D up to
    1W primary only; above 1W the cubes turn off by themselves (cubeAuto). Squares are not affected. */
-const gTier=()=>{const s=(tf()||{}).sec||86400;return s<=32400?2:s<=259200?1:0};
+const gTier=()=>{if(typeof RP!=="undefined"&&RP.on)return 0;const s=(tf()||{}).sec||86400;return s<=32400?2:s<=259200?1:0};// replay: the primary cube only (Dec 30)
 function gannLevels(inst,lo,hi){
   const p=instP(inst),out=[],b=CH.bars;if(!b.length)return out;const last=b[b.length-1].close;
   const r=calcLevelsSafe(last),short={Primary:"P",Secondary:"S",Tertiary:"T"};
@@ -453,7 +454,7 @@ async function lvlLoad(force){const k=lvlKey();if(!force&&CH.lvl&&CH.lvl.k===k&&
     if(!CH.lvlL||CH.lvlL.k!==k||Date.now()-CH.lvlL.at>18e5){try{const L2=await lvlLong();if(k===lvlKey()){const ok=a=>(a||[]).filter(r=>r&&r.high>0).sort((x,y)=>x.ot-y.ot);
       CH.lvlL={k,at:Date.now(),wk:ok(L2.wk),mo:ok(L2.mo)};if(CH.kp&&CH.kp.req)CH.kp.req()}}catch(e){}}}catch(e){}finally{CH.lvlBusy=null}}
 setInterval(()=>{if(S.inds.some(x=>x.id==="lvl"&&!x.hide)&&!document.hidden)lvlLoad(true)},6e4);
-function lvlLevels(inst){const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)return[];const p=instP(inst),r=L.rows,last=CH.bars[CH.bars.length-1],lp=last?last.close:null;
+function lvlLevels(inst){if(RP.on)return[];/* replay: Key levels off ("For the key level, only keep the primary cube") */const L=CH.lvl;if(!L||L.k!==lvlKey()||!L.rows.length)return[];const p=instP(inst),r=L.rows,last=CH.bars[CH.bars.length-1],lp=last?last.close:null;
   const O=0,wk=ot=>Math.floor(((ot+O)/864e5+3)/7),mo=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*12+d.getUTCMonth()},qt=ot=>{const d=new Date(ot+O);return d.getUTCFullYear()*4+Math.floor(d.getUTCMonth()/3)};
   const grp=(f,rr=r)=>{const out=[];for(const b of rr){const k=f(b.ot),l=out[out.length-1];if(l&&l.k===k){l.h=Math.max(l.h,b.high);l.l=Math.min(l.l,b.low);l.c=b.close}else out.push({k,s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})}return out};
   const D=r.map(b=>({s:b.ot,o:b.open,h:b.high,l:b.low,c:b.close})),W=grp(wk),M=grp(mo),Q=grp(qt),out=[];
@@ -681,7 +682,7 @@ async function refillLive(){// fetch candles that closed while the live feed was
   for(let i=0;i<3;i++){try{const b=await bnKlines(t,"limit="+Math.max(5,missed));if(g!==CH.gen)return false;
       for(const x of b)if(x.ot>=last.ot)feed(x,t);return true}catch(e){await new Promise(r=>setTimeout(r,1000*3**i));if(g!==CH.gen)return false}}
   return true}
-function startLive(i=0){
+function startLive(i=0){if(RP.on)return;
   stopLive();const g=CH.gen,p=spec();
   if(p&&CH.tx&&!p.live){setLive(false);return}// IBIT: the file is the latest there is
   const t=CH.tx?TF1D():tf(),tt=CH.tx||t;
@@ -697,7 +698,7 @@ function startLive(i=0){
     if(!opened)return startLive(i+1);
     const n=CH.wsTry=(CH.wsTry||0)+1,wait=Math.min(30000,1000*2**(n-1))*(.75+Math.random()*.5);
     CH.wsRetry=setTimeout(async()=>{if(!CH.on||g!==CH.gen||document.hidden)return;if(await refillLive()&&g===CH.gen&&!CH.ws)startLive(0)},wait)}}
-function startPoll(){clearInterval(CH.poll);const g=CH.gen;
+function startPoll(){clearInterval(CH.poll);if(RP.on)return;const g=CH.gen;
   const run=async()=>{if(g!==CH.gen||document.hidden)return;const t=CH.tx?TF1D():tf(),tt=CH.tx||t;
     try{let b;if(CH.src==="Binance"||CH.tx)b=await bnKlines(t,"limit=2");else{b=await cbKlines(t);b=b.slice(-2)}
       if(g!==CH.gen)return;b.forEach(x=>feed(x,tt));setLive(true)}catch(e){setLive(false)}};
@@ -1082,7 +1083,7 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     else if(k==="del"){removeInd(u);closeSheet()}else closeSheet()}}
 
 /* ---------- toolbar ---------- */
-function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=CH.fillKeep||snapView();S.tf=k;if(inLo(k))S.tfLo=k;if(inHi(k))S.tfHi=k;
+function setTf(k){if(S.tf===k||!allTfs().some(t=>t.k===k))return;CH.keep=RP.on?null:CH.fillKeep||snapView();S.tf=k;if(inLo(k))S.tfLo=k;if(inHi(k))S.tfHi=k;
   if(!inLo(k))S.tfW=2;else if(!inHi(k))S.tfW=1;save();toolbar();reload()}
 const TGR=Object.entries(UNITS).map(([u,U])=>[U[0],t=>unitOf(t)===u]);
 function openIntervals(){const body=h2el(`<div class="cg-iv"></div>`);sheet("Timeframes",body);
@@ -1388,6 +1389,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
       <div class="st-g">Line colour</div><div class="mo-row">${[["black","Black"],["blue","Blue"]].map(([k,n])=>`<button class="mo-c${(S.lineCol||"black")===k?" on":""}" data-lc="${k}">${n}</button>`).join("")}</div>
       <div class="st-g">Price column</div><div class="mo-row"><button class="mo-c${a?" on":""}" data-mo="auto">Auto</button><button class="mo-c${S.log?" on":""}" data-mo="log">Log</button><button class="mo-c${S.inv?" on":""}" data-mo="inv">Invert</button><button class="mo-c" data-mo="reset">Reset chart</button></div>
       <div class="st-g">Gann</div><div class="mo-row"><button class="mo-c${g?" on":""}" data-mo="gann">◆ Cubes &amp; Squares ${g?"on":"off"}</button>${g?`<button class="mo-c" data-mo="gset">Cubes settings</button>`:""}</div>
+      <div class="st-g">Replay</div><div class="mo-row"><button class="mo-c${RP.on?" on":""}" data-mo="replay">Bar replay${RP.on?" on":""}</button></div>
       <div class="st-g">Undo</div><div class="mo-row"><button class="mo-c" data-mo="undo"${HI.i<=0?" disabled":""}>Undo</button><button class="mo-c" data-mo="redo"${HI.i>=HI.st.length-1?" disabled":""}>Redo</button></div>
       <div class="st-g">Lists</div><div class="mo-row"><button class="mo-c" data-mo="iv">All timeframes and favourites</button><button class="mo-c" data-mo="wl">Watchlists</button></div>
       <div class="st-g">Account</div><div class="mo-row"><button class="mo-c" data-mo="nostr">${window.cgSync?esc(cgSync.label()):"Nostr sign-in"}</button></div>`};
@@ -1406,6 +1408,7 @@ function openMore(){const body=h2el(`<div class="cg-more"></div>`);sheet("Chart"
       else if(k==="undo"||k==="redo"){undo(k==="undo"?-1:1)}
       else if(k==="iv"){openIntervals();return}else if(k==="wl"){openWatch();return}
       else if(k==="nostr"){if(window.cgSync)cgSync.open();return}
+      else if(k==="replay"){closeSheet();if(RP.on)rpExit();else rpPick();return}
       draw()}}}
 // switching Log or Invert refits the price column (a stretched column can't carry over into log)
 // Dec 20: Invert keeps the price column as it was (Auto stays off if you had set the range yourself: "inverting the candle
@@ -2039,7 +2042,7 @@ function create(){
     // while the chart is being moved, the legend waits until it stops (rebuilding it on every frame cost more than drawing the chart)
     if(performance.now()-(CH.panAt||0)<160){clearTimeout(CH.lgT);CH.lgT=setTimeout(()=>{lgK="";legend(cmP)},180)}
     else if(k!==lgK){lgK=k;legend(p)}if(window.cgAlerts)cgAlerts.cross(p)})});
-  CH.chart.subscribeClick(p=>{if(window.cgAlerts)cgAlerts.tap(p)});
+  CH.chart.subscribeClick(p=>{if(RP.pick&&p&&p.time!=null&&CH.byTime.has(p.time)){const b=CH.bars[CH.byTime.get(p.time)];RP.pick=false;rpStart(b.ot);return}if(window.cgAlerts)cgAlerts.tap(p)});
   CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;CH.panAt=performance.now();
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
@@ -2057,7 +2060,7 @@ function status(t){const s=q("#cg-status");if(!s)return;s.textContent=t||"";s.st
 /* recent candles kept in memory, so going back to a timeframe or coin draws at once */
 const BC=new Map(),BCP=new Map(),bcKey=(k=S.tf)=>api(S.sym)+"|"+k;
 function bcSet(key,e){e.at=e.at||Date.now();BC.delete(key);BC.set(key,e);while(BC.size>10)BC.delete(BC.keys().next().value)}
-function bcSave(){if(CH.key&&!CH.busy&&CH.bars.length)bcSet(CH.key,{bars:CH.bars,raw:CH.raw,tx:CH.tx,src:CH.src,done:CH.done,dly:CH.dly,at:(BC.get(CH.key)||{}).at})}
+function bcSave(){if(CH.key&&!CH.busy&&CH.bars.length&&CH.src!=="Replay")bcSet(CH.key,{bars:CH.bars,raw:CH.raw,tx:CH.tx,src:CH.src,done:CH.done,dly:CH.dly,at:(BC.get(CH.key)||{}).at})}
 function bcPre(k){// fetch a timeframe before it's picked (plain Binance timeframes only)
   const t=allTfs().find(x=>x.k===k),key=bcKey(k);if(!t||t.n||spec()||(CH.src&&CH.src!=="Binance")||BC.has(key)||BCP.has(key))return;
   BCP.set(key,bnKlines(t,"limit=1000").then(b=>{if(b.length&&!BC.has(key))bcSet(key,{bars:b,raw:null,tx:null,src:"Binance",done:false})}).catch(()=>{}).finally(()=>BCP.delete(key)))}
@@ -2078,11 +2081,66 @@ async function fillTo(ms,g){// load older candles until the chart reaches ms (a 
     const older=[...m.values()].sort((a,b)=>a.ot-b.ot);if(CH.raw){CH.raw=older.concat(CH.raw);CH.bars=built(t)}else CH.bars=older.concat(CH.bars)}}
 // Dec 25, moved to above 1W on Dec 28: above 1W (2W, 1M...) the Gann cubes switch off by themselves and come back on 1W or lower; a manual toggle cancels the return
 function cubeAuto(){const t=allTfs().find(z=>z.k===S.tf);if(!t)return;const hi=t.sec>604800,g=S.inds.find(x=>x.id==="gann"&&!x.hide);CH.ac=1;try{if(hi&&g){removeInd(g.u);S.gannAuto=1}else if(!hi&&S.gannAuto&&!g){addInd("gann");S.gannAuto=0}}finally{CH.ac=0}}
+/* ---------- bar replay (Dec 30; user: "bar replay ... select any time frame, so then I can play it, pause it, go one by one, forward and
+   before, and increase and decrease the speed ... and go all the way to the end"; "For the key level, only keep the primary cube";
+   "for 1 hour time frame or 5 minute time frame ... 1 year or 2 year back"). Tap a candle or pick a date: later candles hide. The live
+   feed stops; candles come only from the replay. Binance timeframes load a window around the date and more as the replay plays, so a
+   date years back starts at once; history files (BTC ALL, XAU ALL, BTC/XAU) are already whole. Switching timeframe keeps the replay's
+   time. While on: the primary cube only, from the replay price, and no Key levels. Jump to now or close goes back to the live chart. */
+const RP={on:false,pick:false,t:0,all:null,raw:null,n:0,end:false,play:null,sp:1,busy:false};
+const RP_SP=[.5,1,2,3,5,10];
+async function rpBars(){const t=tf(),p=spec();RP.end=false;
+  if(p&&p.file&&(!p.live||t.sec>=86400)){RP.all=await specBars(p,t);RP.raw=null;RP.end=true}
+  else{const bs=(t.n?t.sec/t.n:t.sec)*1000,back=Math.min(300*t.sec*1000,700*bs);
+    const rows=await bnKlines(t,"limit=1000&startTime="+Math.max(0,Math.floor(RP.t-back)));RP.raw=rows;RP.all=t.n?aggregate(rows,t):rows;CH.raw=null;CH.tx=null}
+  CH.src="Replay";CH.done=true;let n=0;for(const b of RP.all){if(b.ot<=RP.t)n++;else break}
+  RP.n=Math.max(1,Math.min(n,RP.all.length));return RP.all.slice(0,RP.n)}
+async function rpMore(){// the next page of candles after the window (Binance timeframes)
+  if(RP.end||!RP.raw||!RP.raw.length||RP.busy)return false;RP.busy=true;const g=CH.gen,t=tf();
+  try{const last=RP.raw[RP.raw.length-1].ot,b=await bnKlines(t,"limit=1000&startTime="+(last+1));if(g!==CH.gen||!RP.on)return false;
+    const nw=b.filter(x=>x.ot>last);if(!nw.length){RP.end=true;return false}RP.raw=RP.raw.concat(nw);
+    if(t.n){RP.all=aggregate(RP.raw,t);CH.bars=RP.all.slice(0,RP.n);drawAll()}else RP.all=RP.all.concat(nw);return true}
+  catch(e){return false}finally{RP.busy=false}}
+async function rpStep(d){if(!RP.on||!CH.bars.length)return;
+  if(d>0){if(RP.n>=RP.all.length&&!(await rpMore())){rpPause();if(RP.all&&RP.n>=RP.all.length)toast("The replay is at the latest candle");return}
+    if(RP.n>=RP.all.length)return;if(RP.n>=RP.all.length-50)rpMore();const b=RP.all[RP.n];RP.n++;RP.t=b.ot;pushLive({...b,time:b.time});}
+  else{if(RP.n<=1)return;RP.n--;CH.bars=RP.all.slice(0,RP.n);RP.t=CH.bars[CH.bars.length-1].ot;drawAll();header()}
+  rpUI()}
+function rpPause(){clearInterval(RP.play);RP.play=null;rpUI()}
+function rpPlay(){if(RP.play){rpPause();return}RP.play=setInterval(()=>{if(!RP.busy)rpStep(1)},1000/RP.sp);rpUI()}
+function rpSpeed(){const i=RP_SP.indexOf(RP.sp);RP.sp=RP_SP[(i+1)%RP_SP.length];if(RP.play){rpPause();rpPlay()}rpUI()}
+function rpPick(){// the crosshair already on a candle: start there; otherwise the next tap on a candle picks it
+  const p=CH.hover&&CH.cmP;if(p&&p.time!=null&&CH.byTime&&CH.byTime.has(p.time)){rpStart(CH.bars[CH.byTime.get(p.time)].ot);return}
+  RP.pick=true;rpUI();toast("Tap the candle to start the replay from, or pick a date")}
+function rpStart(ms){if(!ms||!isFinite(ms))return;rpPause();RP.pick=false;RP.on=true;RP.t=Math.min(ms,Date.now());stopLive();CH.keep=null;rpUI();reload()}
+function rpExit(){rpPause();const was=RP.on;RP.on=false;RP.pick=false;RP.all=null;RP.raw=null;rpUI();if(was){CH.keep=null;CH.src="Replay";reload()}}
+function rpUI(){let el=q("#cg-rp");const show=RP.on||RP.pick;
+  if(!el){const pl=q(".cg-plot");if(!pl)return;el=document.createElement("div");el.className="cg-rp";el.id="cg-rp";el.setAttribute("role","group");el.setAttribute("aria-label","Bar replay");
+    const I=d=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${d}</svg>`;
+    el.innerHTML=`<button data-rp="date" aria-label="Start from a date">${I('<path d="M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zM5 9h14v10H5V9z"/>')}</button>`+
+      `<button data-rp="back" aria-label="One candle back">${I('<path d="M6 5h2v14H6zM20 5v14L9 12z"/>')}</button>`+
+      `<button data-rp="play" class="rp-p" aria-label="Play">${I('<path d="M7 4v16l13-8z"/>')}</button>`+
+      `<button data-rp="fwd" aria-label="One candle forward">${I('<path d="M16 5h2v14h-2zM4 5v14l11-7z"/>')}</button>`+
+      `<button data-rp="sp" class="rp-sp" aria-label="Replay speed">1x</button>`+
+      `<button data-rp="end" aria-label="Jump to now">${I('<path d="M4 5v14l8-7zM12 5v14l8-7zM20 5h2v14h-2z"/>')}</button>`+
+      `<button data-rp="x" aria-label="Close replay">${I('<path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z"/>')}</button>`+
+      `<input type="datetime-local" class="rp-dt" aria-label="Replay start date and time">`;
+    pl.appendChild(el);
+    el.addEventListener("click",e=>{const b=e.target.closest("[data-rp]");if(!b)return;e.stopPropagation();const k=b.dataset.rp;
+      if(k==="play")rpPlay();else if(k==="back"){rpPause();rpStep(-1)}else if(k==="fwd"){rpPause();rpStep(1)}else if(k==="sp")rpSpeed();
+      else if(k==="end"||k==="x")rpExit();
+      else if(k==="date"){const i=el.querySelector(".rp-dt"),d=new Date((RP.on?RP.t:Date.now()-30*864e5)-new Date().getTimezoneOffset()*6e4);i.value=d.toISOString().slice(0,16);
+        try{i.showPicker()}catch(x){i.focus();i.click()}}});
+    el.querySelector(".rp-dt").addEventListener("change",e=>{const v=e.target.value;if(v)rpStart(new Date(v).getTime())})}
+  el.hidden=!show;el.classList.toggle("pick",RP.pick&&!RP.on);
+  const pb=el.querySelector("[data-rp=play]");pb.innerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${RP.play?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>'}</svg>`;
+  pb.setAttribute("aria-label",RP.play?"Pause":"Play");el.querySelector("[data-rp=sp]").textContent=RP.sp+"x";
+  ["back","play","fwd","sp","end"].forEach(k=>{el.querySelector(`[data-rp=${k}]`).disabled=!RP.on})}
 async function reload(force){cubeAuto();
   bcSave();CH.fillKeep=null;const g=++CH.gen;stopLive();CH.done=false;CH.loading=false;const key=bcKey();
   CH.chart.applyOptions({timeScale:{timeVisible:tf().sec<86400}});
-  if(force){BC.delete(key)}else if(!BC.has(key)&&BCP.has(key)){status(`Loading ${base()} candles…`);await BCP.get(key);if(g!==CH.gen)return}
-  let c=force?null:BC.get(key);if(c&&c.src!=="Binance"&&Date.now()-c.at>(c.tx?3e5:12e4))c=null;
+  if(force){BC.delete(key)}else if(!RP.on&&!BC.has(key)&&BCP.has(key)){status(`Loading ${base()} candles…`);await BCP.get(key);if(g!==CH.gen)return}
+  let c=force||RP.on?null:BC.get(key);if(c&&c.src!=="Binance"&&Date.now()-c.at>(c.tx?3e5:12e4))c=null;
   if(!c)status(`Loading ${base()} candles…`);
   try{let b;CH.busy=true;
     if(c){CH.raw=c.raw;CH.tx=c.tx;CH.src=c.src;b=c.bars;CH.dly=c.dly;if(c.dly)CH.chart.applyOptions({timeScale:{timeVisible:false}})}
@@ -2106,7 +2164,8 @@ async function reload(force){cubeAuto();
     if(same){const v={...k,auto:false,lg:true};restoreView(v,false);requestAnimationFrame(()=>{restoreView(v,false);syncAuto()})}
     else{CH.chart.priceScale("right",0).applyOptions({autoScale:true});syncAuto()}header();
     if(c&&c.src==="Binance"&&Date.now()-c.at>5000)bcFresh(g).then(()=>{if(g===CH.gen){startLive();day()}});else{startLive();day()}
-    if(!c)bcSet(key,{bars:CH.bars,raw:CH.raw,tx:CH.tx,src:CH.src,done:CH.done,dly:CH.dly});
+    if(!c&&!RP.on)bcSet(key,{bars:CH.bars,raw:CH.raw,tx:CH.tx,src:CH.src,done:CH.done,dly:CH.dly});
+    if(RP.on)rpUI();
     setTimeout(()=>{if(g!==CH.gen||document.hidden)return;const W=S.tfW===2?WT2:WT,L=W.list||[],i=L.indexOf(S.tf);if(i>=0&&L.length>1){bcPre(L[(i+1)%L.length]);bcPre(L[(i-1+L.length)%L.length])}},1200)}
   catch(e){CH.busy=false;if(g!==CH.gen)return;const p=spec();status(p&&!p.live?`The ${p.lab} daily file isn't ready yet. It appears after the site's next daily update.`:"Prices didn't load. Tap refresh to try again.")}}
 async function open(){
@@ -2116,6 +2175,7 @@ async function open(){
     if(!CH.chart){create();reload()}return}
   if(CH.bars.length)catchUp();else reload()}
 async function catchUp(){// back on the tab: fill in bars missed while away, keep the view
+  if(RP.on)return;// replay: the chart stays where the replay is
   const t=tf(),l=CH.bars[CH.bars.length-1];
   if(!l||Date.now()-l.ot<2*t.sec*1000){const g=CH.gen;refillLive().then(ok=>{if(ok&&g===CH.gen)startLive()});day();header();return}// the last candle may have closed while away
   if(CH.src!=="Binance"||t.n)return reload();
@@ -2124,7 +2184,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
-window.CG={S,setTf,closeSheet,kpLabs:()=>(CH.kp&&CH.kp.inst&&!CH.kp.inst.hide&&CH.kp.lv||[]).map(l=>l.lab),gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
+window.CG={S,setTf,closeSheet,rp:{RP,start:t=>rpStart(t),pick:()=>rpPick(),step:d=>rpStep(d),play:()=>rpPlay(),speed:()=>rpSpeed(),exit:()=>rpExit()},kpLabs:()=>(CH.kp&&CH.kp.inst&&!CH.kp.inst.hide&&CH.kp.lv||[]).map(l=>l.lab),gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
   ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===dkey()){dload();D.sel=null;D.pend=null;histReset();if(CH.chart){drawUI();redraw()}}return}
     const tf1=S.tf,tf0=window.CG._tf;norm();uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;
