@@ -1555,6 +1555,9 @@ dload();
 try{Object.assign(D,{hide:!!S.dHide,magnet:S.dMag!==false,keep:!!S.dKeep})}catch(e){}
 const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}keepAll();rec();if(window.cgSync)cgSync.touchD(dkey())};
 const shift=()=>tf().sec<86400?tzOff():0;
+/* Dec 30: a timeframe longer than a day that isn't whole days (36H) has candles starting at different hours, so the crosshair and drawing labels show
+   the time too, in local time ("the 36-hour time frame does not show when did the candle start") */
+function offDay(){const s=(tf()||{}).sec||86400;return s>86400&&s<604800&&s%86400!==0}
 function tToL(at){// absolute time -> fractional bar index on the current chart
   const b=CH.bars,n=b.length;if(!n)return null;const t=at+shift(),s=tf().sec;
   if(t<=b[0].time)return(t-b[0].time)/s;
@@ -1664,8 +1667,8 @@ function dText(x,d,P,m,lc){const fs=d.fs||14,tv=d.tv||"top",th=d.th||"center",[a
   x.restore()}
 function dSelForTags(){if(D.hide)return null;if(D.drag&&D.drag.moved)return D.drag.s;return D.tool?null:D.list.find(d=>d.id===D.sel)||null}
 // a date as the time axis shows it on the crosshair: "Sun 13 Dec '26 13:30" (no time on daily and longer timeframes)
-function fmtDT(t){const d=new Date((t+shift())*1000),W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],z=n=>String(n).padStart(2,"0");
-  const s=`${W[d.getUTCDay()]} ${z(d.getUTCDate())} ${M[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;return tf().sec<86400?`${s} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`:s}
+function fmtDT(t){const od=offDay(),d=new Date((t+shift()+(od?tzOff():0))*1000),W=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],z=n=>String(n).padStart(2,"0");
+  const s=`${W[d.getUTCDay()]} ${z(d.getUTCDate())} ${M[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;return tf().sec<86400||od?`${s} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`:s}
 // a length of time in words: "45 min", "5 h 30 min", "3 days 4 h", "2 weeks 3 days (17 days)", "5 months 2 weeks (161 days)", "2.4 years (877 days)"
 function durTxt(sec){const m=Math.round(Math.abs(sec)/60),pl=(n,w)=>n+" "+w+(n===1?"":"s");if(m<60)return m+" min";
   const h=Math.floor(m/60),mm=m%60;if(h<24)return h+" h"+(mm?" "+mm+" min":"");
@@ -1988,9 +1991,9 @@ function loadLib(){if(window.LightweightCharts&&window.IND)return Promise.resolv
    date "Mon 15 Dec '26" (with the time on intraday charts). Month and year ticks stay as they were. */
 const WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function tickFmt(t,type){if(type!==2||typeof t!=="number")return null;const d=new Date(t*1000);return WD[d.getUTCDay()]+" "+d.getUTCDate()}
-function crossFmt(t){if(typeof t!=="number")return"";const d=new Date(t*1000),p=n=>String(n).padStart(2,"0");
+function crossFmt(t){if(typeof t!=="number")return"";const od=offDay(),d=new Date((t+(od?tzOff():0))*1000),p=n=>String(n).padStart(2,"0");
   let s=`${WD[d.getUTCDay()]} ${p(d.getUTCDate())} ${MON[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;
-  if(tf().sec<86400&&!CH.dly)s+=` ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;return s}
+  if((tf().sec<86400&&!CH.dly)||od)s+=` ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;return s}
 function create(){
   const L=LightweightCharts,el=q("#cg-chart");
   CH.chart=L.createChart(el,{autoSize:true,
