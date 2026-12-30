@@ -94,6 +94,8 @@ if(typeof S.sym!=="string"||!/^[A-Z0-9]{2,20}(\.\d{1,2})?$/.test(S.sym))S.sym="B
 if(!Array.isArray(S.wls)||!S.wls.length)S.wls=[{n:"Crypto",s:["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","DOGEUSDT"]}];
 S.wls=S.wls.filter(w=>w&&typeof w==="object");if(!S.wls.length)S.wls=[{n:"Crypto",s:["BTCUSDT"]}];
 S.wls.forEach(w=>{if(!Array.isArray(w.s))w.s=[];w.n=String(w.n||"Watchlist")});
+/* Dec 30: the gold charts go into the watchlist that holds BTC ALL (else the first) once, so they're there to find; removing them keeps them out */
+if(!S.xauAdd){S.xauAdd=1;const L=S.wls.find(w=>w.s.includes("BTCHIST"))||S.wls[0];["XAUHIST","XAUUSDT","BTCXAU"].forEach(k=>{if(!L.s.includes(k))L.s.push(k)})}
 if(!(S.wi>=0&&S.wi<S.wls.length))S.wi=0}
 norm();
 // Extra charts of the same coin: "BTCUSDT.2", "BTCUSDT.3"… use the same prices but keep their own drawings and price-column settings.
@@ -103,7 +105,15 @@ const symLab=k=>{const a=SPEC[api(k)]?SPEC[api(k)].lab:api(k);return cpy(k)?a+" 
 // BTCHIST: Bitcoin in US dollars every day since July 2010, with today's live Binance BTCUSDT candle on top (daily and larger timeframes;
 // smaller ones use Binance as usual). IBIT: the iShares Bitcoin Trust ETF, daily bars refreshed after the US close.
 const SPEC={BTCHIST:{lab:"BTC ALL",nm:"Bitcoin full history (USD)",b:"BTC",file:"h/btc.json",live:"BTCUSDT"},
-  IBIT:{lab:"IBIT",nm:"iShares Bitcoin Trust ETF · daily",b:"IBIT",file:"h/ibit.json",live:null}};
+  IBIT:{lab:"IBIT",nm:"iShares Bitcoin Trust ETF · daily",b:"IBIT",file:"h/ibit.json",live:null},
+  /* Dec 30 ("need a gold chart ... XAU chart, XAUUSDT, and BTC XAU chart ... the history as far as I can get"): XAU ALL is gold in US dollars,
+     monthly from 1833 and daily from Aug 2000 (scripts/build_history.py), with Binance's gold perpetual for the newest days and the smaller
+     timeframes; XAUUSDT is that perpetual alone (Binance futures, trading since Jan 2026); BTC/XAU is Bitcoin in ounces of gold, every day
+     since July 2010, today's bar from the live BTC and gold prices */
+  XAUHIST:{lab:"XAU ALL",nm:"Gold full history (USD)",b:"XAU",file:"h/xau.json",live:"XAUUSDT",fut:1,kw:"gold"},
+  XAUUSDT:{lab:"XAUUSDT",nm:"Gold perpetual · Binance (XAU/USDT)",b:"XAU",live:"XAUUSDT",fut:1,kw:"gold"},
+  BTCXAU:{lab:"BTC/XAU",nm:"Bitcoin in ounces of gold",b:"BTC",file:"h/btcxau.json",live:null,ratio:1,kw:"gold bitcoin btc"}};
+const FAPI="https://fapi.binance.com",isFut=k=>{const p=spec(k);return!!(p&&p.fut)},wsH=()=>isFut()?["wss://fstream.binance.com/ws/"]:BN_WS;
 const spec=(k=S.sym)=>SPEC[api(k)]||null,lgB=k=>{const p=spec(k);return p?p.b:api(k).replace(/USDT$/,"")};
 const sym=()=>{const p=spec();return p?p.live||api(S.sym):api(S.sym)},base=()=>sym().replace(/(USDT|USDC|FDUSD|BUSD)$/,"");
 const NAMES={BTC:"Bitcoin",ETH:"Ethereum",SOL:"Solana",BNB:"BNB",XRP:"XRP",DOGE:"Dogecoin",ADA:"Cardano",TRX:"TRON",AVAX:"Avalanche",LINK:"Chainlink",DOT:"Polkadot",LTC:"Litecoin",BCH:"Bitcoin Cash",SHIB:"Shiba Inu",TON:"Toncoin",SUI:"Sui",NEAR:"NEAR",PEPE:"Pepe",UNI:"Uniswap",APT:"Aptos",ARB:"Arbitrum",OP:"Optimism",POL:"Polygon",ATOM:"Cosmos",XLM:"Stellar",ETC:"Ethereum Classic",FIL:"Filecoin",HBAR:"Hedera",ICP:"Internet Computer",INJ:"Injective",AAVE:"Aave",ALGO:"Algorand",TAO:"Bittensor",RENDER:"Render",WIF:"dogwifhat",ENA:"Ethena",SEI:"Sei",TIA:"Celestia",FET:"Artificial Superintelligence",PAXG:"PAX Gold",WLD:"Worldcoin",XMR:"Monero",ZEC:"Zcash"};
@@ -144,6 +154,7 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
 const bnRow=(r,t)=>({ot:r[0],time:toT(r[0],t),open:+r[1],high:+r[2],low:+r[3],close:+r[4],volume:+r[5]});
 async function bnKlines(t,qs){
+  if(isFut()){const j=await getJSON(`${FAPI}/fapi/v1/klines?symbol=${sym()}&interval=${t.b||t.k}&${qs}`);CH.host=FAPI;return j.map(r=>bnRow(r,t))}// gold perpetual (Binance futures)
   let err;for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/klines?symbol=${sym()}&interval=${t.b||t.k}&${qs}`);CH.host=h;return j.map(r=>bnRow(r,t))}catch(e){err=e}}
   throw err}
 function gKey(ot,g){if(g.ms)return Math.floor(ot/g.ms);
@@ -165,16 +176,23 @@ function built(t){// Binance has no such interval: build it from smaller bars (t
 const TF1D=()=>TFS.find(x=>x.k==="1d");
 const HF={};// history files, kept for 10 minutes
 async function hfile(p){const c=HF[p.file];if(c&&Date.now()-c.at<6e5)return c.j;const j=await getJSON(DATA+p.file);if(!j||!Array.isArray(j.rows)||!j.rows.length)throw new Error("empty");HF[p.file]={at:Date.now(),j};return j}
-async function specBars(p,t){// daily rows from the file (+ Binance's newer days for BTC), grouped into the timeframe
-  const g=CH.gen,j=await hfile(p);if(g!==CH.gen)return[];let rows=j.rows.map(a=>({ot:a[0]*1000,open:a[1],high:a[2],low:a[3],close:a[4],volume:a[5]||0}));
-  CH.src=p.live?"History":"Daily file";
-  if(p.live){const last=rows[rows.length-1].ot;try{const b=await bnKlines(TF1D(),"limit=1000&startTime="+(last+1));const nw=b.filter(x=>x.ot>last);if(nw.length){rows=rows.concat(nw);CH.src="History + Binance"}}catch(e){}}
-  if(g!==CH.gen)return[];const d=t.sec<86400?TF1D():t;CH.tx={...d,n:1,g:d.g||{ms:d.sec*1000}};CH.raw=rows;CH.done=true;
+const kraw=async(s,f,iv,qs)=>(await getJSON(f?`${FAPI}/fapi/v1/klines?symbol=${s}&interval=${iv}&${qs}`:`${BN_REST[0]}/api/v3/klines?symbol=${s}&interval=${iv}&${qs}`)).map(r=>({ot:r[0],open:+r[1],high:+r[2],low:+r[3],close:+r[4],volume:+r[5]}));
+async function specRows(p){// the file's daily rows plus the newer days: Binance's for BTC ALL and XAU ALL, live BTC over live gold for BTC/XAU
+  const j=await hfile(p);let rows=j.rows.map(a=>({ot:a[0]*1000,open:a[1],high:a[2],low:a[3],close:a[4],volume:a[5]||0})),src=p.live?"History":"Daily file";
+  const last=rows[rows.length-1].ot;
+  if(p.live){try{const b=await bnKlines(TF1D(),"limit=1000&startTime="+(last+1));const nw=b.filter(x=>x.ot>last);if(nw.length){rows=rows.concat(nw);src="History + Binance"}}catch(e){}}
+  if(p.ratio){try{const[b,gd]=await Promise.all([kraw("BTCUSDT",0,"1d","limit=1000&startTime="+(last+1)),kraw("XAUUSDT",1,"1d","limit=40")]);
+      const nw=b.filter(x=>x.ot>last).map(x=>{let g=null;for(const y of gd)if(y.ot<=x.ot)g=y.close;g=g||(gd.length?gd[gd.length-1].close:null);
+        return g?{ot:x.ot,open:x.open/g,high:x.high/g,low:x.low/g,close:x.close/g,volume:0}:null}).filter(Boolean);
+      if(nw.length){rows=rows.concat(nw);src="History + Binance"}}catch(e){}}
+  return{rows,src}}
+async function specBars(p,t){// daily rows from the file (+ the newer days), grouped into the timeframe
+  const g=CH.gen,R=await specRows(p);if(g!==CH.gen)return[];let rows=R.rows;CH.src=R.src;const d=t.sec<86400?TF1D():t;CH.tx={...d,n:1,g:d.g||{ms:d.sec*1000}};CH.raw=rows;CH.done=true;
   if(t.sec<86400){CH.chart.applyOptions({timeScale:{timeVisible:false}});toast(`${p.lab} has daily bars only`)}
   return aggregate(rows,CH.tx)}
 async function loadBars(){
   const t=tf();CH.raw=null;CH.tx=null;const p=spec();
-  if(p&&(!p.live||t.sec>=86400)){try{return await specBars(p,t)}catch(e){CH.raw=null;CH.tx=null;if(!p.live)throw e;toast("The full BTC history file isn't ready yet, so this shows Binance's history")}}
+  if(p&&p.file&&(!p.live||t.sec>=86400)){try{return await specBars(p,t)}catch(e){CH.raw=null;CH.tx=null;if(!p.live)throw e;toast(`The ${p.lab} history file isn't ready yet, so this shows Binance's history`)}}
   const g=CH.gen;try{const b=await bnKlines(t,"limit=1000");if(g!==CH.gen)return[];CH.src="Binance";if(t.n){CH.raw=b;let p=0;
       while(t.n>3&&built(t).length<150&&p++<6&&CH.raw.length){const o=await bnKlines(t,"limit=1000&endTime="+(CH.raw[0].ot-1));if(g!==CH.gen)return[];if(!o.length){CH.done=true;break}CH.raw=o.concat(CH.raw)}
       return built(t)}return b}
@@ -421,11 +439,14 @@ function stackY(ys,s){// price-column labels side by side in a column like Tradi
    One button beside Cubes. Lines across the chart with a short label on the left: D O/H/L (today), PD O/H/L/C (yesterday),
    W and PW (week, starting Monday), M and PM (month). Current periods solid, previous ones dashed. Today's, this week's and this
    month's high and low follow the live price. Daily candles come from the exchange once a minute while it is on. */
-async function lvlDaily(){const t=allTfs().find(z=>z.k==="1d");return bnKlines(t,"limit=200")}
+// files with their own history (XAU ALL, BTC/XAU, IBIT) take their levels from it, as Binance has little or none
+const lvlFile=()=>{const p=spec();return p&&p.file&&(!p.live||p.fut)?p:null};
+async function lvlDaily(){const t=allTfs().find(z=>z.k==="1d"),p=lvlFile();if(p){const r=(await specRows(p)).rows;return aggregate(r.slice(-200),{...t,g:{ms:864e5}})}return bnKlines(t,"limit=200")}
 const lvlKey=()=>String(S.sym);
 // Dec 22: weekly and monthly history for the old levels ("whenever the price enters the new territory ... the old monthly and old weekly
 // and old quarterly and old yearly lines should be active"): a year of weeks, all the months there are. Fetched again every 30 minutes
-async function lvlLong(){const A=allTfs(),w=A.find(z=>z.k==="1w"),m=A.find(z=>z.k==="1M");
+async function lvlLong(){const A=allTfs(),w=A.find(z=>z.k==="1w"),m=A.find(z=>z.k==="1M"),p=lvlFile();
+  if(p){const r=(await specRows(p)).rows;return{wk:aggregate(r,w).slice(-60),mo:aggregate(r,m).slice(-240)}}
   const[wk,mo]=await Promise.all([bnKlines(w,"limit=60"),bnKlines(m,"limit=240")]);return{wk,mo}}
 async function lvlLoad(force){const k=lvlKey();if(!force&&CH.lvl&&CH.lvl.k===k&&Date.now()-CH.lvl.at<6e4)return;if(CH.lvlBusy===k)return;CH.lvlBusy=k;
   try{const rows=await lvlDaily();if(k!==lvlKey())return;CH.lvl={k,at:Date.now(),rows:rows.filter(r=>r&&r.high>0).sort((a,b)=>a.ot-b.ot)};if(CH.kp&&CH.kp.req)CH.kp.req();
@@ -665,8 +686,8 @@ function startLive(i=0){
   if(p&&CH.tx&&!p.live){setLive(false);return}// IBIT: the file is the latest there is
   const t=CH.tx?TF1D():tf(),tt=CH.tx||t;
   if(CH.src!=="Binance"&&!CH.tx)return startPoll();
-  if(i>=BN_WS.length)return startPoll();
-  let opened=false,last=Date.now();const ws=new WebSocket(BN_WS[i]+sym().toLowerCase()+"@kline_"+(t.b||t.k));CH.ws=ws;
+  if(i>=wsH().length)return startPoll();
+  let opened=false,last=Date.now();const ws=new WebSocket(wsH()[i]+sym().toLowerCase()+"@kline_"+(t.b||t.k));CH.ws=ws;
   ws.onopen=()=>{opened=true;last=Date.now();clearInterval(CH.wsDog);
     CH.wsDog=setInterval(()=>{if(CH.ws!==ws){clearInterval(CH.wsDog);return}if(!document.hidden&&Date.now()-last>WS_SILENT)try{ws.close()}catch(e){}},10000)};
   ws.onmessage=e=>{if(g!==CH.gen)return;last=Date.now();CH.wsTry=0;try{const k=JSON.parse(e.data).k;if(!k)return;
@@ -791,7 +812,7 @@ async function openFunding(){const b=fbase(),body=document.createElement("div");
 async function day(){// 24h change for the header
   const p=spec();if(p&&!p.live){CH.fund=null;fundUI();const r=CH.raw||[],a=r[r.length-1],b=r[r.length-2];CH.day=a&&b?{chg:a.close/b.close-1,abs:a.close-b.close}:null;header();return}
   fund();
-  const s=sym();for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbol=${s}`);if(s!==sym())return;CH.day={chg:+j.priceChangePercent/100,abs:+j.priceChange,hi:+j.highPrice,lo:+j.lowPrice};header();return}catch(e){}}}
+  const s=sym();for(const h of isFut()?[FAPI]:BN_REST){try{const j=await getJSON(isFut()?`${h}/fapi/v1/ticker/24hr?symbol=${s}`:`${h}/api/v3/ticker/24hr?symbol=${s}`);if(s!==sym())return;CH.day={chg:+j.priceChangePercent/100,abs:+j.priceChange,hi:+j.highPrice,lo:+j.lowPrice};header();return}catch(e){}}}
 
 /* ---------- legend & header ---------- */
 function valAt(inst,k,i){const r=inst._r;if(!r||!r.plots[k])return null;const v=r.plots[k].d[i];return v==null||!isFinite(v)?null:v}
@@ -1245,14 +1266,15 @@ async function allSyms(){if(ALL)return ALL;let err;
     ALL=j.map(x=>x.symbol).filter(s=>/USDT$/.test(s)&&!/(UP|DOWN|BULL|BEAR)USDT$/.test(s)&&!/^(USDC|FDUSD|TUSD|BUSD|DAI|USDP|EUR|AEUR)USDT$/.test(s));return ALL}catch(e){err=e}}throw err}
 async function tickers(list0){const o0={};
   for(const k of list0){const p=spec(k);if(!p||p.live)continue;try{const r=(await hfile(p)).rows,a=r[r.length-1],b=r[r.length-2];o0[k]={p:a[4],c:b?a[4]/b[4]-1:0}}catch(e){}}
-  const o1=await tickersBn(list0.filter(k=>!spec(k)||spec(k).live));return{...o1,...o0}}
+  for(const k of list0){if(!isFut(k))continue;try{const j=await getJSON(`${FAPI}/fapi/v1/ticker/24hr?symbol=${spec(k).live}`);o0[k]={p:+j.lastPrice,c:+j.priceChangePercent/100}}catch(e){}}
+  const o1=await tickersBn(list0.filter(k=>(!spec(k)||spec(k).live)&&!isFut(k)));return{...o1,...o0}}
 async function tickersBn(list0){const real=k=>spec(k)?spec(k).live:api(k),list=[...new Set(list0.map(real))];if(!list.length)return{};
   for(const h of BN_REST){try{const j=await getJSON(`${h}/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(list))}`);
     const o={};j.forEach(x=>o[x.symbol]={p:+x.lastPrice,c:+x.priceChangePercent/100});list0.forEach(k=>{if(o[real(k)])o[k]=o[real(k)]});return o}catch(e){}}return{}}
 function searchSyms(qy,all){const Q=qy.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(!Q)return[];
   const byName=Object.entries(NAMES).filter(([,n])=>n.toUpperCase().includes(qy.trim().toUpperCase())).map(([b])=>b+"USDT");
   const a=all.filter(s=>s.startsWith(Q)),b=all.filter(s=>!s.startsWith(Q)&&s.includes(Q));
-  const sp=Object.keys(SPEC).filter(k=>(k+" "+SPEC[k].lab+" "+SPEC[k].nm+(k==="BTCHIST"?" BTC bitcoin":" ETF blackrock")).toUpperCase().includes(qy.trim().toUpperCase()));
+  const sp=Object.keys(SPEC).filter(k=>(k+" "+SPEC[k].lab+" "+SPEC[k].nm+(k==="BTCHIST"?" BTC bitcoin":SPEC[k].kw?" "+SPEC[k].kw:" ETF blackrock")).toUpperCase().includes(qy.trim().toUpperCase()));
   return[...new Set([...sp,...byName.filter(s=>all.includes(s)),...a.sort((x,y)=>x.length-y.length),...b])].slice(0,30)}
 function openWatch(){const body=h2el(`<div class="cg-wl"></div>`);sheet("Watchlists",body);
   let mode=null,qy="",px={},found=[],delAsk=false;
