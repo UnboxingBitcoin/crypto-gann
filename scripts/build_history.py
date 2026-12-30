@@ -4,6 +4,10 @@ h/btc.json  - Bitcoin in US dollars, one bar a day from July 2010 to yesterday.
               CryptoCompare's daily history (back to 17 Jul 2010) first, then
               Bitstamp, Yahoo and blockchain.info fill any day it lacks.
 h/ibit.json - iShares Bitcoin Trust (IBIT) daily bars from Yahoo, refreshed after the US close.
+h/xau.json  - Gold in US dollars an ounce: Yahoo's COMEX gold futures (GC=F) every trading day from Aug 2000, and
+              before that one bar a month from 1833 (datahub's gold-prices set: World Bank monthly from 1960,
+              yearly averages before). Added Dec 30 for the gold charts.
+h/btcxau.json - Bitcoin in ounces of gold, every day of h/btc.json divided by the latest gold close on or before it.
 
 Rows are [day start in UTC seconds, open, high, low, close, volume]. The site adds today's live
 Binance candle on top of the BTC file, so the file stops at the last finished day.
@@ -92,6 +96,43 @@ def yahoo(ticker):
     return out
 
 
+def gold_monthly():
+    """Gold's monthly price since 1833 (close only), from datahub's gold-prices set (GitHub copy as a back-up)."""
+    import csv, io
+    for url in ("https://datahub.io/core/gold-prices/_r/-/data/monthly.csv",
+                "https://raw.githubusercontent.com/datasets/gold-prices/main/data/monthly.csv"):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=40) as f:
+                txt = f.read().decode()
+            out = {}
+            for row in csv.DictReader(io.StringIO(txt)):
+                d, v = (row.get("Date") or "")[:7], row.get("Price")
+                try:
+                    y, m, c = int(d[:4]), int(d[5:7]), float(v)
+                except Exception:
+                    continue
+                if c > 0:
+                    out[int(dt.datetime(y, m, 1, tzinfo=dt.timezone.utc).timestamp())] = [c, c, c, c, 0]
+            if out:
+                return out
+        except Exception as e:
+            err = e
+    raise err
+
+
+def ratio(btc, gold):
+    """BTC rows over the latest gold close on or before each day."""
+    gd = sorted(gold)
+    out, j, g = [], 0, None
+    for row in btc:
+        while j < len(gd) and gd[j] <= row[0]:
+            g = gold[gd[j]][3]
+            j += 1
+        if g:
+            out.append([row[0]] + [r(v / g) for v in row[1:5]] + [0])
+    return out
+
+
 def blockchain():
     """blockchain.info's daily BTC price (close only), used only for days no other source has."""
     j = get("https://api.blockchain.info/charts/market-price?timespan=all&format=json&sampled=false")
@@ -137,9 +178,19 @@ def build(out):
     today = day0(time.time())
     parts = [fetch("CryptoCompare", cryptocompare), fetch("Bitstamp", bitstamp),
              fetch("Yahoo", yahoo, "BTC-USD"), fetch("blockchain.info", blockchain)]
-    write(os.path.join(out, "h", "btc.json"), merge(parts, today), [n for n, p in parts if p])
+    btc = merge(parts, today)
+    write(os.path.join(out, "h", "btc.json"), btc, [n for n, p in parts if p])
     ibit = [fetch("Yahoo", yahoo, "IBIT")]
     write(os.path.join(out, "h", "ibit.json"), merge(ibit, today + DAY), [n for n, p in ibit if p])
+    # gold: daily futures from Aug 2000, monthly before; then Bitcoin in gold (daily gold only, so each day uses a real close)
+    gold = fetch("Yahoo", yahoo, "GC=F")[1]
+    mon = fetch("datahub", gold_monthly)[1]
+    first = min(gold) if gold else None
+    older = {t: v for t, v in mon.items() if first is None or t < first}
+    write(os.path.join(out, "h", "xau.json"), merge([("Yahoo", gold), ("datahub", older)], today),
+          [n for n, p in (("Yahoo", gold), ("datahub", older)) if p])
+    if gold:
+        write(os.path.join(out, "h", "btcxau.json"), ratio(btc, gold), ["h/btc.json", "Yahoo GC=F"])
 
 
 if __name__ == "__main__":
