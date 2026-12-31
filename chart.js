@@ -1207,12 +1207,18 @@ const WH=WT;// older name, kept for tests
 const whMod=(W,n)=>{const L=W.list.length;return L?((n%L)+L)%L:0};
 // a soft tick sound on each wheel step, at 7.5% volume (Dec 13: 20% was too loud, made a quarter of it, then 10% of that; Dec 14: too quiet to hear on iPhone, tried 10% and 70%, user heard 70% and chose "make it at 25%", then "make it even 70% lower") (Web Audio; browsers only allow it after a first tap on the page)
 const SND={ctx:null,buf:null,vol:.06};// Dec 21: "Decrease timeframe wheel click sound by 60%" (was .075); Dec 23: "Double th volume of timeframe wheel sound tick" (.03 to .06)
-function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
-    try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}// same sound as India Gann: 22 ms, 2.2 kHz, respects the silent switch
+/* Dec 31: YouTube stopped when the site opened on iPhone and iPad ("the YouTube video stays like it stops playing"): iOS gives the page
+   its own sound session as soon as audio starts, so the "mix with other sound" setting is made before any audio, the tick sound wakes
+   only when a wheel is touched, and it sleeps again 1.5 s after the last tick or when the app is hidden */
+try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}
+let sndT=0;const sndSleep=()=>{clearTimeout(sndT);try{if(SND.ctx&&SND.ctx.state==="running")SND.ctx.suspend().catch(()=>{})}catch(e){}};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)sndSleep()});
+function sndInit(){try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;try{if(navigator.audioSession)navigator.audioSession.type="ambient"}catch(e){}const c=SND.ctx=new A(),n=Math.floor(c.sampleRate*.022),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
+    /* same sound as India Gann: 22 ms, 2.2 kHz, respects the silent switch */
     for(let i=0;i<n;i++){const t=i/c.sampleRate;d[i]=(Math.sin(2*Math.PI*2200*t)*.7+(Math.random()*2-1)*.3)*Math.exp(-t*320)}SND.buf=b}
   if(SND.ctx.state!=="running")SND.ctx.resume().catch(()=>{})}catch(e){}}
-["pointerdown","touchend","click","keydown"].forEach(k=>document.addEventListener(k,sndInit,{capture:true,passive:true}));
-function tickSnd(){const c=SND.ctx;if(!c||!SND.buf||c.state!=="running")return;try{const s=c.createBufferSource(),g=c.createGain();g.gain.value=SND.vol;s.buffer=SND.buf;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+["pointerdown","touchend","click","keydown"].forEach(k=>document.addEventListener(k,e=>{if(k==="keydown"||(e.target.closest&&e.target.closest(".cg-wheel")))sndInit()},{capture:true,passive:true}));
+function tickSnd(){const c=SND.ctx;if(!c||!SND.buf)return;if(c.state!=="running")c.resume().catch(()=>{});clearTimeout(sndT);sndT=setTimeout(sndSleep,1500);if(c.state!=="running")return;try{const s=c.createBufferSource(),g=c.createGain();g.gain.value=SND.vol;s.buffer=SND.buf;s.connect(g);g.connect(c.destination);s.start()}catch(e){}}
 function hap(){try{if(navigator.vibrate&&navigator.vibrate(8))return;const l=q(".wh-hap");if(l)l.click()}catch(e){}}
 function buzz(){tickSnd();// a light tick on each step: vibration on Android; on iPhone (iOS 18+) Safari ticks when a switch control is toggled, so we toggle a hidden one
   hap()}
