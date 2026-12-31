@@ -561,7 +561,8 @@ function lvlLevels(inst){if(RP.on)return[];/* replay: Key levels off ("For the k
   let kb=BIG;if(bg>0){const r1=BIG.filter(x=>x.ag<=1||nearP(x.p)||!(x.hl&&BIG.some(y=>!y.hl&&y.ci===x.ci&&y.s===x.s&&Math.abs(y.p-x.p)<=y.p*bg/2&&!nearP(y.p))))/* Dec 28: a high or low gives way to its own period's open or close only within 0.5% ("make it a 0.5% rule instead of 1%") */;
     const ord=r1.slice().sort((x,y)=>RK[y.ci]-RK[x.ci]||x.ag-y.ag||(x.hl?1:0)-(y.hl?1:0));kb=[];
     const kd=l=>l.hl?l.lab.slice(-1):"OC";/* Dec 28: only like lines compete ("I also don't want to hide that"): a high gives way only to a high, a low to a low, an open or close to an open or close */
-    for(const x of ord){if(x.ci!==4&&x.ag>1&&kb.some(k=>kd(k)===kd(x)&&Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*(!x.hl&&!k.hl?bg/2:bg)&&(RK[k.ci]>RK[x.ci]||(k.ci===x.ci&&k.s!==x.s))))continue;kb.push(x)}}
+    /* Dec 31: two highs or two lows of the same chip both from the last 3 periods give way only within 0.5% ("apply this 0.5% rule to the latest 3 lines only ... If now the week 5 is near that price, then we won't show it") */
+    for(const x of ord){if(x.ci!==4&&x.ag>1&&kb.some(k=>kd(k)===kd(x)&&Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*(!x.hl&&!k.hl||(k.ci===x.ci&&k.ag<=3&&x.ag<=3)?bg/2:bg)&&(RK[k.ci]>RK[x.ci]||(k.ci===x.ci&&k.s!==x.s))))continue;kb.push(x)}}
   const cg=Math.max(0,+(p.cGap==null||p.cGap===.25||p.cGap===1?.33:p.cGap))/100,keep=kb.slice();
   for(const x of DAY.slice().sort((x,y)=>(y.op1?1:0)-(x.op1?1:0)||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)))if(cg<=0||x.op1||!keep.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*cg))keep.push(x);
   chip.length=0;chip.push(...keep);for(const x of chip)if(x.ci===0)x.op=.3;/* Dec 29: every D chip line and its label at 30% ("make it ... 30% because it is too dark. Make it very light") */
