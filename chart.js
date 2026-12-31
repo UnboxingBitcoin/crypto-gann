@@ -819,7 +819,7 @@ async function day(){// 24h change for the header
 /* ---------- legend & header ---------- */
 function valAt(inst,k,i){const r=inst._r;if(!r||!r.plots[k])return null;const v=r.plots[k].d[i];return v==null||!isFinite(v)?null:v}
 function fmtV(inst,v){if(v==null)return"–";if(inst._pane===0)return fp(v);const a=Math.abs(v);return a>=1e5?fv(v):v.toFixed(a>=1?2:a>=.01?4:6)}
-function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
+function indRow(inst,i,top){const d=DEF(inst.id);if(!d)return"";
   const gear=`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
   if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"],["Q","PQ"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
@@ -827,7 +827,7 @@ function indRow(inst,i){const d=DEF(inst.id);if(!d)return"";
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instCD(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
-  if(inst._pane){const up='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',dn='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if(inst._pane&&!top){const up='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',dn='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     // each lower panel: ⌃ folds its row to the name (Invert is the chart's own button and flips every panel)
     if(inst.fold)return`<div class="lg-r" data-u="${inst.u}"><button class="lg-b lg-fold" data-pfold="${inst.u}" aria-label="Show ${esc(instName(inst))}">${dn}<span>${esc(instName(inst))}</span></button></div>`;
     return`<div class="lg-r${inst.hide?" off":""}" data-u="${inst.u}"><span class="nm">${esc(instName(inst))}</span>${inst.hide?"":vs}${gear}<button class="lg-b lg-fold" data-pfold="${inst.u}" aria-label="Fold ${esc(instName(inst))}">${up}</button></div>`}
@@ -863,14 +863,14 @@ function legend(p){
   // ("Remove that line entirely. Funding should be in the second line"); .lg-x shows only in that layout (style.css)
   const fx=frLeg().replace(/^ · /,""),ix=S.inv?'<span class="inv">Inverted</span>':"";
   let h=`<div class="lg1">${tf().l} · ${CH.src||""}${frLeg()}${S.inv?' · <span class="inv">Inverted</span>':""}</div><div class="lg2 ${cls}"><span>O<i>${fp(b.open)}</i></span><span>H<i>${fp(b.high)}</i></span><span>L<i>${fp(b.low)}</i></span><span>C<i>${cRoll(el,b,i,p)}</i></span><span><i>${ch>=0?"+":""}${(ch*100).toFixed(2)}%</i></span>${fx||ix?`<span class="lg-x">${fx}${fx&&ix?" · ":""}${ix}</span>`:""}</div>`;
-  const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"});
+  /* Dec 31: lower-panel indicators (RSI, MACD) are listed here too, under the chart's own, and no longer over their panel ("move it to
+     the top left only on the main charts ... that RSI label on the RSI panel ... it is a little bit hiding the RSI graphs") */
+  const main=S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group!=="pane"}).concat(S.inds.filter(x=>{const d=DEF(x.id);return d&&d.group==="pane"}));
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
-    :`<div class="lg-ind">${main.map(x=>indRow(x,i)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
+    :`<div class="lg-ind">${main.map(x=>indRow(x,i,1)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
   morph(el,h)// unchanged text is left alone
-  // one small legend at the top of each lower panel
+  // the small legends over the lower panels are gone (Dec 31, see above); any left from before are removed
   const plot=q(".cg-plot"),out=[];
-  if(CH.chart&&CH.panes){const ps=CH.chart.panes(),tops=paneTops();
-    for(const inst of S.inds){if(!inst._pane||!ps[inst._pane])continue;out.push([tops[inst._pane]+4,indRow(inst,i)])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
   if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,x])=>{const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
   else out.forEach(([t,x],k)=>{const d=old[k];if(d.style.top!==t+"px")d.style.top=t+"px";morph(d,x)});
