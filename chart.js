@@ -565,7 +565,7 @@ function lvlLevels(inst){if(RP.on)return[];/* replay: Key levels off ("For the k
     for(const x of ord){if(x.ci!==4&&x.ag>1&&kb.some(k=>kd(k)===kd(x)&&Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*(!x.hl&&!k.hl||(k.ci===x.ci&&k.ag<=3&&x.ag<=3)?bg/2:bg)&&(RK[k.ci]>RK[x.ci]||(k.ci===x.ci&&k.s!==x.s))))continue;kb.push(x)}}
   const cg=Math.max(0,+(p.cGap==null||p.cGap===.25||p.cGap===1?.33:p.cGap))/100,keep=kb.slice();
   for(const x of DAY.slice().sort((x,y)=>(y.op1?1:0)-(x.op1?1:0)||x.ag-y.ag||(y.hl?1:0)-(x.hl?1:0)))if(cg<=0||x.op1||!keep.some(k=>Math.abs(k.p-x.p)<=Math.max(k.p,x.p)*cg))keep.push(x);
-  chip.length=0;chip.push(...keep);for(const x of chip)if(x.ci===0)x.op=.3;/* Dec 29: every D chip line and its label at 30% ("make it ... 30% because it is too dark. Make it very light") */
+  chip.length=0;chip.push(...keep);for(const x of chip)if(x.ci===0){x.op=.3;if(x.cur){x.cc="#4fc3f7";x.op=.7}}/* Dec 31: today's D chip lines light blue ("for the today's level make it a light blue"); older days keep the D colour *//* Dec 29: every D chip line and its label at 30% ("make it ... 30% because it is too dark. Make it very light") */
   // a Lvl1/2/3 line at the same price as a chip line is left out, so the label shows once
   return base.filter(x=>!chip.some(y=>Math.abs(y.p-x.p)<=Math.abs(x.p)*1e-6)).concat(chip)}
 // the chart candle where a level's period starts: the last candle that opened at or before it (-1: before the loaded candles)
@@ -584,7 +584,7 @@ class KeyPrim{
     target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,verticalPixelRatio:vr,horizontalPixelRatio:hr})=>{
       x.font=`400 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="bottom";// thin text (Dec 22: "Keep it 1x pixel thickness")
       const pts=this.lv.map(l=>({l,y:s.priceToCoordinate(l.p)})).filter(a=>a.y!=null).sort((a,b)=>a.y-b.y||b.l.ci-a.l.ci);let lastY=-1e9;const labs=[];
-      for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
+      for(const a of pts){const l=a.l,Y=Math.round(a.y*vr);if(Y<-2||Y>m.height+2)continue;const c=lvlCol(l.cc||instC(inst,l.ci)),w=Math.max(1,Math.round(vr*instW(inst,l.ci,1)));
         const hh=dk&&(c.h==="#000000"||c.h==="rgb(0,0,0)")?"#ffffff":c.h;x.globalAlpha=l.op!=null?l.op:Math.max(.05,c.a*(l.cur?.5:1)*(l.fa||1));/* this period's lines at half; this week's daily opens at 30% */x.fillStyle=hh;
         const X0=l.i<0?0:(()=>{const c=lx(l.i);return c==null?(l.i<CH.bars.length/2?0:m.width):Math.max(0,Math.round(c*hr))})();if(X0>=m.width)continue;
         x.fillRect(X0,Y-Math.floor(w/2),m.width-X0,w);// filled on the device pixel grid like the Cubes lines: a crisp 1 px line, not a 2 px blur
