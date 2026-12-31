@@ -1564,7 +1564,8 @@ const DTOOLS=[
   ["vline","Vertical line",1,'<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'],
   ["rect","Rectangle",2,'<rect x="4" y="6" width="16" height="12" rx="1"/>'],
   ["fib","Fib retracement",2,'<path d="M3 5h18M3 9.5h18M3 13h18M3 19h18" /><path d="M5 19L19 5" stroke-dasharray="2 2"/>'],
-  ["measure","Date and price range",2,'<path d="M5 19V5M5 5h4M5 19h4M15 9l3-3 3 3M18 6v12M15 15l3 3 3-3"/>'],
+  /* Dec 31: the two tools apart ("date tool only shows me the number of bars and days and weeks and months ... the second tool, which only measures the percentage, just gives me the percentage, whether up or down") */
+  ["measure","Price range",2,'<path d="M5 19V5M5 5h4M5 19h4M15 9l3-3 3 3M18 6v12M15 15l3 3 3-3"/>'],
   // Dec 21: "just like percentage check tool ... give one tool to measure time ... between candles in minutes hours days weeks and all"
   ["tmeasure","Date range",2,'<circle cx="12" cy="13" r="6.5"/><path d="M12 9.5V13l2.4 1.6M9.5 3.5h5M3 13h2M19 13h2"/>'],
   ["text","Text",1,'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>']];
@@ -1665,13 +1666,13 @@ class DrawPrim{
         else if(d.type==="measure"){const p0=d.pts[0].p,p1=d.pts[1].p,ch=p1-p0,up=ch>=0,col=up?"#089981":"#f23645",R=rngInfo(d),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
           x.fillStyle=alpha(col,.16);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();x.moveTo(mx,a[1]);x.lineTo(mx,b[1]);x.moveTo(a[0],my);x.lineTo(b[0],my);
           const dy=b[1]>=a[1]?1:-1,dx=b[0]>=a[0]?1:-1;if(Math.abs(b[1]-a[1])>12){x.moveTo(mx-4,b[1]-dy*6);x.lineTo(mx,b[1]);x.lineTo(mx+4,b[1]-dy*6)}if(Math.abs(b[0]-a[0])>12){x.moveTo(b[0]-dx*6,my-4);x.lineTo(b[0],my);x.lineTo(b[0]-dx*6,my+4)}x.stroke();
-          rngBox(x,[`${up?"+":""}${fp(ch)} (${up?"+":""}${(ch/p0*100).toFixed(2)}%)`,R.span,R.dates].concat(R.vol?[R.vol]:[]),mx,up?Math.min(a[1],b[1]):Math.max(a[1],b[1]),!up,col,m)}
+          rngBox(x,[`${up?"+":""}${(ch/p0*100).toFixed(2)}%`],mx,up?Math.min(a[1],b[1]):Math.max(a[1],b[1]),!up,col,m)}
         else if(d.type==="tmeasure"){// TradingView's Date range: a blue band between two edge lines, an arrow across, the label under it
           const col="#2962ff",R=rngInfo(d),my=(a[1]+b[1])/2,dir=b[0]>=a[0]?1:-1;
           x.fillStyle=alpha(col,.12);x.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);x.strokeStyle=col;x.lineWidth=1;x.beginPath();
           x.moveTo(a[0],a[1]);x.lineTo(a[0],b[1]);x.moveTo(b[0],a[1]);x.lineTo(b[0],b[1]);x.moveTo(a[0],my);x.lineTo(b[0],my);
           if(Math.abs(b[0]-a[0])>12){x.moveTo(b[0]-dir*6,my-4);x.lineTo(b[0],my);x.lineTo(b[0]-dir*6,my+4)}x.stroke();
-          rngBox(x,[R.span,R.dates].concat(R.vol?[R.vol]:[]),(a[0]+b[0])/2,Math.max(a[1],b[1]),true,col,m)}
+          rngBox(x,[R.span],(a[0]+b[0])/2,Math.max(a[1],b[1]),true,col,m)}
         else if(d.type==="text"){const fs=d.fs||13;x.textBaseline="bottom";x.font=dFont(d,fs);const tw=x.measureText(d.text||"").width;
           x.globalAlpha=1;x.fillStyle=alpha(bg.startsWith("#")?bg:"#ffffff",.8);x.fillRect(a[0]-3,a[1]-fs-5,tw+6,fs+7);x.globalAlpha=d.o??1;x.fillStyle=c;x.fillText(d.text||"",a[0],a[1]);x.font="600 11px -apple-system,BlinkMacSystemFont,Roboto,sans-serif"}
         if(d.text&&d.type!=="text"&&!d._pre)dText(x,d,P,m,c);
