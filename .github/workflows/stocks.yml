@@ -1,0 +1,35 @@
+name: Stocks
+# Stock candles for the Chart tab (scripts/stocks.py), from Yahoo Finance, written to the "stocks" branch.
+# Every 15 minutes while Tokyo/Seoul (00:00–07:00 UTC) and New York (13:00–21:00 UTC) trade, Monday to Friday, and once after the US close.
+on:
+  schedule:
+    - cron: "*/15 0-6 * * 1-5"
+    - cron: "*/15 13-20 * * 1-5"
+    - cron: "20 22 * * 1-5"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: stocks
+jobs:
+  stocks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions: { contents: write }
+    env:
+      REPO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: code }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q yfinance pandas
+      - name: Candles
+        run: |
+          git clone -q --depth 1 -b stocks "$REPO" out 2>/dev/null || mkdir out
+          rm -rf out/.git
+          python code/scripts/stocks.py out
+      - name: Publish
+        run: |
+          cd out && git init -q -b stocks && git config user.name "gann-bot" && git config user.email "gann-bot@users.noreply.github.com"
+          git add -A && git commit -qm "Stocks $(date -u +%FT%H:%MZ)" && git push -fq "$REPO" stocks
+          du -sh s
