@@ -249,7 +249,7 @@ const pxFmt=()=>{const l=CH.bars.length?CH.bars[CH.bars.length-1].close:1000;ret
 const DOT={crosshairMarkerRadius:1.5,crosshairMarkerBorderWidth:0};
 function mainSeries(){candleCols();
   const L=LightweightCharts,pf=pxFmt();
-  if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}if(CH.dps&&CH.dps.has(CH.main)){try{CH.main.detachPrimitive(CH.dps.get(CH.main))}catch(e){}CH.dps.delete(CH.main)}CH.chart.removeSeries(CH.main);CH.main=null}
+  if(CH.main){if(CH.gp){try{CH.main.detachPrimitive(CH.gp)}catch(e){}}if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}if(CH.ap&&CH.apOn){try{CH.apOn.detachPrimitive(CH.ap)}catch(e){}CH.apOn=null}if(CH.dps&&CH.dps.has(CH.main)){try{CH.main.detachPrimitive(CH.dps.get(CH.main))}catch(e){}CH.dps.delete(CH.main)}CH.chart.removeSeries(CH.main);CH.main=null}
   const t=S.type;let s;
   if(t==="line")s=CH.chart.addSeries(L.LineSeries,{...lineCols(),lineWidth:2,priceFormat:pf,...DOT});
   else if(t==="area")s=CH.chart.addSeries(L.AreaSeries,{...areaCols(),lineWidth:2,priceFormat:pf,...DOT});
@@ -272,7 +272,7 @@ function instC(inst,i){const d=DEF(inst.id);return(inst.c&&inst.c[i])||(d?.color
 /* dark mode: indicator lines are drawn from a bright set, yellow, white, light orange and so on, in line order ("Use bright colour like
    yellow white light orange for rsi and other indicator line in the dark mode", Dec 20). Lines whose colours mean up and down (volume,
    Supertrend, Ichimoku) only turn light. Saved colours don't change. */
-const DPAL=["#ffd600","#ffffff","#ffab40","#80d8ff","#ff80ab","#b9f6ca","#ea80fc","#ffe57f"],DKEEP=new Set(["vol","st","ichi","gann","lvl"]);
+const DPAL=["#ffd600","#ffffff","#ffab40","#80d8ff","#ff80ab","#b9f6ca","#ea80fc","#ffe57f"],DKEEP=new Set(["vol","st","ichi","gann","lvl","astro"]);
 function dBright(inst,i,c){const v=rgbOf(c);if(!v)return c;if(DKEEP.has(inst.id))return cx(c);const h=DPAL[i%DPAL.length],n=parseInt(h.slice(1),16),a=Math.max(.7,v[3]);
   return a>=1?h:`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
 const instCD=(inst,i)=>{const c=instC(inst,i);return colors().dark?dBright(inst,i,c):cx(c)};// the colour as drawn: black turns light in dark mode, white turns dark in light mode
@@ -298,6 +298,7 @@ function clearInds(){// removes every indicator line that is on the chart, also 
   for(const inst of S.inds){inst._s=null;inst._pane=null}
   if(CH.gp&&CH.gpOn){try{CH.gpOn.detachPrimitive(CH.gp)}catch(e){}CH.gpOn=null}
   if(CH.kp&&CH.kpOn){try{CH.kpOn.detachPrimitive(CH.kp)}catch(e){}CH.kpOn=null}
+  if(CH.ap&&CH.apOn){try{CH.apOn.detachPrimitive(CH.ap)}catch(e){}CH.apOn=null}
   try{while(CH.chart.panes().length>1)CH.chart.removePane(CH.chart.panes().length-1)}catch(e){}}
 function buildInds(keep=true){// (re)create every indicator's series and panels, keeping the view where it was
   if(!CH.chart||!CH.main||!window.IND)return;const v=keep?snapView():null;const L=LightweightCharts,c=colors();
@@ -307,6 +308,7 @@ function buildInds(keep=true){// (re)create every indicator's series and panels,
       CH.chart.priceScale("vol",0).applyOptions({scaleMargins:{top:.84,bottom:0}});inst._s=[s];inst._pane=0;continue}
     if(d.id==="lvl"){if(!CH.kp)CH.kp=new KeyPrim();CH.kp.inst=inst;CH.main.attachPrimitive(CH.kp);CH.kpOn=CH.main;inst._pane=0;lvlLoad();continue}
     if(d.id==="gann"){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;inst._pane=0;continue}
+    if(d.id==="astro"){if(!CH.ap)CH.ap=new AstroPrim();CH.ap.inst=inst;CH.main.attachPrimitive(CH.ap);CH.apOn=CH.main;inst._pane=0;astroLoad();continue}
     if(B)compute(inst,B);const r=inst._r,pi=d.group==="pane"?++pane:0;inst._pane=pi;
     let m=0;if(pi&&r)for(const pl of r.plots)for(const v of pl.d)if(v!=null&&isFinite(v)&&Math.abs(v)>m)m=Math.abs(v);
     const pf=pi?fmtFor(m):pxFmt(),ser=[];
@@ -596,6 +598,47 @@ class KeyPrim{
       x.textAlign="left";
       x.setLineDash([]);x.globalAlpha=1})}
 }
+// Jan 2: Astro events (Crypto Gann only). Thin vertical lines from astro.json (Swiss Ephemeris, 2009 to 2030); each kind and planet
+// has its own switch in the settings and all start off, so nothing shows until picked. Moon perigee/apogee only up to 1D (every two
+// weeks, too thick above that). A tap near a line shows its full name and the time in IST.
+const AG={Sun:"\u2609",Moon:"\u263D",Mercury:"\u263F",Venus:"\u2640",Mars:"\u2642",Jupiter:"\u2643",Saturn:"\u2644",Uranus:"\u2645",Neptune:"\u2646",Pluto:"\u2647",Rahu:"\u260A",Ketu:"\u260B",Earth:"\u2295"},
+  AZ="\u2648\u2649\u264A\u264B\u264C\u264D\u264E\u264F\u2650\u2651\u2652\u2653".split(""),AT="\uFE0E",
+  AB={Mercury:"Me",Venus:"Ve",Mars:"Ma",Jupiter:"Ju",Saturn:"Sa",Uranus:"Ur",Neptune:"Ne",Pluto:"Pl",Sun:"Su",Rahu:"Ra",Earth:"Ea"},AOUT=new Set(["Jupiter","Saturn","Uranus","Neptune","Pluto"]),
+  ASN=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"],
+  ACOL={R:"#e53935",D:"#2e7d32",Cout:"#8e24aa",Cin:"#ef6c00",It:"#1e88e5",Is:"#00897b",Ph:"#8d6e63",Ah:"#8d6e63",Pg:"#3949ab",Ag:"#78909c",Es:"#f9a825",El:"#7e57c2"};
+const ag=n=>(AG[n]||n)+AT;
+function astroLoad(){if(CH.astroD||CH.astroBusy)return;CH.astroBusy=fetch("astro.json?v=1").then(r=>r.json()).then(d=>{CH.astroD=d.ev||[];if(CH.ap&&CH.ap.req)CH.ap.req()}).catch(()=>{}).finally(()=>{CH.astroBusy=null})}
+function astroEvents(p){const out=[],D=CH.astroD||[],day=((tf()||{}).sec||0)<=86400;
+  for(const e of D){const k=e[1],t=e[0];let c,dash=0,lab,full;
+    if(k==="R"||k==="D"){if(!p["s"+AB[e[2]]]||!(k==="R"?p.sR:p.sD))continue;c=ACOL[k];dash=k==="D";lab=ag(e[2])+(k==="R"?"R":"D");full=e[2]+(k==="R"?" retrograde":" direct")}
+    else if(k==="C"||k==="O"){const out2=AOUT.has(e[2])&&AOUT.has(e[3]);if(!(out2?p.aOut:p.aIn)||!(k==="C"?p.aC:p.aO))continue;c=out2?ACOL.Cout:ACOL.Cin;dash=k==="O";lab=ag(e[2])+(k==="C"?"\u260C":"\u260D")+AT+ag(e[3]);full=e[2]+(k==="C"?" conjunct ":" opposite ")+e[3]}
+    else if(k==="It"||k==="Is"){if(e[2]==="Ketu"||!p["i"+AB[e[2]]]||!(k==="It"?p.iT:p.iS))continue;const to=e[5]?e[3]:e[4];c=ACOL[k];dash=k==="Is";
+      lab=ag(e[2])+AZ[to]+AT+(k==="Is"?"s":"");full=(e[2]==="Rahu"?"Rahu enters "+ASN[to]+" (Ketu "+ASN[(to+6)%12]+")":e[2]+" enters "+ASN[to])+(e[5]?", retrograde":"")+(k==="It"?" (tropical)":" (sidereal)")}
+    else if(k==="Ph"||k==="Ah"){if(!p["o"+AB[e[2]]]||!(k==="Ph"?p.oPh:p.oAh))continue;c=ACOL[k];dash=k==="Ah";lab=ag(e[2])+(k==="Ph"?"Peri":"Aph");full=e[2]+(k==="Ph"?" perihelion":" aphelion")}
+    else if(k==="Pg"||k==="Ag"){if(!day||!(k==="Pg"?p.mPg:p.mAg))continue;c=ACOL[k];dash=k==="Ag";lab=ag("Moon")+(k==="Pg"?"Pg":"Ap");full="Moon "+(k==="Pg"?"perigee":"apogee")}
+    else if(k==="Es"||k==="El"){if(!(k==="Es"?p.eS:p.eL))continue;c=ACOL[k];dash=k==="El";lab=(k==="Es"?ag("Sun"):ag("Moon"))+"Ecl";full=e[2]+(k==="Es"?" solar eclipse":" lunar eclipse")}
+    else continue;out.push({t,c,dash,lab,full})}
+  return out}
+const istTxt=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" IST";
+class AstroPrim{
+  constructor(){const self=this;this.ev=[];this.hit=[];this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t,0)})};this.pl={zOrder:()=>"top",renderer:()=>({draw:t=>self.draw(t,1)})}}/* lines behind the candles, labels in front so volume bars don't hide them */
+  attached(x){this.series=x.series;this.req=x.requestUpdate}detached(){this.series=null;this.req=null;this.hit=[]}
+  updateAllViews(){if(!this.inst){this.ev=[];return}const k=[CH.astroD&&CH.astroD.length,S.tf,JSON.stringify(this.inst.p||0)];
+    if(!this.k||k.some((v,i)=>v!==this.k[i])){this.k=k;this.ev=CH.astroD?astroEvents(instP(this.inst)):[]}}
+  paneViews(){return[this.pv,this.pl]}
+  draw(target,top){const inst=this.inst;if(!top)this.hit=[];if(!inst||!this.ev.length||!CH.bars.length)return;const p=instP(inst),dk=colors().dark;
+    target.useBitmapCoordinateSpace(({context:x,bitmapSize:m,horizontalPixelRatio:hr,verticalPixelRatio:vr})=>{
+      x.font=`500 ${Math.round(10*vr)}px -apple-system,BlinkMacSystemFont,Roboto,sans-serif`;x.textBaseline="top";x.textAlign="left";
+      const rows=[-1e9,-1e9,-1e9],W=m.width/hr;
+      for(const e of this.ev){const l=tToL(e.t);if(l==null||l<-.5)continue;const X=lx(l);if(X==null||X<0||X>W)continue;
+        const px=Math.round(X*hr)+.5;
+        if(!top){x.globalAlpha=.6;x.strokeStyle=e.c;x.lineWidth=Math.max(1,Math.round(hr));x.setLineDash(e.dash?[4*vr,3*vr]:[]);x.beginPath();x.moveTo(px,0);x.lineTo(px,m.height);x.stroke();this.hit.push({x:X,e});continue}
+        if(p.lab){const w=x.measureText(e.lab).width/hr;const r=rows.findIndex(v=>X-v>4);if(r>=0){rows[r]=X+3+w;const ty=m.height-Math.round((16+r*13)*vr);x.globalAlpha=.85;x.fillStyle=colors().bg;x.fillRect(px+2*hr,ty-Math.round(1*vr),Math.ceil((w+2)*hr),Math.round(12*vr));x.globalAlpha=1;x.fillStyle=e.c;x.fillText(e.lab,px+3*hr,ty)/* at the bottom, clear of the legend at the top left */}}}
+      x.setLineDash([]);x.globalAlpha=1})}
+}
+function astroTap(p){const a=CH.ap;if(!a||!a.inst||a.inst.hide||!p||!p.point||!a.hit.length)return false;let b=null,bd=9;
+  for(const h of a.hit){const d=Math.abs(h.x-p.point.x);if(d<bd){bd=d;b=h}}if(!b)return false;
+  const same=a.hit.filter(h=>Math.abs(h.x-b.x)<2).map(h=>h.e.full);toast([...new Set(same)].join(" · ")+" · "+istTxt(b.e.t));return true}
 class GannPrim{
   constructor(){this.lv=[];const self=this;
     this.pv={zOrder:()=>"bottom",renderer:()=>({draw:t=>self.draw(t)})};}
@@ -825,6 +868,8 @@ function indRow(inst,i,top){const d=DEF(inst.id);if(!d)return"";
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
   if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${gColI(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
+  if(inst.id==="astro"){const p=instP(inst),on=[["s",ACOL.R],["a",ACOL.Cout],["i",ACOL.It],["o",ACOL.Ph],["m",ACOL.Pg],["e",ACOL.Es]].filter(([g])=>Object.keys(p).some(k=>k[0]===g&&/^[a-z][A-Z]/.test(k)&&!["sR","sD","aC","aO","iT","iS","oPh","oAh"].includes(k)&&p[k])).map(([,c])=>`<i class="dot" style="background:${c}"></i>`).join("");
+    return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Astro</span>${on}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instCD(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
   if(inst._pane&&!top){const up='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',dn='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -935,9 +980,9 @@ function gannAttach(){// Cubes & Squares only draws on top of the candles, so tu
   const inst=S.inds.find(x=>x.id==="gann"&&!x.hide);
   if(inst){if(!CH.gp)CH.gp=new GannPrim();CH.gp.inst=inst;inst._pane=0;CH.main.attachPrimitive(CH.gp);CH.gpOn=CH.main;CH.gp.req&&CH.gp.req()}}
 function addInd(id){const d=DEF(id);if(!d)return;if(id==="gann"&&!CH.ac)S.gannAuto=0;
-  if(id==="gann"||id==="vol"||id==="lvl"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed(id);return ex}}
+  if(id==="gann"||id==="vol"||id==="lvl"||id==="astro"){const ex=S.inds.find(x=>x.id===id);if(ex){ex.hide=false;changed(id);if(id==="astro")setTimeout(()=>openSettings(ex.u),60);return ex}}
   const inst={u:uid++,id};if(id==="gann"&&S.gannP){inst.p={...S.gannP.p};inst.c=S.gannP.c&&[...S.gannP.c];if(S.gannP.cD)inst.cD=[...S.gannP.cD]}
-  S.inds.push(inst);changed(id);return inst}
+  S.inds.push(inst);changed(id);if(id==="astro")setTimeout(()=>openSettings(inst.u),60);/* nothing shows until picked, so its switches open straight away */return inst}
 function removeInd(u){const i=S.inds.findIndex(x=>x.u===u);if(i<0)return;const x=S.inds[i];
   if(x.id==="gann"){if(!CH.ac)S.gannAuto=0;S.gannP={p:x.p,c:x.c,cD:x.cD}}S.inds.splice(i,1);changed(x.id);if(q(".cg-sheet"))renderPicker()}
 function sheet(title,body,wide){const re=!!q(".cg-sheet");closeSheet(true);const w=document.createElement("div");w.className="cg-sheet"+(re?" re":"");
@@ -1046,6 +1091,16 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     h+=`<div class="st-g">Colour and thickness</div>`+d.cnames.map((n,ci)=>`<label class="st-r"><span>${esc(n)}</span>${swatch(ci,instC(inst,ci),n+" colour")}${wSel(ci,instW(inst,ci,1))}</label>`+opRow(inst,ci,n)).join("");
     h+=d.params.filter(x=>!x.b).map(nx=>`<label class="st-r"><span>${esc(nx.l)}</span><input type="number" inputmode="decimal" data-k="${nx.k}" value="${p[nx.k]}" min="${nx.min}" max="${nx.max}" step="${nx.step}"></label>`).join("");
     h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label>`;
+  }else if(d.id==="astro"){
+    const ch=(k,t)=>`<label class="as-c"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${t}</span></label>`,row=a=>`<div class="as-g">${a.map(([k,t])=>ch(k,t)).join("")}</div>`,
+      pl=(pre,ns)=>row(ns.map(n=>[pre+AB[n],ag(n)+" "+(n==="Rahu"?"Rahu / Ketu":n)]));
+    h+=`<div class="st-g">Retrograde and direct</div>`+row([["sR","Retrograde"],["sD","Direct"]])+pl("s",["Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto"]);
+    h+=`<div class="st-g">Conjunctions and oppositions</div>`+row([["aC","\u260C"+AT+" Conjunction"],["aO","\u260D"+AT+" Opposition"]])+row([["aOut","Outer planets "+["Jupiter","Saturn","Uranus","Neptune","Pluto"].map(ag).join("")],["aIn","With inner planets"]]);
+    h+=`<div class="st-g">Sign changes</div>`+row([["iT","Tropical"],["iS","Sidereal (Lahiri)"]])+pl("i",["Sun","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Rahu"]);
+    h+=`<div class="st-g">Perihelion and aphelion</div>`+row([["oPh","Perihelion"],["oAh","Aphelion"]])+pl("o",["Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus"]);
+    h+=`<div class="st-g">Moon (1D and below)</div>`+row([["mPg","Perigee"],["mAg","Apogee"]]);
+    h+=`<div class="st-g">Eclipses</div>`+row([["eS","Solar"],["eL","Lunar"]]);
+    h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label><div class="as-n">Tap near a line to see its name and time (IST). Solid lines: retrograde, conjunction, tropical, perihelion, perigee, solar eclipse. Dashed: direct, opposition, sidereal, aphelion, apogee, lunar eclipse.</div>`;
   }else if(d.id==="gann"){
     const dkm=colors().dark;// colours and cube opacities shown and changed are the ones for the mode in use
     h+=`<div class="st-g">Levels${dkm?" (dark mode colours)":""}</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${swatch(ci,cJoin(cParse(gColI(inst,ci)).h,gOpI(p,Math.min(ci,3))),d.cnames[ci]+" colour")}</label>`).join("");
@@ -2050,7 +2105,7 @@ function create(){
     // while the chart is being moved, the legend waits until it stops (rebuilding it on every frame cost more than drawing the chart)
     if(performance.now()-(CH.panAt||0)<160){clearTimeout(CH.lgT);CH.lgT=setTimeout(()=>{lgK="";legend(cmP)},180)}
     else if(k!==lgK){lgK=k;legend(p)}if(window.cgAlerts)cgAlerts.cross(p)})});
-  CH.chart.subscribeClick(p=>{if(RP.pick&&p&&p.time!=null&&CH.byTime.has(p.time)){const b=CH.bars[CH.byTime.get(p.time)];RP.pick=false;rpStart(b.ot);return}if(window.cgAlerts)cgAlerts.tap(p)});
+  CH.chart.subscribeClick(p=>{if(RP.pick&&p&&p.time!=null&&CH.byTime.has(p.time)){const b=CH.bars[CH.byTime.get(p.time)];RP.pick=false;rpStart(b.ot);return}if(!(D&&D.tool)&&astroTap(p))return;if(window.cgAlerts)cgAlerts.tap(p)});
   CH.chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(!r)return;CH.panAt=performance.now();
     q("#cg-latest").classList.toggle("on",r.to<CH.bars.length-3);
     if(r.from<60)loadOlder()});
@@ -2211,7 +2266,7 @@ async function catchUp(){// back on the tab: fill in bars missed while away, kee
   if(g===CH.gen){startLive();day()}}
 function close(){CH.on=false;try{q("#cg-card").classList.remove("drawing");setTool(null);D.sel=null}catch(e){}document.body.classList.remove("wide");setFull(false);closeSheet();stopLive();document.title="Crypto Gann"}
 // for nostr-sync.js: shared helpers, and applying settings or drawings that arrived from the relays
-window.CG={S,setTf,closeSheet,rp:{RP,start:t=>rpStart(t),pick:()=>rpPick(),step:d=>rpStep(d),play:()=>rpPlay(),speed:()=>rpSpeed(),exit:()=>rpExit()},kpLabs:()=>(CH.kp&&CH.kp.inst&&!CH.kp.inst.hide&&CH.kp.lv||[]).map(l=>l.lab),gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
+window.CG={S,setTf,addInd:id=>addInd(id),astro:()=>CH.ap&&{n:CH.ap.ev.length,hit:CH.ap.hit.length,labs:CH.ap.ev.slice(0,3).map(e=>e.lab)},closeSheet,rp:{RP,start:t=>rpStart(t),pick:()=>rpPick(),step:d=>rpStep(d),play:()=>rpPlay(),speed:()=>rpSpeed(),exit:()=>rpExit()},kpLabs:()=>(CH.kp&&CH.kp.inst&&!CH.kp.inst.hide&&CH.kp.lv||[]).map(l=>l.lab),gTier,gLv:()=>{const g=S.inds.find(x=>x.id==="gann"&&!x.hide);return g?[...new Set(gannLevels(g).map(x=>x.ci))].sort():null},quiet,toast,sheet,h2el,esc,
   ref:()=>({chart:CH.chart,main:CH.main,sym:S.sym,last:CH.bars.length?CH.bars[CH.bars.length-1].close:null,drawing:!!(D.tool||D.pend)}),
   apply(w,key){if(w==="d"){if(key===dkey()){dload();D.sel=null;D.pend=null;histReset();if(CH.chart){drawUI();redraw()}}return}
     const tf1=S.tf,tf0=window.CG._tf;norm();uid=Math.max(uid,...S.inds.map(x=>x.u||0))+1;
