@@ -605,19 +605,34 @@ const AG={Sun:"\u2609",Moon:"\u263D",Mercury:"\u263F",Venus:"\u2640",Mars:"\u264
   AZ="\u2648\u2649\u264A\u264B\u264C\u264D\u264E\u264F\u2650\u2651\u2652\u2653".split(""),AT="\uFE0E",
   AB={Mercury:"Me",Venus:"Ve",Mars:"Ma",Jupiter:"Ju",Saturn:"Sa",Uranus:"Ur",Neptune:"Ne",Pluto:"Pl",Sun:"Su",Rahu:"Ra",Earth:"Ea"},AOUT=new Set(["Jupiter","Saturn","Uranus","Neptune","Pluto"]),
   ASN=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"],
-  ACOL={R:"#e53935",D:"#2e7d32",Cout:"#8e24aa",Cin:"#ef6c00",It:"#1e88e5",Is:"#00897b",Ph:"#8d6e63",Ah:"#8d6e63",Pg:"#3949ab",Ag:"#78909c",Es:"#f9a825",El:"#7e57c2"};
+  /* Jan 2: every line turned on gets its own colour ("for everything there should be different color"), handed out in menu order */
+  APAL=["#e53935","#1e88e5","#43a047","#fb8c00","#8e24aa","#00acc1","#d81b60","#6d4c41","#3949ab","#7cb342","#f4511e","#5e35b1","#00897b","#c0ca33","#546e7a","#ec407a","#039be5","#ffb300","#8d6e63","#26a69a"],
+  ASPG={0:"\u260C",180:"\u260D",90:"\u25A1",120:"\u25B3",60:"\u26B9"},ASPN={0:"conjunct",180:"opposite",90:"square",120:"trine",60:"sextile"},
+  ASPD={0:[],180:[6,4],90:[2,3],120:[8,3,2,3],60:[1,4]},A9=["Sun","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto"];
 const ag=n=>(AG[n]||n)+AT;
-function astroLoad(){if(CH.astroD||CH.astroBusy)return;CH.astroBusy=fetch("astro.json?v=1").then(r=>r.json()).then(d=>{CH.astroD=d.ev||[];if(CH.ap&&CH.ap.req)CH.ap.req()}).catch(()=>{}).finally(()=>{CH.astroBusy=null})}
-function astroEvents(p){const out=[],D=CH.astroD||[],day=((tf()||{}).sec||0)<=86400;
-  for(const e of D){const k=e[1],t=e[0];let c,dash=0,lab,full;
-    if(k==="R"||k==="D"){if(!p["s"+AB[e[2]]]||!(k==="R"?p.sR:p.sD))continue;c=ACOL[k];dash=k==="D";lab=ag(e[2])+(k==="R"?"R":"D");full=e[2]+(k==="R"?" retrograde":" direct")}
-    else if(k==="C"||k==="O"){const out2=AOUT.has(e[2])&&AOUT.has(e[3]);if(!(out2?p.aOut:p.aIn)||!(k==="C"?p.aC:p.aO))continue;c=out2?ACOL.Cout:ACOL.Cin;dash=k==="O";lab=ag(e[2])+(k==="C"?"\u260C":"\u260D")+AT+ag(e[3]);full=e[2]+(k==="C"?" conjunct ":" opposite ")+e[3]}
-    else if(k==="It"||k==="Is"){if(e[2]==="Ketu"||!p["i"+AB[e[2]]]||!(k==="It"?p.iT:p.iS))continue;const to=e[5]?e[3]:e[4];c=ACOL[k];dash=k==="Is";
-      lab=ag(e[2])+AZ[to]+AT+(k==="Is"?"s":"");full=(e[2]==="Rahu"?"Rahu enters "+ASN[to]+" (Ketu "+ASN[(to+6)%12]+")":e[2]+" enters "+ASN[to])+(e[5]?", retrograde":"")+(k==="It"?" (tropical)":" (sidereal)")}
-    else if(k==="Ph"||k==="Ah"){if(!p["o"+AB[e[2]]]||!(k==="Ph"?p.oPh:p.oAh))continue;c=ACOL[k];dash=k==="Ah";lab=ag(e[2])+(k==="Ph"?"Peri":"Aph");full=e[2]+(k==="Ph"?" perihelion":" aphelion")}
-    else if(k==="Pg"||k==="Ag"){if(!day||!(k==="Pg"?p.mPg:p.mAg))continue;c=ACOL[k];dash=k==="Ag";lab=ag("Moon")+(k==="Pg"?"Pg":"Ap");full="Moon "+(k==="Pg"?"perigee":"apogee")}
-    else if(k==="Es"||k==="El"){if(!(k==="Es"?p.eS:p.eL))continue;c=ACOL[k];dash=k==="El";lab=(k==="Es"?ag("Sun"):ag("Moon"))+"Ecl";full=e[2]+(k==="Es"?" solar eclipse":" lunar eclipse")}
-    else continue;out.push({t,c,dash,lab,full})}
+function astroLoad(){if(CH.astroD||CH.astroBusy)return;CH.astroBusy=fetch("astro.json?v=2").then(r=>r.json()).then(d=>{CH.astroD=d.ev||[];if(CH.ap&&CH.ap.req)CH.ap.req()}).catch(()=>{}).finally(()=>{CH.astroBusy=null})}
+function astroPlanets(p){return A9.filter(n=>p["a"+AB[n]])}
+function astroPair(p,a,b){const P=astroPlanets(p);if(!P.length)return false;if(P.length===1)return a===P[0]||b===P[0];return P.includes(a)&&P.includes(b)}
+// the lines turned on, in menu order, each with its own colour; chips show the colour of their lines
+function astroCols(p){const keys=[],dk=colors().dark,add=k=>{if(!keys.includes(k))keys.push(k)};
+  if(p.sR||p.sD)for(const n of["Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto"])if(p["s"+AB[n]])add("s"+n);
+  if([0,180,90,120,60].some(a=>p["a"+a])){const P=astroPlanets(p);if(P.length===1)for(const n of A9){if(n!==P[0])add("a"+[P[0],n].sort().join("|"))}else for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)add("a"+[P[i],P[j]].sort().join("|"))}
+  if(p.iT||p.iS)for(const n of["Sun","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Rahu"])if(p["i"+AB[n]])add("i"+n);
+  if(p.oPh||p.oAh)for(const n of["Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus"])if(p["o"+AB[n]])add("o"+n);
+  if(p.mPg)add("mPg");if(p.mAg)add("mAg");if(p.eS)add("eS");if(p.eL)add("eL");
+  const lite=c=>{if(!dk)return c;const n=parseInt(c.slice(1),16),f=v=>Math.round(v+(255-v)*.25);return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`},M={};keys.forEach((k,i)=>M[k]=lite(APAL[i%APAL.length]));
+  const chip={};for(const k of keys){const m=/^([sio])(.+)$/.exec(k);if(m&&AB[m[2]])chip[m[1]+AB[m[2]]]=M[k]}if(M.mPg)chip.mPg=M.mPg;if(M.mAg)chip.mAg=M.mAg;if(M.eS)chip.eS=M.eS;if(M.eL)chip.eL=M.eL;
+  return{M,chip}}
+function astroEvents(p){const out=[],D=CH.astroD||[],day=((tf()||{}).sec||0)<=86400,{M}=astroCols(p);
+  for(const e of D){const k=e[1],t=e[0];let key,dash=[],lab,full;
+    if(k==="R"||k==="D"){if(!(k==="R"?p.sR:p.sD))continue;key="s"+e[2];dash=k==="D"?[4,3]:[];lab=ag(e[2])+(k==="R"?"R":"D");full=e[2]+(k==="R"?" retrograde":" direct")}
+    else if(k==="A"){if(!p["a"+e[4]]||!astroPair(p,e[2],e[3]))continue;key="a"+e[2]+"|"+e[3];dash=ASPD[e[4]];lab=ag(e[2])+ASPG[e[4]]+AT+ag(e[3]);full=e[2]+" "+ASPN[e[4]]+" "+e[3]}
+    else if(k==="It"||k==="Is"){if(!(k==="It"?p.iT:p.iS))continue;key="i"+e[2];const to=e[3];dash=k==="Is"?[4,3]:[];
+      lab=ag(e[2])+AZ[to]+AT+(k==="Is"?"s":"");full=(e[2]==="Rahu"?"Rahu enters "+ASN[to]+" (Ketu "+ASN[(to+6)%12]+")":e[2]+" enters "+ASN[to])+(e[4]?", retrograde":"")+(k==="It"?" (tropical)":" (sidereal)")}
+    else if(k==="Ph"||k==="Ah"){if(!(k==="Ph"?p.oPh:p.oAh))continue;key="o"+e[2];dash=k==="Ah"?[4,3]:[];lab=ag(e[2])+(k==="Ph"?"Peri":"Aph");full=e[2]+(k==="Ph"?" perihelion":" aphelion")}
+    else if(k==="Pg"||k==="Ag"){if(!day)continue;key="m"+k;lab=ag("Moon")+(k==="Pg"?"Pg":"Ap");full="Moon "+(k==="Pg"?"perigee":"apogee")}
+    else if(k==="Es"||k==="El"){key=k==="Es"?"eS":"eL";lab=(k==="Es"?ag("Sun"):ag("Moon"))+"Ecl";full=e[2]+(k==="Es"?" solar eclipse":" lunar eclipse")}
+    else continue;const c=M[key];if(!c)continue;out.push({t,c,dash,lab,full})}
   return out}
 const istTxt=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})+" IST";
 class AstroPrim{
@@ -632,7 +647,7 @@ class AstroPrim{
       const rows=[-1e9,-1e9,-1e9],W=m.width/hr;
       for(const e of this.ev){const l=tToL(e.t);if(l==null||l<-.5)continue;const X=lx(l);if(X==null||X<0||X>W)continue;
         const px=Math.round(X*hr)+.5;
-        if(!top){x.globalAlpha=.6;x.strokeStyle=e.c;x.lineWidth=Math.max(1,Math.round(hr));x.setLineDash(e.dash?[4*vr,3*vr]:[]);x.beginPath();x.moveTo(px,0);x.lineTo(px,m.height);x.stroke();this.hit.push({x:X,e});continue}
+        if(!top){x.globalAlpha=.6;x.strokeStyle=e.c;x.lineWidth=Math.max(1,Math.round(hr));x.setLineDash(e.dash.map(v=>v*vr));x.beginPath();x.moveTo(px,0);x.lineTo(px,m.height);x.stroke();this.hit.push({x:X,e});continue}
         if(p.lab){const w=x.measureText(e.lab).width/hr;const r=rows.findIndex(v=>X-v>4);if(r>=0){rows[r]=X+3+w;const ty=m.height-Math.round((16+r*13)*vr);x.globalAlpha=.85;x.fillStyle=colors().bg;x.fillRect(px+2*hr,ty-Math.round(1*vr),Math.ceil((w+2)*hr),Math.round(12*vr));x.globalAlpha=1;x.fillStyle=e.c;x.fillText(e.lab,px+3*hr,ty)/* at the bottom, clear of the legend at the top left */}}}
       x.setLineDash([]);x.globalAlpha=1})}
 }
@@ -863,12 +878,12 @@ async function day(){// 24h change for the header
 function valAt(inst,k,i){const r=inst._r;if(!r||!r.plots[k])return null;const v=r.plots[k].d[i];return v==null||!isFinite(v)?null:v}
 function fmtV(inst,v){if(v==null)return"–";if(inst._pane===0)return fp(v);const a=Math.abs(v);return a>=1e5?fv(v):v.toFixed(a>=1?2:a>=.01?4:6)}
 function indRow(inst,i,top){const d=DEF(inst.id);if(!d)return"";
-  const gear=`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
+  const gear=top===2?"":`<button class="lg-b" data-set="${inst.u}" aria-label="Settings">⚙</button><button class="lg-b" data-del="${inst.u}" aria-label="Remove">✕</button>`;
   if(inst.id==="lvl"){const p=instP(inst);const dots=[["D","PD"],["W","PW"],["M","PM"],["Q","PQ"]].map((g,ci)=>p[g[0]]||p[g[1]]?`<i class="dot" style="background:${instC(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Key levels</span>${dots}${gear}</div>`}
   if(inst.id==="gann"){const p=instP(inst);const dots=GT.map(([k,n],ci)=>p[k]?`<i class="dot" style="background:${gColI(inst,ci)}"></i>`:"").join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Cubes &amp; Squares</span>${dots}${gear}</div>`}
-  if(inst.id==="astro"){const p=instP(inst),on=[["s",ACOL.R],["a",ACOL.Cout],["i",ACOL.It],["o",ACOL.Ph],["m",ACOL.Pg],["e",ACOL.Es]].filter(([g])=>Object.keys(p).some(k=>k[0]===g&&/^[a-z][A-Z]/.test(k)&&!["sR","sD","aC","aO","iT","iS","oPh","oAh"].includes(k)&&p[k])).map(([,c])=>`<i class="dot" style="background:${c}"></i>`).join("");
+  if(inst.id==="astro"){const M=astroCols(instP(inst)).M,on=Object.values(M).slice(0,8).map(c=>`<i class="dot" style="background:${c}"></i>`).join("");
     return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Astro</span>${on}${gear}</div>`}
   if(inst.id==="vol")return`<div class="lg-r" data-u="${inst.u}"><span class="nm">Vol</span><i class="${CH.bars[i]&&CH.bars[i].close>=CH.bars[i].open?"u":"d"}">${CH.bars[i]?fv(CH.bars[i].volume):"–"}</i>${gear}</div>`;
   const vs=(inst._r?inst._r.plots:[]).map((pl,k)=>{const v=valAt(inst,k,i);let col=instCD(inst,pl.ci??k);if(pl.t==="hist")col=pl.cs&&pl.cs[i]||col;if(/^#[0-9a-f]{8}$/i.test(col))col=col.slice(0,7);return`<i style="color:${col}">${fmtV(inst,v)}</i>`}).join("");
@@ -914,8 +929,11 @@ function legend(p){
   if(main.length)h+=S.legFold?`<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Show indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${main.length}</button></div>`
     :`<div class="lg-ind">${main.map(x=>indRow(x,i,1)).join("")}<div class="lg-f"><button class="lg-b lg-fold" data-fold aria-label="Hide indicators"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
   morph(el,h)// unchanged text is left alone
-  // the small legends over the lower panels are gone (Dec 31, see above); any left from before are removed
+  // the small legends over the lower panels are gone (Dec 31, see above), except while the crosshair is on the chart: then each lower
+  // panel shows its values at its top left, even with the list folded (Jan 2: "if I move in the crosshair on the line, I should see ...
+  // the numbers of the levels in the left top in the RSI panel. Even if the ... RSI expand button is off")
   const plot=q(".cg-plot"),out=[];
+  if(CH.hover&&CH.chart&&CH.panes){const ps=CH.chart.panes(),tops=paneTops();for(const inst of S.inds){if(!inst._pane||!ps[inst._pane]||inst.hide)continue;out.push([tops[inst._pane]+4,indRow(inst,i,2)])}}
   const old=[...plot.querySelectorAll(".cg-plg")];
   if(old.length!==out.length){old.forEach(x=>x.remove());out.forEach(([t,x])=>{const d=document.createElement("div");d.className="cg-legend cg-plg";d.style.top=t+"px";d.innerHTML=x;d._h=x;plot.appendChild(d)})}
   else out.forEach(([t,x],k)=>{const d=old[k];if(d.style.top!==t+"px")d.style.top=t+"px";morph(d,x)});
@@ -1095,12 +1113,12 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     const ch=(k,t)=>`<label class="as-c"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${t}</span></label>`,row=a=>`<div class="as-g">${a.map(([k,t])=>ch(k,t)).join("")}</div>`,
       pl=(pre,ns)=>row(ns.map(n=>[pre+AB[n],ag(n)+" "+(n==="Rahu"?"Rahu / Ketu":n)]));
     h+=`<div class="st-g">Retrograde and direct</div>`+row([["sR","Retrograde"],["sD","Direct"]])+pl("s",["Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto"]);
-    h+=`<div class="st-g">Conjunctions and oppositions</div>`+row([["aC","\u260C"+AT+" Conjunction"],["aO","\u260D"+AT+" Opposition"]])+row([["aOut","Outer planets "+["Jupiter","Saturn","Uranus","Neptune","Pluto"].map(ag).join("")],["aIn","With inner planets"]]);
+    h+=`<div class="st-g">Aspects</div>`+row([0,180,90,120,60].map(a=>["a"+a,ASPG[a]+AT+" "+{0:"Conjunction",180:"Opposition",90:"Square",120:"Trine",60:"Sextile"}[a]]))+pl("a",A9)+`<div class="as-n">One planet: all its aspects with the others. Two or more: only the aspects between them.</div>`;
     h+=`<div class="st-g">Sign changes</div>`+row([["iT","Tropical"],["iS","Sidereal (Lahiri)"]])+pl("i",["Sun","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Rahu"]);
     h+=`<div class="st-g">Perihelion and aphelion</div>`+row([["oPh","Perihelion"],["oAh","Aphelion"]])+pl("o",["Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus"]);
     h+=`<div class="st-g">Moon (1D and below)</div>`+row([["mPg","Perigee"],["mAg","Apogee"]]);
     h+=`<div class="st-g">Eclipses</div>`+row([["eS","Solar"],["eL","Lunar"]]);
-    h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label><div class="as-n">Tap near a line to see its name and time (IST). Solid lines: retrograde, conjunction, tropical, perihelion, perigee, solar eclipse. Dashed: direct, opposition, sidereal, aphelion, apogee, lunar eclipse.</div>`;
+    h+=`<div class="st-g">Display</div><label class="st-r"><input type="checkbox" data-k="lab" ${p.lab?"checked":""}><span>Show labels</span></label><div class="as-n">Each thing you turn on gets its own colour, shown on its chip. Tap near a line to see its name and time (IST). Solid: retrograde, conjunction, tropical, perihelion. Dashed: direct, sidereal, aphelion; opposition long dashes, square short, trine dash-dot, sextile dotted.</div>`;
   }else if(d.id==="gann"){
     const dkm=colors().dark;// colours and cube opacities shown and changed are the ones for the mode in use
     h+=`<div class="st-g">Levels${dkm?" (dark mode colours)":""}</div>`+GT.map(([k,n],ci)=>`<label class="st-r"><input type="checkbox" data-k="${k}" ${p[k]?"checked":""}><span>${d.cnames[ci]}${ci<3?" cube":""}</span>${swatch(ci,cJoin(cParse(gColI(inst,ci)).h,gOpI(p,Math.min(ci,3))),d.cnames[ci]+" colour")}</label>`).join("");
@@ -1116,7 +1134,8 @@ function openSettings(u){const inst=S.inds.find(x=>x.u===u),d=inst&&DEF(inst.id)
     if(cs.length)h+=`<div class="st-g">Colour and thickness</div>`+cs.map(x=>`<label class="st-r"><span>${esc(x.n)}</span>${swatch(x.ci,instC(inst,x.ci),x.n+" colour")}${wSel(x.ci,instW(inst,x.ci,x.w))}</label>`).join("");
   }
   h+=`<div class="st-btns"><button class="pk-b" data-act="reset">Reset</button><button class="pk-b" data-act="hide">${inst.hide?"Show":"Hide"}</button><button class="pk-b" data-act="del">Remove</button><button class="pk-b pri" data-act="done">Done</button></div>`;
-  const body=h2el(`<div class="cg-set">${h}</div>`);sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
+  const body=h2el(`<div class="cg-set">${h}</div>`);
+  if(d.id==="astro"){const sync=()=>{const C=astroCols(instP(inst)).chip;body.querySelectorAll(".as-c input").forEach(i=>{const c=C[i.dataset.k];if(c)i.nextElementSibling.style.setProperty("--cc",c);else i.nextElementSibling.style.removeProperty("--cc")})};sync();body.addEventListener("change",()=>setTimeout(sync,0))}sheet(d.id==="gann"?"Gann Cubes & Squares":instName(inst),body);
   let t=0;const apply=()=>{clearTimeout(t);t=setTimeout(()=>{save();if(d.id==="gann")gannAttach();else buildInds();legend();toolbar();const hd=q(".cg-sh-h b");if(hd&&d.id!=="gann")hd.textContent=instName(inst)},120)};
   const opSync=ci=>{const r=body.querySelector('[data-op="'+ci+'"]');if(r){const a=Math.round(lvlCol(instC(inst,ci)).a*100);r.value=a;const pc=r.parentNode.querySelector(".lv-pc");if(pc)pc.textContent=a+"%"}};
   body.oninput=body.onchange=e=>{const el=e.target;
@@ -1401,7 +1420,7 @@ document.addEventListener("click",e=>{const el=q("#wv");if(!el||!el.contains(e.t
 function snapState(){return JSON.stringify({inds:S.inds,draw:CH.draw?CH.draw.list:[],type:S.type,log:!!S.log,inv:!!S.inv},(k,v)=>k[0]==="_"?undefined:v)}
 function rec(){if(HI.mute||!HI.st.length)return;clearTimeout(HI.t);HI.t=setTimeout(recNow,300)}
 function recNow(){clearTimeout(HI.t);HI.t=0;if(HI.mute||!HI.st.length)return;const s=snapState();if(HI.st[HI.i]===s)return;
-  HI.st=HI.st.slice(0,HI.i+1);HI.st.push(s);if(HI.st.length>80)HI.st.shift();HI.i=HI.st.length-1;undoUI()}
+  HI.st=HI.st.slice(0,HI.i+1);HI.st.push(s);if(HI.st.length>51)HI.st.shift()/* Jan 2: the last 50 changes can be undone ("that undo can go up to 40-50") */;HI.i=HI.st.length-1;undoUI()}
 function histReset(){clearTimeout(HI.t);HI.st=[snapState()];HI.i=0;undoUI()}
 function undoUI(){const u=q("#cg-undo"),r=q("#cg-redo");if(u)u.disabled=HI.i<=0;if(r){r.disabled=HI.i>=HI.st.length-1;r.hidden=r.disabled}}
 function undo(d){if(HI.t)recNow();const j=HI.i+d;if(j<0||j>=HI.st.length)return;HI.i=j;const o=JSON.parse(HI.st[j]);
@@ -1641,7 +1660,10 @@ const dkey=()=>S.sym==="BTCUSDT"?"cg-draw":"cg-draw:"+S.sym;
 function dload(){D.list=[];try{D.list=JSON.parse(localStorage.getItem(dkey())||"[]")}catch(e){}if(!Array.isArray(D.list))D.list=[]}
 dload();
 try{Object.assign(D,{hide:!!S.dHide,magnet:S.dMag!==false,keep:!!S.dKeep})}catch(e){}
-const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}keepAll();rec();if(window.cgSync)cgSync.touchD(dkey())};
+/* Jan 2: Undo and Redo also show while a drawing is selected and for 15 s after any drawing change, not only with the drawing tools
+   open ("sometimes accidentally I move the line or delete the line, then I need an undo button to take it back") */
+const UR={t:0};function urFlash(){const c=q("#cg-card");if(!c)return;c.classList.add("ur-on");clearTimeout(UR.t);UR.t=setTimeout(()=>{UR.t=0;if(!D.sel)c.classList.remove("ur-on")},15000)}
+const dsave=()=>{try{localStorage.setItem(dkey(),JSON.stringify(D.list))}catch(e){}keepAll();rec();urFlash();if(window.cgSync)cgSync.touchD(dkey())};
 const shift=()=>tf().sec<86400?tzOff():0;
 /* Dec 30: a timeframe longer than a day that isn't whole days (36H) has candles starting at different hours, so the crosshair and drawing labels show
    the time too, in local time ("the 36-hour time frame does not show when did the candle start") */
@@ -1790,7 +1812,7 @@ function hint(t){const h=q("#cg-hint");h.textContent=t||"";h.classList.toggle("o
 function setTool(t){D.tool=t;D.pend=null;D.hover=null;D.mv=false;if(t)D.sel=null;drawUI();hint("");
   if(t&&coarse()&&CH.chart)curStart();else if(D.cm||!t){if(D.cm)curStop();else if(!t)chartNav(true)}
   stepUI();redraw()}
-function drawUI(){const open=q("#cg-card").classList.contains("drawing");{const c=q("#cg-chart");if(c)c.classList.toggle("dsel",!!(D.sel||D.tool))}
+function drawUI(){const open=q("#cg-card").classList.contains("drawing");q("#cg-card").classList.toggle("ur-on",!!D.sel||!!UR.t);{const c=q("#cg-chart");if(c)c.classList.toggle("dsel",!!(D.sel||D.tool))}
   q("#cg-dtools").innerHTML=`<button class="dt" data-dt="close" aria-label="Close drawing tools">✕</button>`+DTOOLS.map(([k,n,,ic])=>`<button class="dt${D.tool===k?" on":""}" data-dt="${k}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></button>`).join("")
     +`<span class="dt-sep"></span><button class="dt${D.magnet?" on":""}" data-dt="magnet" title="Magnet: snap to open, high, low or close" aria-label="Magnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4"/></svg></button>`
     +`<button class="dt${D.hide?" on":""}" data-dt="hide" title="${D.hide?"Show":"Hide"} drawings" aria-label="Hide drawings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${D.hide?'<path d="M4 4l16 16"/>':""}</svg></button>`
