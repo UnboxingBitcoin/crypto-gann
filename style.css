@@ -971,3 +971,12 @@ html[data-theme=night] .cg-rp,html[data-theme=noir] .cg-rp{--tv-line:rgba(255,25
 .cg-rp .rp-g{min-width:30px;padding:0 4px;color:var(--muted);touch-action:none;cursor:grab}
 .cg-rp.moved{transform:none}
 @media (max-width:420px){.cg-rp{left:50%}}
+/* Jan 2: Astro events settings: each switch a small chip, blue when on */
+.as-g{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 8px}
+.as-c{position:relative;display:inline-flex;cursor:pointer}
+.as-c input{position:absolute;opacity:0;width:1px;height:1px}
+.as-c span{display:inline-block;padding:6px 11px;border-radius:16px;border:1px solid var(--line,rgba(0,0,0,.14));font-size:13px;line-height:18px;color:var(--ink);background:var(--card)}
+.as-c input:checked+span{background:#2962ff;border-color:#2962ff;color:#fff}
+.as-c input:focus-visible+span{outline:2px solid #2962ff;outline-offset:2px}
+html[data-theme=night] .as-c input:checked+span,html[data-theme=noir] .as-c input:checked+span{background:#6e95ff;border-color:#6e95ff}
+.as-n{font-size:12px;color:var(--muted);padding:6px 2px 2px;line-height:1.4}
