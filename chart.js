@@ -651,6 +651,22 @@ class AstroPrim{
         if(p.lab){const w=x.measureText(e.lab).width/hr;const r=rows.findIndex(v=>X-v>4);if(r>=0){rows[r]=X+3+w;const ty=m.height-Math.round((16+r*13)*vr);x.globalAlpha=.85;x.fillStyle=colors().bg;x.fillRect(px+2*hr,ty-Math.round(1*vr),Math.ceil((w+2)*hr),Math.round(12*vr));x.globalAlpha=1;x.fillStyle=e.c;x.fillText(e.lab,px+3*hr,ty)/* at the bottom, clear of the legend at the top left */}}}
       x.setLineDash([]);x.globalAlpha=1})}
 }
+// Jan 2: on iPad the bottom row has room for Astro shortcuts ("there is too much screen space left at the bottom panel ... Astro
+// button, you open the setting ... if I keep tapping ... it shows me the perihelion, aphelion data for all the different planets one by
+// one ... the second button is ... the retrograde"): Astro opens the switches; Rx, Peri, Asp and Sign each show one planet at a time,
+// the next planet on every tap, then off
+const ACYC={s:["Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto"],o:["Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus"],a:A9,i:["Sun","Mercury","Venus","Mars","Jupiter","Saturn","Uranus","Neptune","Pluto","Rahu"]},
+  ALAB={s:"Rx",o:"Peri",a:"Asp",i:"Sign"};
+function astroInst(){let x=S.inds.find(z=>z.id==="astro");if(!x){x={u:uid++,id:"astro"};S.inds.push(x)}x.hide=false;x.p=x.p||{};return x}
+function astroCur(p,g){const on=ACYC[g].filter(n=>p[g+AB[n]]);return on.length===1?on[0]:on.length?"*":null}
+function astroCycle(g){const x=astroInst(),p=instP(x),L=ACYC[g],cur=astroCur(p,g),i=cur&&cur!=="*"?L.indexOf(cur):-1,nx=L[i+1]||null;
+  for(const n of L)x.p[g+AB[n]]=n===nx;
+  if(nx){if(g==="s"&&!p.sR&&!p.sD)x.p.sR=x.p.sD=true;if(g==="o"&&!p.oPh&&!p.oAh)x.p.oPh=x.p.oAh=true;if(g==="i"&&!p.iT&&!p.iS)x.p.iT=true;if(g==="a"&&![0,180,90,120,60].some(a=>p["a"+a]))x.p.a0=x.p.a180=true}
+  changed("astro");toast(nx?ALAB[g]+": "+nx:ALAB[g]+" off")}
+function astroBtns(){const w=q("#cg-astro");if(!w)return;const x=S.inds.find(z=>z.id==="astro"&&!z.hide),p=x?instP(x):{};
+  w.querySelectorAll("button[data-as]").forEach(b=>{const g=b.dataset.as;if(g==="set"){b.classList.toggle("on",!!x);return}const c=x?astroCur(p,g):null;
+    b.classList.toggle("on",!!c);b.textContent=ALAB[g]+(c&&c!=="*"?" "+ag(c):c?" +":"")});
+  w.onclick=e=>{const b=e.target.closest("button[data-as]");if(!b)return;if(b.dataset.as==="set"){const x2=astroInst();changed("astro");openSettings(x2.u);return}astroCycle(b.dataset.as)}}
 function astroTap(p){const a=CH.ap;if(!a||!a.inst||a.inst.hide||!p||!p.point||!a.hit.length)return false;let b=null,bd=9;
   for(const h of a.hit){const d=Math.abs(h.x-p.point.x);if(d<bd){bd=d;b=h}}if(!b)return false;
   const same=a.hit.filter(h=>Math.abs(h.x-b.x)<2).map(h=>h.e.full);toast([...new Set(same)].join(" · ")+" · "+istTxt(b.e.t));return true}
@@ -1559,6 +1575,7 @@ function toolbar(){
     const pre=on?lvlStep():0,ch=on?S.lvlC:[];eb.classList.toggle("on",on);eb.setAttribute("aria-pressed",on);eb.setAttribute("aria-haspopup","menu");
     eb.textContent=!on?"Lvl":ch.length?(pre?"L"+pre+"·":"")+ch.join(""):"Lvl"+(pre||"");eb.setAttribute("aria-label","Key levels menu");
     eb.onclick=e=>{e.stopPropagation();lvlMenu(eb)};lvlMenuSync()}}
+  astroBtns();
   const rs=q("#cg-reset");if(rs)rs.onclick=resetView;const tk=q("#cg-tick");if(tk)tk.onclick=e=>{if(e.target.closest("#cg-fr")){e.stopPropagation();openFunding()}else openWatch()};
   // Auto, Log and Invert on the chart itself, bottom right, like TradingView (also in •••)
   const sc=q("#cg-sc");if(sc)sc.onclick=e=>{const b=e.target.closest("[data-sc]");if(!b||!CH.chart)return;const k=b.dataset.sc;
