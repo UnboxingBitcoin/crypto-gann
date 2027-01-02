@@ -984,3 +984,13 @@ html[data-theme=night] .as-c input:checked+span,html[data-theme=noir] .as-c inpu
 .cg-astro{display:none;gap:3px;order:-1}
 @media (min-width:700px) and (min-height:600px){#cg-sc .cg-astro{display:flex;margin-right:auto}#cg-sc #cg-lvl{margin-right:0}}
 .cg-card.full>.cg-sc .cg-astro button{height:30px;padding:0 11px;font-size:12.5px;border-radius:8px}
+/* Jan 2: watchlist, drawing and indicators buttons further apart and each in its own colour ("accidentally pressing the indicator button
+   ... and the drawing button. Mostly on Android ... label them with a different color") */
+.tvb-r{gap:6px}
+#cg-wlr{color:#e65100}#cg-draw{color:#7b1fa2}#cg-fx{color:#00897b}
+html[data-theme=night] #cg-wlr,html[data-theme=noir] #cg-wlr{color:#ffb74d}
+html[data-theme=night] #cg-draw,html[data-theme=noir] #cg-draw{color:#ce93d8}
+html[data-theme=night] #cg-fx,html[data-theme=noir] #cg-fx{color:#4db6ac}
+#cg-draw.on{color:#7b1fa2}html[data-theme=night] #cg-draw.on,html[data-theme=noir] #cg-draw.on{color:#ce93d8}
+@media (max-width:400px){.tvb-r{gap:4px}.tvb-r .tvb-b{width:30px}}
+@media (max-width:330px){.tvb-r{gap:2px}.tvb-r .tvb-b{width:29px}}
